@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050a1b">
+<meta name="description" content="在像素地牢中与几秒前的自己并肩战斗。选择八位英雄，组合武器和技能，穿过遗迹与矿洞，挑战星海圣殿。">
+<title>深渊回响 · Echoes of the Abyss</title>
+<link rel="icon" type="image/svg+xml" href="wisp.svg">
+<link rel="preload" as="image" href="abyss.png">
+<link rel="stylesheet" href="style.css?v=2.3">
+<link rel="preload" as="image" href="heroes.png" fetchpriority="low">
+<script defer src="content.js?v=2.3"></script>
+<script defer src="art.js?v=2.3"></script>
+<link rel="preload" as="image" href="wayfarers.png" fetchpriority="low">
+<script defer src="treasure.js?v=2.3"></script>
+<script defer src="travel.js?v=2.3"></script>
+<script defer src="arsenal.js?v=2.3"></script>
+<script defer src="battlecraft.js?v=2.3"></script>
+<script defer src="relics.js?v=2.3"></script>
+<script defer src="archive.js?v=2.3"></script>
+<script defer src="masterwork.js?v=2.3"></script>
+<script defer src="constellation.js?v=2.3"></script>
+<script defer src="game.js?v=2.3"></script>
+<script defer src="encounters.js?v=2.3"></script>
+<script defer src="field-art.js?v=2.3"></script>
+<script defer src="weapon-art.js?v=2.3"></script>
+<script defer src="inlay.js?v=2.3"></script>
+<script defer src="scenery.js?v=2.3"></script>
+<script defer src="battle-art.js?v=2.3"></script>
+<script defer src="render.js?v=2.3"></script>
+<link rel="stylesheet" href="touch.css?v=2.3">
+<link rel="stylesheet" href="replay-ui.css?v=2.3">
+<script defer src="replay-ui.js?v=2.3"></script>
+<script defer src="aim.js?v=2.3"></script>
+<link rel="stylesheet" href="expedition.css?v=2.3">
+<script defer src="lodge.js?v=2.3"></script>
+<link rel="stylesheet" href="treasure.css?v=2.3">
+<link rel="stylesheet" href="settings.css?v=2.3">
+<script defer src="settings.js?v=2.3"></script>
+<script defer src="resonance.js?v=2.3"></script>
+<script defer src="score-fx.js?v=2.3"></script>
+<script defer src="hall.js?v=2.3"></script>
+<script defer src="main.js?v=2.3"></script>
+<script defer src="touch.js?v=2.3"></script>
+<script defer src="landscape.js?v=2.3"></script>
+<link rel="stylesheet" href="polish.css?v=2.3">
+<link rel="stylesheet" href="crown.css?v=2.3">
+</head>
+<body>
+<main id="game">
+  <canvas id="field" aria-label="地牢战场"></canvas>
+  <section id="title">
+    <canvas id="dust"></canvas>
+    <div id="titlebox">
+      <h1><canvas id="logo" width="126" height="35" aria-label="深渊回响">深渊回响</canvas></h1>
+      <div class="english"><i></i>ECHOES OF THE ABYSS<i></i></div>
+      <nav id="menu">
+        <button class="big gold" data-go="start"><i data-i="play"></i>开始游戏</button>
+        <button class="big" data-go="book"><i data-i="book"></i>地牢图鉴</button>
+        <button class="big" data-go="guide"><i data-i="pad"></i>操作指南</button>
+      </nav>
+    </div>
+    <div id="version">v2.3</div>
+  </section>
+  <section id="hud" hidden>
+    <div id="vitals">
+      <div id="face" class="portrait"></div>
+      <div>
+        <div class="line"><i data-i="heart"></i><div class="meter red"><b></b><strong id="health"></strong></div></div>
+        <div class="line"><i data-i="shield"></i><div class="meter blue"><b></b><strong id="armor"></strong></div></div>
+        <div class="line"><i data-i="mana"></i><div class="meter mana"><b></b><strong id="mana"></strong></div></div>
+        <div class="money"><i data-i="coin"></i><strong id="cash"></strong><span id="time"></span></div>
+      </div>
+    </div>
+    <div id="roomtitle"></div>
+    <button data-go="map" id="minimap" aria-label="查看地图"><canvas width="146" height="90"></canvas></button>
+    <div id="bossbar" hidden><strong></strong><div class="meter red"><b></b></div></div>
+    <button id="boon" data-go="gain" hidden></button>
+    <div id="torrent" hidden></div>
+    <div id="alerts" aria-live="polite"></div>
+    <div id="weapons">
+      <button id="gun" data-go="reload"><span id="gunpic"></span><span id="guntxt"></span></button>
+      <button id="reserve" data-go="swap" aria-label="切换武器"></button>
+      <button data-go="auto" id="auto" aria-label="切换自动开火" title="自动开火 (C)" aria-pressed="false"><span class="target-icon"></span><small>自动</small></button>
+    </div>
+    <div id="hotkeys">
+      <button class="action" data-go="dash" aria-label="闪避"><i data-i="dash"></i><kbd>空格</kbd><em></em></button>
+      <button class="action" data-go="skill" aria-label="技能与回响"><i data-i="echo"></i><kbd>E</kbd><em></em></button>
+    </div>
+    <section id="memory-track" aria-label="三秒回响记录" hidden>
+      <div class="crystal"><i data-i="echo"></i></div>
+      <div class="tape"><div><b id="track-mode">回响就绪</b><span id="track-count"></span></div>
+        <canvas id="timeline" width="180" height="15" aria-label="金色刻度标记每次攻击"></canvas>
+      </div>
+    </section>
+    <div id="tip"></div>
+    <button data-go="kits" id="kits" hidden><i data-i="book"></i> 试武换装</button>
+    <button data-go="depart" id="depart" hidden><i data-i="play"></i> 穿过石桥</button>
+    <div id="reloadbar" hidden><b></b></div>
+    <div id="sight" aria-hidden="true" hidden></div>
+    <div id="lock" hidden><i></i><i></i><i></i><i></i><strong></strong></div>
+    <div id="sticks"><div class="stick" id="move"><span>移动</span><i></i></div><div class="stick" id="aim"><span>射击</span><i></i></div></div>
+    <button id="gain" data-go="gain" hidden></button>
+    <div id="dropinfo" hidden></div>
+    <button id="sell" data-go="sell" hidden></button>
+    <button id="loot" data-go="use" hidden></button>
+  </section>
+  <div id="tools">
+    <button data-go="settings" aria-label="游戏设置" title="触控布局、灵敏度与视野"><i data-i="settings"></i><span>设置</span></button>
+    <button data-go="sound" aria-label="静音"><i data-i="sound"></i></button>
+    <button data-go="full" aria-label="全屏"><i data-i="full"></i></button>
+    <button data-go="pause" aria-label="暂停" hidden><i data-i="pause"></i></button>
+  </div>
+  <section id="veil" hidden><div id="panel" role="dialog" aria-modal="true"></div></section>
+</main>
+<section id="rotate" hidden aria-labelledby="turnTitle">
+ <div class="turn-info">
+  <div class="turn-emblem" aria-hidden="true">
+   <svg viewBox="0 0 164 116" width="164" height="116" fill="none" stroke-width="4" stroke-linejoin="round">
+    <path d="M32 39V23H54M22 29L32 39L42 29M132 77V93H110M122 87L132 77L142 87" stroke="#ffcd68"/>
+    <g stroke="#65e4ff"><rect x="27" y="30" width="110" height="57" rx="9" fill="#0c2348"/><path d="M38 36V81" stroke="#32769d"/>
+     <rect x="80" y="47" width="2" height="24"/><path d="M69 59H93" stroke="#b5f5ff"/></g>
+    <g fill="#ffce6c"><rect x="116" y="61" width="7" height="7"/><rect x="106" y="51" width="7" height="7"/></g>
+   </svg>
+  </div>
+  <small>深渊回响</small><h2 id="turnTitle">请横屏游玩</h2>
+  <p id="turnTip" aria-live="polite">将手机横过来，双手操控冒险者。</p>
+  <button id="turnFull" type="button">全屏并尝试横屏</button>
+ </div>
+</section>
+<noscript>请启用 JavaScript 运行游戏。</noscript>
+</body>
+</html>

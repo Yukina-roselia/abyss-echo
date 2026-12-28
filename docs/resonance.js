@@ -1,0 +1,234 @@
+'use strict';
+// A single mix bus handles loop crossfades and choking of repeated effects.
+// Encoded audio arrives as static scripts so the offline file:// build also works.
+const Sound=(()=>{
+ let audition='',ctx,music,fxBus,master,limiter,bank,want='',active=null,paused=false,low=false;
+ const pending=new Set(),meta={},encoded={},played={},loaded=new Map(),errors=[];
+ const soundtrack={camp:'炉边晚风',moss:'苔庭来信',forge:'铜心沸点',astral:'群星航线',boss:'裂隙之王'};
+ const levels={music:42,fx:76};
+ const voices={
+  // Sample, rate, gain, delay, max length. Transients precede their tails.
+  slug:[['bang',1.24,.66],['punch',1.2,.44,.012]],shot:[['thump',.85,.81],['cannon',1.7,.39,.01,.54],['lever',1.7,.22,.23,.16]],
+  rapid:[['bang',1.89,.44],['drum',1.55,.26,.012,.114]],rivet:[['click',.67,.53],['nick',.92,.5,.014]],
+  frost:[['glass',1.35,.44],['orb',1.67,.59]],shock:[['smash',1.5,.46],['rift',1.44,.56,.02]],
+  burn:[['tear',1.05,.38],['whip',.75,.55]],split:[['blade',1.87,.32],['orb',1.37,.53]],
+  pierce:[['punch',1,.62],['cannon',1.28,.32,.005,.65],['sword',1.31,.16,.018]],
+  void:[['charge',1.85,.19,0,.44],['void',1.41,.45,.014,.71]],
+  rocket:[['great',1.54,.41,0,.38],['boom',1.84,.5]],seeker:[['wind',1.58,.41],['orb',1.7,.44,.072]],
+  laser:[['orb',2.37,.37],['laser',1.58,.115,.01,.105]],
+  bow:[['whip',1.21,.52],['wind',1.51,.26,.023]],pinball:[['sword',1.79,.28],['orb',2.24,.5]],
+  popcorn:[['nick',1.28,.47],['bang',1.65,.35,.054],['orb',1.84,.48,.095]],
+  rail:[['punch',.9,.7],['rift',.94,.46,.02],['cannon',1.21,.27,.03,.85]],
+  tempest:[['smash',1.39,.41],['sword',.78,.27,.02]],thorn:[['tear',1.45,.44],['wind',1.94,.23,.014]],
+  carbon:[['drum',1.51,.43],['click',1.21,.24,.127]],meteor:[['boom',1.61,.39,0,.48],['orb',.84,.5]],
+  prism:[['crystal',1.9,.48],['nick',1.48,.37]],dragon:[['wood',1.31,.23,0,.19],['tear',.87,.26,.014,.21]],
+  rift:[['rift',1.1,.43],['orb',.85,.48,.024],['sword',.57,.23,.12]],
+  blade:[['blade',1.3,.38]],sabre:[['wind',.98,.63],['blade',1.4,.27,.032]],
+  moon:[['blade',1.24,.52],['whip',1.31,.28,.088]],scythe:[['whip',.67,.52],['sword',.71,.22,.047]],
+  dawn:[['blade',.84,.55],['wood',1.57,.38,.068]],hammer:[['wind',.58,.39],['smash',.69,.53,.08],['drum',.65,.58,.095]],
+  orbitals:[['blade',1.74,.38],['blade',1.16,.31,.083]],edge:[['tear',1.56,.29,0,.127],['nick',1.22,.31]],
+  cleave:[['tear',1.01,.42],['bang',.79,.45]],deflect:[['sword',1.59,.46],['glass',1.73,.2]],
+  riposte:[['sword',1.13,.53],['crystal',1.75,.42,.024]],rapier:[['whip',1.63,.52],['click',1.42,.34]],
+  trident:[['blade',.83,.51],['glass',1.27,.35]],parasol:[['wind',1.17,.54],['coins',1.79,.22,.05,.22]],
+  bugs:[['orb',1.24,.53],['crystal',2.14,.23,.078]],bellows:[['wood',.76,.49],['wind',.69,.61,.032]],
+  paper:[['whip',1.32,.49],['tear',1.86,.33]],pin:[['click',.89,.48],['sword',1.5,.32,.04]],
+  clock:[['click',1.19,.59],['click',.85,.41,.136]],tome:[['wisp',1.56,.38,0,.38],['tear',.71,.33]],
+  hive:[['lever',1.88,.32],['charge',2.27,.21,.04,.31]],disc:[['blade',1.49,.28],['orb',.74,.56]],
+  mirror:[['glass',1.61,.36],['orb',1.5,.45,.026]],stars:[['bells',1.46,.19,0,.4],['orb',1.32,.47]],
+  whale:[['great',1.24,.45],['boom',.96,.38,.032,.64]],dice:[['coins',2,.29,0,.22],['drum',1.86,.38]],
+  confirm:[['nick',1.6,.21,0,.098]],critical:[['glass',1.7,.35,0,.18],['click',1.34,.48]],
+  kill:[['break',1.38,.43,0,.29]],box:[['break',.95,.42]],boom:[['cannon',1,.52,0,.88]],
+  foe:[['orb',1.76,.25]],dash:[['wind',.87,.72],['void',2.7,.21,.021,.24]],
+  warn:[['charge',2.87,.26,0,.32],['orb',1.4,.39,.054]],beam:[['rift',.99,.37],['beam',2.12,.18,0,.29]],
+  roar0:[['growl',.79,.63],['wood',.7,.33,.11]],roar1:[['boom',.71,.63],['growl',.66,.43,.21]],roar2:[['wisp',.8,.58],['void',.73,.46,.3]],
+  slam:[['thump',.73,.73],['boom',1.22,.45,.019]],phase:[['smash',.68,.55],['wisp',1.27,.39,.013]],
+  ward:[['chest',.85,.64],['crystal',.62,.4,.065]],hurt:[['punch',.72,.67],['tear',.78,.59,.017]],
+  shatter:[['glass',.68,.56],['drum',.83,.33,.049]],dead:[['cannon',.68,.48],['wisp',.66,.41,.16]],
+  click:[['click',1.39,.28]],swap:[['lever',1.73,.38,0,.19]],reload:[['lever',1.34,.47]],
+  chord:[['orb',1.13,.4],['crystal',1.13,.52,.05]],combo:[['crystal',1.87,.4]],
+  echo:[['void',1.93,.51],['bells',1.38,.23,.09,.8]],coin:[['coins',2.05,.24,0,.24]],
+  ascend:[['chest',1.63,.36],['bells',1.19,.5,.103,1.46]],reward:[['crystal',.98,.58],['coins',1.49,.26,.07,.32]],
+  win:[['sword',.84,.32],['crystal',1.23,.39,.09]],room:[['wood',.78,.32],['void',2.05,.19,.01,.45]],
+  unlockBox:[['chest',1.1,.62],['coins',1.24,.42,.15,.76]],pickup:[['lever',1.87,.34,0,.23],['crystal',1.36,.55,.048]],
+  focus:[['wisp',2.59,.33,0,.47],['crystal',1.07,.54,.16]],mote:[['crystal',2.2,.24,0,.16]],
+  depleted:[['click',.74,.5],['orb',.74,.37,.019]],spark:[['orb',1.87,.36]],
+  step:[['nick',.74,.089,0,.063]],bridge:[['wood',1.67,.13,0,.089]],
+  morph:[['lever',.83,.52],['click',1.6,.57,.085],['crystal',1.51,.26,.11]],
+  windup:[['charge',1.22,.27,0,.63],['rift',2.13,.19,0,.48]],release:[['whip',.73,.52],['smash',1.18,.42,.032]],
+  gauntlet:[['punch',.71,.67],['wind',.66,.55,.016]],icebow:[['whip',1.12,.5],['glass',.87,.51,.042]],
+  heater:[['bang',1.55,.47],['wood',1.34,.32,.012,.13]],magma:[['thump',.63,.75],['boom',.83,.58,.052]],
+  ink:[['tear',.97,.43],['whip',1.31,.47,.043]],scroll:[['wind',1.62,.36],['blade',1.23,.36,.036],['orb',2.2,.31,.087]],
+  sunshot:[['laser',1.46,.11,0,.115],['bang',1.53,.42]],eclipse:[['void',.85,.58],['cannon',.72,.36,.08],['wisp',.85,.34,.29]],
+  pickaxe:[['sword',.69,.42],['punch',.89,.47,.08]],sling:[['lever',1.97,.42,0,.19],['whip',1.78,.51,.017]],
+  bubble:[['orb',2.18,.46],['orb',1.61,.33,.051]],flarebow:[['wind',1.72,.58],['wood',1.85,.38,.035]],
+  bamboo:[['wood',1.75,.58],['whip',1.71,.5,.052]],hook:[['sword',1.26,.46],['lever',.91,.35,.047]],
+  pine:[['nick',.89,.58],['drum',1.22,.58,.045]],bell:[['crystal',.93,.47],['bells',1.45,.28,.036,.53]],
+  whip:[['whip',1.11,.72],['tear',1.69,.33,.05]],firework:[['bang',1.42,.43],['orb',1.89,.37,.074],['orb',2.22,.34,.15]],
+  shears:[['blade',1.97,.57],['click',.84,.53,.11]],glacier:[['glass',1.53,.31,0,.18],['wind',2.14,.28,.018,.174]],
+  thunderdrum:[['drum',.77,.76],['rift',.79,.51,.061]],hourglass:[['nick',1.49,.46],['void',1.53,.36,.09,.61]],
+  chess:[['wood',1.63,.51],['orb',.89,.59,.064]],seasons:[['wisp',2.04,.33,0,.56],['crystal',1.26,.44]],
+  ravens:[['blade',.79,.44],['wisp',1.74,.29,.032,.41]],goldblade:[['sword',.95,.58],['blade',1.56,.43,.117]],
+  compass:[['lever',1.62,.42],['crystal',1.73,.39,.06],['orb',.81,.44,.16]],
+  locomotive:[['cannon',.86,.65],['lever',.59,.46,.044],['great',.88,.35,.16],['drum',.83,.4,.35]],
+  // Each pair shares one timbre with the passive so it reads as one character.
+  skill0:[['lever',1.36,.66],['lever',1.73,.61,.103],['sword',.88,.44,.23]],
+  skill1:[['drum',.68,.68],['lever',.67,.62,.11],['bells',1.49,.4,.28,.95]],
+  passive0:[['click',1.78,.43],['coins',1.84,.3,.043,.19]],
+  skill2:[['wind',.67,.69],['sword',1.24,.6,.082],['blade',1.84,.37,.29]],
+  skill3:[['sword',.67,.54],['blade',1.42,.51,.081],['sword',1.32,.52,.179],['blade',1.78,.45,.262]],
+  passive1:[['blade',1.22,.46],['nick',1.53,.45,.036]],
+  skill4:[['wisp',.74,.53],['glass',.59,.64,.06],['crystal',1.12,.46,.29]],
+  skill5:[['crystal',.69,.56],['glass',1.12,.59,.11],['smash',1.52,.47,.31]],
+  passive2:[['glass',1.86,.28],['crystal',1.91,.33,.039]],
+  skill6:[['lever',.76,.61],['thump',1.29,.62,.14],['lever',.92,.54,.26],['thump',1.14,.43,.39]],
+  skill7:[['charge',1.04,.58],['smash',1.45,.49,.11],['laser',.78,.17,.209,.54]],
+  passive3:[['lever',1.12,.48],['wind',1.47,.5,.05],['wind',1.32,.48,.21]],
+  skill8:[['wind',.76,.63],['whip',.91,.56,.07],['tear',1.42,.52,.22]],
+  skill9:[['wind',.59,.56],['bells',1.57,.42,.05,.73],['wisp',1.92,.51,.14]],
+  passive4:[['whip',1.87,.44],['wisp',2.07,.36,.053,.33]],
+  skill10:[['void',.79,.59],['blade',.68,.53,.06],['growl',1.23,.38,.177]],
+  skill11:[['growl',.83,.49],['wisp',.68,.54,.11],['bells',.66,.31,.27,1.5]],
+  passive5:[['void',1.52,.52],['glass',.88,.44,.096]],
+  skill12:[['smash',.81,.63],['sword',.58,.52,.071],['bells',.79,.51,.23,1.2]],
+  skill13:[['growl',1.03,.49],['wind',.77,.54],['drum',.63,.46,.167]],
+  passive6:[['smash',1.22,.52],['crystal',.84,.51,.069]],aftershock:[['punch',.84,.58],['great',1.39,.44,.017,.34]],
+  skill14:[['void',1.91,.36],['bells',1.04,.49,.033],['crystal',1.44,.48,.21]],
+  skill15:[['wisp',1.21,.46],['orb',.97,.59],['orb',1.38,.53,.084],['orb',1.8,.46,.196],['bells',1.33,.34,.27]],
+  passive7:[['orb',.86,.47],['crystal',1.21,.43,.048]],starping:[['orb',1.13,.34],['crystal',1.61,.41,.025]],
+  comet:[['wind',1.79,.39],['orb',1.52,.39,.029]],
+  pulse:[['orb',.84,.52],['wood',1.31,.39]]
+ };
+ function fail(k){pending.delete(k);errors.push(k)}
+ function ingest(k,info,data){
+  meta[k]=info;encoded[k]=data;
+  if(ctx)decode(k)
+ }
+ function decode(k){
+  if(loaded.has(k)||pending.has(k))return;
+  if(!encoded[k]){
+   const s=document.createElement('script');
+   pending.add(k);s.src='score-'+k+'.js?v=2.3';s.async=true;
+   s.onerror=()=>fail(k);s.onload=()=>{pending.delete(k);if(encoded[k])decode(k);s.remove()};
+   document.head.append(s);return
+  }
+  pending.add(k);
+  const raw=atob(encoded[k]),u=new Uint8Array(raw.length);
+  for(let i=0;i<u.length;i++)u[i]=raw.charCodeAt(i);
+  ctx.decodeAudioData(u.buffer,b=>{
+   pending.delete(k);delete encoded[k];
+   if(k==='fx'){bank=b;return}
+   loaded.set(k,b);
+   if(loaded.size>2)for(const old of loaded.keys())if(old!==k&&old!==want&&old!==active?.name){loaded.delete(old);break}
+   if(want===k)change(k)
+  },()=>fail(k))
+ }
+ function bus(output,value=1){
+  const n=ctx.createGain();n.gain.value=value;n.connect(output);return n
+ }
+ function ramp(param,goal,s=.04,when=ctx.currentTime){
+  param.cancelScheduledValues(when);param.setValueAtTime(param.value,when);param.linearRampToValueAtTime(goal,when+s)
+ }
+ function mix(){
+  if(!ctx)return;
+  ramp(master.gain,audioOn&&!document.hidden?.78:0,.04);
+  ramp(music.gain,levels.music*.009*(paused?.47:1),.23);ramp(fxBus.gain,levels.fx*.011)
+ }
+ function zone(){
+  if(run?.mode==='music'&&soundtrack[audition])return audition;
+  if(!run||run.room.kind==='camp'||run.practice||screen==='home'||screen==='win'||screen==='dead')return 'camp';
+  const p=run.inPassage;
+  if(p>=0){
+   const [x,y]=DOORS[p],next=run.rooms[run.room.links[p]];
+   if(dist(run.p,{x,y})>BRIDGE*.48){
+    if(next.kind==='boss'&&!next.clear)return 'boss';
+    if(next.kind==='camp')return 'camp';
+    return ['moss','forge','astral'][next.floor]
+   }
+  }
+  return run.room.kind==='boss'&&!run.room.clear?'boss':['moss','forge','astral'][run.floor]
+ }
+ function change(name){
+  if(!ctx||!audioOn||document.hidden||active?.name===name||!levels.music)return;
+  if(!loaded.has(name)){if(!errors.includes(name))decode(name);return}
+  const now=ctx.currentTime,source=ctx.createBufferSource(),gain=bus(music,0),time=name==='boss'?.63:1.1;
+  source.buffer=loaded.get(name);source.connect(gain);source.loop=true;source.start(now);
+  gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(1,now+time);
+  if(active){
+   let o=active;ramp(o.gain.gain,0,time);o.source.stop(now+time+.035);
+   o.source.onended=()=>{o.gain.disconnect();o.source.disconnect()}
+  }
+  active={source,gain,name}
+ }
+ let lastStep=0,check=0;
+ function sync(force=false){
+  if(!ctx||!audioOn)return;
+  if(!force&&ctx.currentTime<check)return;
+  check=ctx.currentTime+.065;
+  const quiet=run&&run.busy&&screen!=='heroes'&&run.mode!=='music';if(!!quiet!==paused){paused=!!quiet;mix()}
+  want=zone();if(active?.name!==want)change(want);
+  if(run&&screen==='play'&&run.exploring&&run.p.walk>0&&ctx.currentTime>=lastStep){
+   fx(run.inPassage>=0?'bridge':'step');lastStep=ctx.currentTime+.248
+  }
+ }
+ function init(){
+  if(!audioOn){mix();return}
+  try{
+   if(!ctx){
+    ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+    limiter=ctx.createDynamicsCompressor();
+    limiter.threshold.value=-10;limiter.knee.value=8;limiter.ratio.value=8;limiter.attack.value=.002;limiter.release.value=.15;
+    limiter.connect(ctx.destination);master=bus(limiter,.75);music=bus(master,0);fxBus=bus(master,.6);
+    decode('fx');mix()
+   }
+   if(ctx.state!=='running')ctx.resume().catch(()=>{});
+   if(master.gain.value===0||!document.hidden&&master.gain.value<.65)mix();
+   sync(true)
+  }catch(e){if(!errors.includes('context'))errors.push('context')}
+ }
+ let activeCount=0;
+ function fx(name){
+  if(!ctx||!bank||!audioOn||document.hidden||!levels.fx)return;
+  const t=ctx.currentTime;
+  const limit=({confirm:.07,foe:.104,kill:.068,boom:.104,edge:.081,warn:.16,beam:.122,slam:.13,combo:.35,mote:.17,critical:.091,box:.1})[name]||.043;
+  if(played[name]!=null&&t-played[name]<limit)return;
+  played[name]=t;
+  const arr=voices[name];if(!arr)return;
+  const featured=name.startsWith('skill')||['hurt','phase','ascend','dead','roar0','roar1','roar2','warn','beam','deflect','riposte'].includes(name);
+  if(featured){
+   let n=music.gain,normal=levels.music*.009*(paused?.47:1);
+   ramp(n,normal*.46,.045);n.linearRampToValueAtTime(normal,t+.55)
+  }
+  if(activeCount>32&&!featured)return;
+  const rand=.969+Math.random()*.061;
+  for(const [k,rate,amp,at=0,dur=5] of arr){
+   const [pos,len]=meta.fx[k],s=ctx.createBufferSource(),g=bus(fxBus,amp);
+   s.buffer=bank;const speed=rate*rand;
+   s.playbackRate.value=speed;s.connect(g);
+   const from=t+at,play=Math.min(len/speed,dur);
+   g.gain.setValueAtTime(amp,from+play*.68);g.gain.linearRampToValueAtTime(0,from+play);
+   activeCount++;s.onended=()=>{activeCount--;s.disconnect();g.disconnect()};
+   s.start(from,pos);s.stop(from+play+.001)
+  }
+ }
+ function load(){
+  const old=storage.read('levels');
+  for(const k of ['music','fx'])if(Number.isFinite(old?.[k]))levels[k]=clamp(old[k],0,100)
+ }
+ function volume(k,n){
+  if(k in levels)levels[k]=clamp(Math.round(+n),0,100);
+  storage.set('levels',levels);if(!audioOn&&n>0){audioOn=true;storage.set('sound',true);updateTools()}
+  init();mix()
+ }
+ function pane(){
+  return '<div class="mixer">'+[['music','背景音乐'],['fx','战斗音效']].map(([k,label])=>`<label><b>${label}</b><input aria-label="${label}" type="range" min="0" max="100" data-mix="${k}" value="${levels[k]}"><output>${levels[k]}%</output></label>`).join('')+
+    '<div class="now-playing">'+ico('echo')+'<div><small>当前曲目</small><b>'+soundtrack[zone()]+'</b></div>'+btn('listen',audioOn?'静音':'开启声音')+btn('previewfx','试听斩击')+'</div></div>'
+ }
+ document.addEventListener('input',e=>{
+  const k=e.target.dataset.mix;if(!k)return;
+  volume(k,+e.target.value);e.target.nextElementSibling.value=levels[k]+'%';
+  const b=document.querySelector('[data-go="listen"]');if(b)b.textContent=audioOn?'静音':'开启声音'
+ });
+ document.addEventListener('change',e=>{if(e.target.dataset.mix==='fx')fx('sabre')});
+ document.addEventListener('visibilitychange',()=>{mix();if(ctx&&document.hidden)ctx.suspend().catch(()=>{});else if(ctx)init()});
+ return {init,fx,sync,ingest,mix,pane,volume,load,levels,soundtrack,zone,audition(k){audition=k;init();sync(true)},reset(){volume('music',42);volume('fx',76)},get info(){return {key:active?.name,target:want,status:ctx?.state,voices:activeCount,cues:Object.keys(voices).length,recent:Object.keys(played),missing:Object.keys(played).filter(k=>!voices[k]),invalid:meta.fx?Object.values(voices).flat().filter(x=>!meta.fx[x[0]]).map(x=>x[0]):[],bank:!!bank,errors:[...errors],gain:master?.gain.value,bgm:music?.gain.value}}}
+})();

@@ -1,0 +1,273 @@
+'use strict';
+const COLORS=['#dce7f6','#91ef9a','#65d7ff','#d09bff','#ffb14f','#ff556b'],RARITY=['普通','优秀','稀有','史诗','传说','神话'];
+// An active is chosen at departure. Both choices share the hero's passive and the 3s recording.
+const HEROES=[
+ {name:'赏金猎人',role:'连射',color:'#ffb85c',hp:6,shield:3,gun:0,spare:2,passive:'暴击时有 50% 概率恢复 2 点魔力。',skills:[
+  ['双枪齐射','twin',9,'回复 24 魔力，3 秒内每次开火免费追射一轮。'],
+  ['正午决斗','crit',7.5,'快速拔枪，向可见的敌人连发 6 枚必暴的穿甲弹。']]},
+ {name:'流浪剑士',role:'反击',color:'#64f2ed',hp:7,shield:3,gun:1,spare:0,passive:'挥动近战武器时会弹反前方敌弹。',skills:[
+  ['踏风连斩','blade',7,'向移动方向突进，连续斩击并反弹身边的敌弹。'],
+  ['剑阵回天','wave',9,'四把飞剑环绕自身 4 秒，绞杀敌人并格挡来弹。']]},
+ {name:'霜术师',role:'控场',color:'#8dcaff',hp:5,shield:4,gun:4,spare:0,passive:'攻击减速或冻结的敌人，伤害提高 30%。',skills:[
+  ['凛冬结界','ice',9,'在近敌脚下召唤 4 秒冰阵，冻结敌人并拖慢敌弹。'],
+  ['碎晶风暴','split',7.5,'向四周射出两轮追踪冰晶，同时震碎附近敌弹。']]},
+ {name:'机巧师',role:'部署',color:'#ffb14d',hp:6,shield:4,gun:15,spare:2,passive:'主动回魔更快，回魔时向敌人发射两颗导弹。',skills:[
+  ['双子炮台','turret',11,'在两侧架起自动炮台，持续交叉射击 6 秒。'],
+  ['磁力屏障','parry',9,'恢复 2 格护盾，3 秒内将接近的敌弹转化为追踪弹。']]},
+ {name:'森语游侠',role:'游击',color:'#b0f88d',hp:6,shield:3,gun:16,spare:1,passive:'移动快 10%，闪避后 1 秒内攻击必定暴击。',skills:[
+  ['万叶箭雨','pierce',8,'朝敌群降下 5 轮箭雨，持续打击并定身普通敌人。'],
+  ['风灵伴行','haste',10,'呼唤两只风灵随行射击，6 秒内攻速提高 40%。']]},
+ {name:'暮魂使',role:'收割',color:'#ff96d9',hp:8,shield:2,gun:17,spare:7,passive:'首次击破护盾时吞噬周围弹幕，每个战斗房触发一次。',skills:[
+  ['幽冥引力','vamp',9,'牵引近敌并横扫两次。命中至少 3 个目标时恢复 1 点生命。'],
+  ['夜幕处刑','death',8,'为所有敌人刻下咒印，2.5 秒后引爆。残血非首领直接斩杀。']]},
+ {name:'曜石盾卫',role:'反震',color:'#ffd36b',hp:7,shield:5,gun:30,spare:2,passive:'斩挡 4 发弹幕反震并回 1 盾，间隔 0.85 秒。逆潮需 6 发。',skills:[
+  ['辉壁反击','shield',10,'举盾 3 秒，拦截并反射身边弹幕。结束时反震敌群。'],
+  ['狮心重踏','blast',8,'冲锋后震地，激起三道金色冲击波。击中三名敌人时回复护盾。']]},
+ {name:'星轨术师',role:'引爆',color:'#b6a6ff',hp:5,shield:4,gun:31,spare:1,passive:'同一目标叠满 4 枚星印时引爆，恢复 5 点魔力。',skills:[
+  ['织星连界','bolt',8,'连接至多 5 名敌人，多次引爆星链。孤立目标受到额外伤害。'],
+  ['彗星潮汐','orbit',10,'唤来 7 枚星体环绕消弹，再逐颗追敌爆开。']]}
+].map((h,id)=>({...h,id,mana:[116,104,152,130,120,110,96,158][id],skills:h.skills.map(([name,icon,cd,desc])=>({name,icon,cd,desc}))}));
+// Mana per action, including every pellet, repeat or secondary projectile.
+const MANA_COST=[0,0,5,1,4,7,0,3,4,6,13,12,4,2,0,1,3,0,4,7,10,5,0,4,3,11,6,0,2,10];
+const GUNS=[
+ // name, rarity, damage, interval, magazine, reload, kind, shots, projectile speed, lore
+ ['老式左轮',0,19,.255,8,1.05,'slug',1,535,'零耗魔，每第六枪必定暴击。'],
+ ['逐风刃',0,34,.36,0,0,'blade',1,0,'快斩消弹，第三刀强化。附带短程剑气。'],
+ ['短管猎枪',0,14,.6,5,1.22,'shot',6,414,'扇形散射，近距离能打出全部伤害。'],
+ ['暴雨',1,8,.107,34,1.2,'rapid',1,510,'连续射击逐渐加速，最高提升 45%。'],
+ ['冰封权杖',2,21,.42,12,1.1,'frost',2,338,'冰锥减速敌人，连续命中可冻结。'],
+ ['雷鸣',2,15,.62,6,1.25,'shock',6,430,'每颗弹丸都有机会引发连锁闪电。'],
+ ['月牙',2,41,.36,0,0,'blade',1,0,'挥刀斩弹，双弧剑气贯穿敌群。'],
+ ['赤火弩',1,31,.37,11,1.04,'burn',1,520,'命中时点燃目标，持续灼烧。'],
+ ['碎星',2,36,.35,10,1.12,'split',1,555,'命中后分裂为三枚星芒，向周围飞射。'],
+ ['幽影长枪',1,63,.76,6,1.3,'pierce',1,795,'高速穿透整排敌人，额外增加 20% 暴击率。'],
+ ['黑洞发生器',3,25,.98,5,1.45,'void',1,345,'制造奇点，持续吸引并伤害周围的敌人。'],
+ ['末日宣告',3,38,.81,4,1.45,'rocket',1,330,'炮弹爆炸后分裂出三枚小型导弹。'],
+ ['灵蜂',3,16,.29,18,1.18,'seeker',3,340,'成群的飞弹会自动追踪附近敌人。'],
+ ['虚空之眼',4,27,.137,30,1.3,'laser',1,990,'锁定视野内最近的敌人，发射贯穿光束。'],
+ ['曙光',4,51,.34,0,0,'blade',1,0,'斩碎来弹。刀尖炸开烈焰，剑气贯穿。'],
+ ['铆钉连发器',1,12,.16,20,1.12,'rivet',1,564,'钉入三枚铆钉，下一次命中会引爆它们。'],
+ ['风语长弓',1,33,.4,9,.82,'bow',1,704,'贯穿两名敌人。每第三箭向两侧分出两支箭。'],
+ ['归魂镰',1,34,.41,0,0,'blade',1,0,'广角横扫斩弹，飞镰折返时再次命中。'],
+ ['弹珠街机',2,19,.32,14,1.1,'pinball',2,508,'钢珠反弹 5 次，每次撞墙增伤 18%，可重复命中。'],
+ ['爆米花机',2,19,.58,8,1.1,'popcorn',3,296,'射出三粒玉米，遇敌或停下后相继爆开。'],
+ ['贯日轨炮',3,90,.83,4,1.28,'rail',1,1090,'穿透敌阵，弹道留下的热痕会再灼烧一次。'],
+ ['雷云手杖',3,33,.38,12,1.23,'tempest',1,510,'命中引发连锁闪电，并在附近落下一道惊雷。'],
+ ['潮汐重锤',3,83,.62,0,0,'blade',1,0,'锤击掀起冲击波，推开前方敌人并清除敌弹。'],
+ ['荆棘花冠',3,17,.25,23,1.35,'thorn',1,505,'种下荆棘，命中 3 次后绽放一圈追踪花刺。'],
+ ['复写机',3,22,.26,21,1.18,'carbon',1,632,'每次开火都会在原地留下残像，稍后复射一枚追踪弹。'],
+ ['天陨星图',4,39,.64,9,1.15,'meteor',1,578,'标记落点，召唤一颗穿透掩体的陨星砸向战场。'],
+ ['七曜棱镜',4,16,.3,24,1.38,'prism',1,678,'光弹命中后折射成 5 束追踪星光。'],
+ ['双生月轮',4,51,.43,0,0,'blade',2,0,'交错斩弹，双轮折返时再次造成伤害。'],
+ ['烬龙之喉',4,10,.105,46,1.22,'dragon',3,364,'喷出可贯穿的龙焰，点燃敌人并持续烧灼。'],
+ ['时隙裁决',4,76,.69,6,1.21,'rift',1,795,'穿透弹命中时撕开十字裂隙，短暂延迟后再次斩击。']
+].map(([name,q,dmg,delay,mag,reload,kind,count,speed,desc],id)=>({id,name,q,dmg,delay,mag,kind,count,speed,desc,mana:MANA_COST[id]}));
+const PATHS=['火力','战术','回响'];
+function talentPath(key){
+ if(['many','long','bomb','reverse','copy','cool','army','volley','charge','relay'].includes(key))return 2;
+ if(['vamp','heart','shell','speed','drone','turret','ice','parry','battery','blink','supply'].includes(key))return 1;
+ return 0
+}
+const TALENTS=[
+ ['power','强力打击','攻击伤害提高 28%。','blade'],
+ ['haste','高速扳机','攻击速度提高 22%。','haste'],
+ ['twin','多重射击','额外发射两枚侧弹，各造成 33% 伤害。','twin'],
+ ['split','星屑分裂','弹丸第一次命中时分裂出两枚碎片。','split'],
+ ['bounce','折射弹道','普通弹丸撞墙后可反弹两次。','bounce'],
+ ['pierce','穿甲','普通弹丸可额外穿透 2 名敌人。','pierce'],
+ ['crit','精准打击','暴击率提高 22%，暴击造成双倍伤害。','crit'],
+ ['reload','法力涌泉','魔力上限提高 38，主动回魔冷却缩短 25%。','reload'],
+ ['arc','连锁闪电','攻击有 28% 概率电击附近两名敌人。','bolt'],
+ ['volt','感电','闪电可多传递两次，并使目标承伤增加 40%。暴击触发闪电。','volt'],
+ ['blast','爆炸弹头','每次弹丸命中时产生小范围爆炸。','blast'],
+ ['death','殉爆','敌人死亡时爆炸，造成 36 点范围伤害。','death'],
+ ['area','余震','所有爆炸、黑洞和近身斩击范围扩大 50%。','area'],
+ ['vamp','汲取','每击败 20 名敌人恢复 1 点生命，逆潮需 26 名。','vamp'],
+ ['heart','生命果实','生命上限增加 3，立即恢复 3 点生命。','heart'],
+ ['rage','背水一战','生命不超过一半时，攻击伤害提高 70%。','skull'],
+ ['shell','重型护甲','护盾上限增加 2，立即回满护盾。','shield'],
+ ['speed','疾行','移动速度提高 22%，闪避冷却缩短 30%。','dash'],
+ ['many','多重回响','召唤 3 个回响。每个分身保留 60% 威力。','many'],
+ ['long','永恒回响','每个分身会再重演一次记录的动作。','long'],
+ ['bomb','爆裂回响','回响消失时爆炸，造成 125 点伤害。','bomb'],
+ ['reverse','逆向回响','回响每次攻击还会向反方向射击。','reverse'],
+ ['copy','共鸣','回响伤害从 65% 提高到 110%。','copy'],
+ ['cool','时光回流','主动技能冷却缩短 30%。','cool'],
+ ['drone','护卫机','一架无人机跟随你，自动射击附近目标。','drone'],
+ ['turret','哨戒炮台','释放技能时在原地部署炮台，持续 7 秒。','turret'],
+ ['army','集结','回响、炮台和无人机的伤害提高 38%。','army'],
+ ['ice','冰霜','攻击有 25% 概率冻结敌人。首领受到减速。','ice'],
+ ['wave','剑气纵横','所有武器额外发出贯穿剑气，每 0.6 秒一次。','wave'],
+ ['parry','镜面护盾','闪避时反弹身边的敌弹，并震退敌人。','parry'],
+ ['opening','开门红','远程首击与每第六击必暴，近战每第三击必暴。','opening'],
+ ['fuse','熔火余烬','每次命中有 30% 概率点燃目标，灼烧持续 2 秒。','fire'],
+ ['execute','终结一击','对生命低于 35% 的敌人造成 50% 额外伤害。','execute'],
+ ['battery','备用电池','无伤 3 秒后开始回盾，逆潮下需 5 秒。','battery'],
+ ['blink','幻步','闪避后留下一个延时爆炸的诱饵，吸引普通敌人。','blink'],
+ ['supply','急救包','每个战斗房首次生命降到 2 或更低时，恢复 2 格护盾。','supply'],
+ ['volley','共振脉冲','触发回响合击时，向四周迸发一圈穿透弹。','volley'],
+ ['charge','时间晶片','每次触发回响合击，技能冷却减少 0.8 秒。','charge'],
+ ['relay','余音','主分身退场时回 1 盾，逆潮下须先打出回响合击。','relay']
+].map(([key,name,desc,icon],id)=>({id,key,name,desc,icon,branch:talentPath(key)}));
+const FOES=[
+ // name, health, speed, radius, description
+ ['苔团',40,52,14,'靠近后跳扑，横向闪避可以躲开。'],
+ ['骨弓手',51,41,14,'保持距离，瞄准片刻后射出直箭。'],
+ ['暮蝠',26,85,12,'以曲线接近，能够飞过掩体。'],
+ ['孢子法师',70,40,15,'短暂蓄力后发射三枚孢子。'],
+ ['熔岩虫',62,71,14,'沿着警示线快速冲锋。'],
+ ['掘金者',90,40,15,'朝你的脚下投掷延时炸弹。'],
+ ['熔岩精灵',63,53,13,'悬浮移动，朝八个方向喷射火球。'],
+ ['玄武岩卫士',148,39,19,'缓慢接近后重锤砸地，引发范围冲击。'],
+ ['荆棘领主',390,48,23,'精英 · 蓄力后冲锋，向周围射出荆棘。'],
+ ['暗影巫师',360,40,22,'精英 · 交替使用扇形弹幕和落雷。'],
+ ['熔火骑士',540,53,24,'精英 · 冲锋后释放扩散火环。'],
+ ['腐化树王',3200,44,41,'半血时生长荆棘护甲。躲开根刺，击破发光的孢子法师。'],
+ ['熔炉巨兽',5650,48,44,'半血时召唤熔岩精灵为炉心供能。先击破它们，再躲避火环。'],
+ ['蚀星祭司',10800,57,41,'星海圣殿的守望者。避开十字光束，在星环弹幕的缺口间穿行。半血时先打碎两座星灯。'],
+ ['星灯',124,36,15,'悬浮的星灯瞄准后发出两轮交错的扇形星弹。'],
+ ['折光螳螂',116,96,15,'瞄准时亮起晶刃，连续两次冲向锁定的位置。'],
+ ['夜巡者',154,43,16,'锁定一条直线，短暂预警后射出贯穿光束。'],
+ ['虚空水母',96,68,14,'悬浮绕行，在身后留下一颗延时爆炸的星雷。'],
+ ['棱镜守卫',970,54,24,'精英 · 交替释放贯穿光束和十字切割。'],
+ ['逐星魔像',1100,65,25,'精英 · 交替冲锋和震地，向四周迸射星环。']
+].map(([name,hp,speed,r,desc],id)=>({id,name,hp,speed,r,desc}));
+const COMPANIONS=[
+ {id:0,name:'苔灯狸',color:'#a7f986',desc:'护盾受损时补回 1 格，冷却 7 秒。'},
+ {id:1,name:'炉心幼龙',color:'#ffb36d',desc:'每 2.4 秒向敌人吐出一枚爆裂火球。'},
+ {id:2,name:'星鳍鲸',color:'#b5bcff',desc:'吞掉靠近你的敌弹，冷却 5 秒。'}
+];
+const TYPES={fight:'战斗',elite:'精英',boss:'首领',shop:'商店',chest:'宝箱',event:'祭坛',secret:'密室',camp:'营地',forge:'锻炉',trial:'试炼',range:'试武场'};
+const THEMES=['苔藓遗迹','熔岩矿洞','星海圣殿'];
+const DIRS=[[1,0],[0,1],[-1,0],[0,-1]];
+// The centre stays stable for old pickups, camp fixtures and saved games.
+const CX=480,CY=288,ROOM_W=37*32,ROOM_H=19*32;
+const L=CX-ROOM_W/2,R=CX+ROOM_W/2,T=CY-ROOM_H/2,B=CY+ROOM_H/2;
+const DOORS=[[R,CY],[CX,B],[L,CY],[CX,T]];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x),TAU=Math.PI*2;
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function seeded(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
+// Layout coordinates are anchored at the room centre. Uppercase are solid pillars.
+const LAYOUTS=[
+ 'A-6,-3 A6,3 c6,-3 c-6,3','A-5,-3 A-5,3 A5,-3 A5,3 c8,0 c-8,0',
+ 'A0,-3 A0,3 c-7,-2 c-6,-2 c7,2 c6,2','A-8,-3 A-4,2 A4,-2 A8,3 c2,3 c-2,-3',
+ 'A-6,0 A6,0 c-3,3 c3,3 c-3,-3 c3,-3','A-8,3 A8,-3 A-3,-2 A3,2 c8,3 c-8,-3',
+ 'A-7,-2 A7,-2 A0,3 c-7,2 c7,2 c-3,-3 c3,-3','A-4,-3 A4,3 c-8,-1 c-8,0 c8,0 c8,1 c5,-3 c-5,3',
+ 'A-3,0 A3,0 A-9,-3 A9,3 c-8,2 c8,-2','A-6,-4 A6,-4 A0,-2 A-6,3 A6,3 c-2,3 c2,3',
+ 'A-9,0 A9,0 A-3,3 A3,-3 c-4,-2 c4,2','A-5,-2 A5,2 A-9,3 A9,-3 c0,-3 c0,3',
+ 'A-7,0 A-5,-3 A-5,3 A7,0 c5,-3 c5,3','A0,-3 A-6,1 A6,1 c-9,-3 c9,-3 c-3,4 c3,4',
+ 'A-3,-3 A3,-3 A-3,3 A3,3 c-6,0 c6,0 c-10,3 c10,-3','A-4,0 A4,0 c-4,2 c4,-2 c9,3 c-9,-3',
+ 'A-8,-3 A-8,3 A8,-3 A8,3 c0,3 c0,-3 c-5,0 c5,0','A-7,2 A7,-2 A0,-3 c-9,-3 c9,3 c2,3 c-2,3',
+ 'A0,-3 A0,3 A7,0 A-7,0 c-4,-2 c4,2','A-5,0 A5,0 A-9,-3 A9,3 c-2,4 c2,-4 c7,-3 c-7,3',
+ 'A-7,-3 A7,-3 A-5,3 A5,3 c0,-2 c0,2','A-6,-2 A-6,2 A6,0 c-2,0 c3,-3 c3,3',
+ 'A-10,3 A-6,-3 A6,-3 A10,3 c0,-2 c0,2 c-1,2 c1,2','A-4,-2 A4,2 c-4,3 c4,-3 c-10,-2 c10,2',
+ 'A-8,-3 A8,3 A-3,2 A3,-2 c-6,0 c6,0','A-3,-3 A3,-3 A0,3 c-9,3 c9,3 c0,-2',
+ 'A-7,3 A7,3 A-7,-3 A7,-3 c-4,0 c4,0 c-9,0 c9,0','A-5,0 A5,0 c0,3 c0,-3 c-9,4 c9,-4',
+ 'A-8,0 A8,0 A-2,-3 A2,3 c6,-3 c-6,3','A-7,3 A7,-3 A0,-2 c-8,-4 c8,4 c-5,0 c5,0'
+];
+
+const BRIDGE=21*32,STRIDE=[ROOM_W+BRIDGE,ROOM_H+BRIDGE],LANE=56;
+const LANDMARKS=[['苔井','风庭','藤廊','雨潭'],['熔槽','铁轨','锻造台','炉心'],['月池','镜厅','星盘','星轨']];
+const motif=r=>r.kind==='boss'?3:((r.seed>>>9)+r.id)%4;
+const BOSS_IDS=[11,12,13],ELITE_IDS=[8,9,10,18,19],GUARDS=[3,6,14];
+const isBattle=r=>['fight','elite','boss'].includes(r.kind)||r.kind==='trial'&&r.started;
+const worldPoint=(r,p)=>({x:r.x*STRIDE[0]+p.x,y:r.y*STRIDE[1]+p.y});
+function joinRooms(a,b){
+ const d=DIRS.findIndex(([dx,dy])=>a.x+dx===b.x&&a.y+dy===b.y);
+ if(d<0||a.links[d]!=null||b.links[(d+2)%4]!=null)throw Error('Invalid passage');
+ a.links[d]=b.id;b.links[(d+2)%4]=a.id
+}
+function dungeon(first=planFloor(0),base=0){
+ const rooms=[];
+ let dx=0,dy=0,prior=null;
+ for(let f=base;f<THEMES.length;f++){
+  const list=f===base?first:planFloor(f),offset=rooms.length;
+  for(let r of list){
+   r.floor=f;r.id+=offset;r.x+=dx;r.y+=dy;
+   for(const k in r.links)r.links[k]+=offset;
+   rooms.push(r)
+  }
+  if(prior)joinRooms(prior,list[0]);
+  prior=list.find(r=>r.kind==='boss');dx=prior.x+1;dy=prior.y
+ }
+ return rooms
+}
+function migrateMap(saved){
+ // Version 1 rooms could be mirrored east/west. Keep all visits, purchases and loot.
+ const first=saved.rooms,mirror=first[1].x<first[0].x;
+ if(mirror){
+  const flip=d=>[2,1,0,3][+d]??-1;
+  for(const r of first){
+   r.x=-r.x;r.links=Object.fromEntries(Object.entries(r.links).map(([key,val])=>[flip(key),val]))
+  }
+  saved.entry=flip(saved.entry)
+ }
+ saved.rooms=dungeon(first,saved.floor)
+}
+function roomBlocks(r){
+ if(!['fight','elite','trial'].includes(r.kind))return [];
+ const rng=seeded(r.seed),mx=rng()<.5?-1:1,my=rng()<.5?-1:1,result=[];
+ for(let obj of r.layout.split(' ')){
+  let [i,j]=obj.substring(1).split(',').map(Number),box=obj[0]==='c';
+  // The room expands around the old centre. Preserve existing opened chests
+  // and the cover around them on pre-expansion saves.
+  const old=r.clear&&r.chests&&!r.wide;
+  let b={x:CX+i*(old?32:44)*mx,y:CY+j*(old?32:47)*my,w:box?14:24,h:box?14:20,box,hp:box?28:Infinity};
+  // Keep the four thresholds and spawn pad open, no matter which door is used.
+  if((!box||!r.clear)&&!DOORS.some(([x,y])=>Math.hypot(x-b.x,y-b.y)<87)&&(!r.depth?dist(b,{x:292,y:CY})>51:true))result.push(b)
+ }
+ // Outer lanes furnish more varied flanks, never crossing an entrance or exit.
+ if((r.wide||!r.clear||!r.chests)&&r.depth>0){
+  const wings=[[[12,-5],[-12,5]],[[11,4],[-11,4],[0,-5]],[[11,0],[-11,0],[5,-5],[-5,5]],[[10,4],[10,-4],[-10,4],[-10,-4]]];
+  for(const [i,j] of wings[motif(r)]){
+   const x=CX+i*39*mx,y=CY+j*44*my;
+   if(result.every(o=>Math.hypot(x-o.x,y-o.y)>101)&&DOORS.every(([u,v])=>Math.hypot(x-u,y-v)>105))result.push({x,y,w:24,h:20,box:false,hp:Infinity,obelisk:true})
+  }
+ }
+ return result
+}
+function planFloor(floor){
+ const rooms=[],fy=pick([-1,1]),order=shuffle(LAYOUTS.slice(1));
+ function add(x,y,kind,depth,...parents){
+  let room={id:rooms.length,x,y:fy*y,kind,depth,floor,wide:true,links:{},seed:Math.floor(Math.random()*4294967296),clear:false,visited:false,layout:depth===0&&!floor?LAYOUTS[0]:order.pop()};
+  for(let r of parents)joinRooms(r,room);
+  rooms.push(room);return room
+ }
+ const start=add(0,0,'fight',0),split=Math.random()<.5,extras=shuffle(['shop','event','chest']);
+ // The terraced approach leads to a late forge; the flooded gallery loops
+ // through the centre. All patterns retain a western entrance and eastern exit.
+ const pattern=Math.floor(Math.random()*3);
+ if(pattern===1){
+  const a=add(1,0,'fight',1,start),b=add(2,0,split?'elite':'fight',2,a),c=add(1,1,split?'fight':'elite',2,a);
+  const d=add(2,1,'fight',3,b,c),e=add(3,1,'fight',4,d),f=add(3,0,'fight',5,e),g=add(4,0,'fight',6,f);
+  add(5,0,'boss',7,g);
+  add(0,1,extras[0],1,start,c);
+  const z=add(1,-1,extras[1],2,a);add(3,2,extras[2],4,e);
+  add(4,1,'shop',6,e,g);add(2,2,'secret',3,d);
+  add(2,-1,'forge',3,z,b);add(4,-1,'trial',6,g)
+ }else if(pattern===2){
+  const a=add(0,1,'fight',1,start),b=add(1,1,split?'elite':'fight',2,a),c=add(0,2,split?'fight':'elite',2,a);
+  const d=add(1,2,'fight',3,b,c),e=add(2,2,'fight',4,d),f=add(3,2,'fight',5,e),g=add(4,2,'fight',6,f);
+  add(5,2,'boss',7,g);
+  add(1,0,extras[0],1,start,b);add(2,1,extras[1],3,b,e);add(3,3,extras[2],5,f);
+  const shop=add(4,1,'shop',6,g);
+  add(1,3,'secret',3,d);add(3,1,'forge',5,f,shop);add(2,3,'trial',4,e)
+ }else{
+ const a=add(1,0,'fight',1,start);
+ const b=add(1,-1,split?'elite':'fight',2,a),c=add(2,0,split?'fight':'elite',2,a);
+ const d=add(2,-1,'fight',3,b,c),e=add(3,-1,'fight',4,d);
+ const v=pick([-1,1]),bend=Math.random()<.5,f=add(bend?3:4,bend?-1+v:-1,'fight',5,e),g=add(4,-1+v,'fight',6,f);
+ add(5,-1+v,'boss',7,g);
+ add(0,-1,extras[0],1,b,start);
+ const left=Math.random()<.5;
+ add(left?1:2,1,extras[1],2,left?a:c);
+ add(3,-1-v,extras[2],4,e);
+ if(bend)add(4,-1,'shop',6,e,g);else add(5,-1,'shop',6,f);
+ add(2,-2,'secret',3,d);
+ add(left?2:1,1,'forge',2,left?c:a,rooms[10]);
+ add(1,-2,'trial',3,b);
+ }
+ if(!floor)add(-1,0,'camp',0,start);
+ return rooms
+}

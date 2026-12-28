@@ -1,0 +1,161 @@
+'use strict';
+// Screen-space controls and target selection. No game state is advanced here.
+const Aim=(()=>{
+ const lock=document.querySelector('#lock'),eload=document.querySelector('#reloadbar'),auto=document.querySelector('#auto');
+ let old=null,active=null,mark=0,heavy=false,hitTime=0,oldTime=-1,positions=new WeakMap(),rawAngle;
+ const norm=a=>Math.atan2(Math.sin(a),Math.cos(a));
+
+ // A local reticle absorbs scaled deltas only on the battlefield. Menus,
+ // ground loot and world navigation always use the physical click location.
+ function point(x,y){
+  const scale=Controls.sensitivity.mouse/100;
+  const locked=scale!==1&&screen==='play'&&run&&!run.exploring;
+  const rebase=!pointer.used||!locked||!pointer.virtual;
+  const edge=(p,last,dest,max)=>dest<1?0:dest>=max-1?max:clamp(p+(dest-last)*scale,1,max-1);
+  pointer.x=rebase?x:edge(pointer.x,pointer.rawX,x,innerWidth);
+  pointer.y=rebase?y:edge(pointer.y,pointer.rawY,y,innerHeight);
+  pointer.rawX=x;pointer.rawY=y;pointer.virtual=locked;pointer.moved=performance.now();pointer.used=true;
+ }
+ function reset(){clearCover();pointer.virtual=false;field.classList.remove('local-sight');document.getElementById('sight').hidden=true;old=active=null;mark=0;lock.hidden=eload.hidden=true;positions=new WeakMap()}
+ function hit(crit){
+  let now=performance.now();if(crit||now>hitTime+60){heavy=crit;hitTime=now}
+  mark=now+(crit?124:86);
+  Sound.fx(crit?'critical':'confirm')
+ }
+ function sync(){
+  auto.setAttribute('aria-pressed',autoFire);auto.querySelector('small').textContent=autoFire?'连射':'自动';
+  auto.title=(autoFire?'关闭':'开启')+'自动开火 ('+Controls.label('auto')+')'
+ }
+ function pickTarget(r,dir,mode,mouse){
+  let p=r.p,score=Infinity,result=null,pointed=false,weapon=r.weapon;
+  const free=mode==='auto',thumb=mode==='stick',blade=!weapon.mag;
+  let directBox=mode==='mouse'&&r.blocks.some(o=>o.box&&o.hp>0&&Math.abs(o.x-mouse.x)<o.w+8&&Math.abs(o.y-mouse.y)<o.h+13);
+  let closest=null,range=Infinity;
+  for(let e of r.enemies){
+   if(e.hp<=0||e.shielded)continue;
+   const d=dist(e,p),delta=Math.abs(norm(angle(p,e)-dir)),snap=Math.atan2(e.r+4,Math.max(20,d)),isOld=e===old;
+   const can=r.sight(p,e,blade&&d<80?1:weapon.id===10?9:4);
+   if(!can)continue;
+   let near=d-e.r-(isOld?Math.min(45,d*.19):0);
+   if(near<range){range=near;closest=e}
+   const cursor=dist(e,mouse);
+   let under=mode==='mouse'&&cursor<e.r+24;
+   if(!free&&!under&&delta>snap+((thumb?.37:blade?.21:.136)+(isOld?.09:0))*Controls.sensitivity.assist/100)continue;
+   let weight=free?near:delta*(thumb?325:426)+near*.21+(isOld?-31:0)-(under?280:0)+(mode==='mouse'?Math.min(220,cursor)*.62:0);
+   if(e.guard)weight-=22;
+   if(weight<score){score=weight;result=e;pointed=under}
+  }
+  if(!free&&!thumb&&directBox&&!pointed)result=null;
+  else if(!result&&mode==='mouse'&&pointer.fire&&((old&&old.hp<=0)||performance.now()-pointer.moved>165))result=closest;
+  if(free&&closest&&range<39)result=closest;
+  return result
+ }
+ function read(r,input){
+  const p=r.p,m=Paint.world(pointer.x,pointer.y),right=sticks.aim,j=Controls.down('lock'),automatic=j||(!right.manual&&(!pointer.used||autoFire&&!pointer.fire));
+  const rawFire=right.id!=null||pointer.fire||tapShot;
+  const mode=automatic?'auto':right.manual?'stick':'mouse';
+  let dir=mode==='stick'?Math.atan2(right.y,right.x)+(Paint.camera.turn?Math.PI/2:0):angle(p,m);
+  rawAngle=right.manual?dir:null;
+  // A release should use the last deliberate direction, even if automatic
+  // fire would have immediately locked onto someone else on thumb-up.
+  if(r.windup?.manual&&right.id==null&&!pointer.fire&&!j){
+   active=old=null;
+   return {...input,aim:p.a,lockTarget:null,auto:false,fire:false,manual:false}
+  }
+  let target=aimHelp&&Controls.sensitivity.assist>0||automatic?pickTarget(r,dir,mode,m):null;
+  active=old=target;
+  let selected=target;
+  // Compensate for a fraction of target travel, suppressing sideways jitter from knockback.
+  for(let e of r.enemies){
+   let prev=positions.get(e);
+   if(!prev){prev={x:e.x,y:e.y,vx:0,vy:0};positions.set(e,prev)}
+   let speed=Math.max(1,e.speed),smooth=.3;
+   for(let key of ['x','y']){
+    let v='v'+key;
+    prev[v]+=smooth*(clamp((e[key]-prev[key])*60,-speed,speed)-prev[v]);prev[key]=e[key]
+   }
+   if(e===target&&r.weapon.mag&&r.weapon.id!==13&&!e.burst&&!e.act){
+    let t=clamp((dist(p,e)-20)/r.projectileSpeed(r.weapon.id),0,.42)*(mode==='mouse'?.76:.94);
+    let q={x:e.x+prev.vx*t,y:e.y+prev.vy*t,hp:e.hp};
+    if(r.sight(p,q,4))selected=q
+   }
+  }
+  let fire=rawFire||j||autoFire&&!!target&&(!r.weapon.mag?dist(p,target)<(r.weapon.id===1?265:590):true);
+  if(!target&&(j||right.id!=null&&!right.manual)&&!r.enemies.length)fire=false;
+  if(autoFire&&pointer.fire&&!target&&mode==='mouse'&&!r.enemies.length&&!tapShot)fire=false;
+  if(!target&&automatic&&r.enemies.length&&!r.room.clear){
+   let near=r.nearest(p);let box=near&&r.blocks.find(o=>o.box&&o.hp>0&&dist(p,o)<dist(p,near)&&Math.abs(norm(angle(p,o)-angle(p,near)))<Math.atan2(24,dist(p,o)));
+   if(box){selected=box;fire=fire||autoFire}else fire=false
+  }
+  if(r.windup&&!target&&!right.manual&&!pointer.fire)dir=p.a;
+  return {...input,auto:automatic,lockTarget:selected,aim:dir,fire,manual:!!right.manual||pointer.used&&pointer.fire}
+ }
+ // Fade only the controls that cover the hero or an incoming shot. Cache
+ // their outlines while the camera is fixed to avoid a layout read per shot.
+ let coverage=[],coverKey='',lastRun=null;
+ function clearCover(){
+  for(const {el} of coverage)el.classList.remove('fade-danger');
+  coverage=[];coverKey='';lastRun=null
+ }
+ function showThreats(r,now,hero){
+  if(r.room.clear||r.practice){if(coverage.length)clearCover();return}
+  const cam=Paint.camera;
+  const stamp=[cam.w,cam.h,r.age,r.held.id,!!r.boss,touch,root.classList.contains('arranged')].join('|');
+  if(coverKey!==stamp||lastRun!==r){
+   clearCover();coverKey=stamp;lastRun=r;
+   for(const el of document.querySelectorAll('#hud .action,#move,#aim,#gun,#reserve,#auto,#memory-track,#minimap,#vitals,#loot')){
+    const b=el.getBoundingClientRect();
+    if(b.width&&b.height)coverage.push({el,b,until:0})
+   }
+  }
+  for(const cell of coverage){
+   const b=cell.b;
+   if(hero.x>b.left-12&&hero.x<b.right+12&&hero.y>b.top-10&&hero.y<b.bottom+22)cell.until=now+150
+  }
+  for(const shot of r.bullets){
+   if(shot.friend)continue;
+   const {x,y}=Paint.point(shot.x,shot.y);
+   for(const cell of coverage){
+    const b=cell.b;
+    if(x>b.left-5&&x<b.right+5&&y>b.top-5&&y<b.bottom+5)cell.until=now+140
+   }
+  }
+  for(const {el,until} of coverage)el.classList.toggle('fade-danger',now<until)
+ }
+ function show(r,now){
+
+  const custom=pointer.used&&pointer.virtual&&!r.exploring&&Controls.sensitivity.mouse!==100&&sticks.aim.id==null;
+  const dot=document.getElementById('sight');
+  field.classList.toggle('local-sight',!!custom);dot.hidden=!custom;
+  if(custom)dot.style.transform=`translate3d(${Math.round(pointer.x)}px,${Math.round(pointer.y)}px,0) translate(-50%,-50%)`;
+  const p=r.p,gun=r.held;
+  const {s,turn}=Paint.camera;
+  // Keep the fixed-camera edge playable when the user picks a tighter lens.
+  const hero=Paint.point(p.x,p.y);
+  showThreats(r,now,hero);
+  hud.classList.toggle('near-header',!r.exploring&&hero.y<Paint.camera.h*.207);
+  hud.classList.toggle('near-footer',!r.exploring&&hero.y>Paint.camera.h*(turn?.676:.813));
+  const place=(el,x,y)=>{const pos=Paint.point(x,y);let u=Math.round(pos.x),v=Math.round(pos.y);el.style.transform='translate3d('+u+'px,'+v+'px,0) translate(-50%,-50%)'};
+  const tgt=active&&active.hp>0&&!active.shielded&&!r.room.clear?active:null,landed=now<mark;
+  lock.hidden=!(tgt||landed&&old);
+  if(!lock.hidden){
+   let e=tgt||old,rad=Math.round(clamp((e.r+9)*s,14,65));
+   lock.style.width=lock.style.height=(rad*2)+'px';place(lock,e.x+(turn?(e.boss?10:2):0),e.y-(turn?0:(e.boss?10:2)));
+   lock.classList.toggle('hit',landed);lock.classList.toggle('crit',heavy&&landed)
+  }
+  eload.hidden=p.focusFx<=0;
+  if(!eload.hidden){
+   place(eload,p.x-(turn?26:0),p.y+(turn?0:26));eload.firstChild.style.transform='scaleX('+clamp(1-p.focusFx/.62,0,1)+')'
+  }
+  if(p.recover!==oldTime){
+   oldTime=p.recover;document.querySelector('.meter.blue').style.setProperty('--charge',p.recover>0?(1-p.recover/p.recoverMax)*100+'%':'0%')
+  }
+  if(rawAngle!=null&&sticks.aim.manual&&!r.room.clear){
+   const g=field.getContext('2d'),sc=field.width/field.clientWidth;
+   const pos=Paint.point(p.x,p.y);g.save();g.setTransform(s*sc,0,0,s*sc,pos.x*sc,pos.y*sc);
+   g.rotate((tgt?p.a:rawAngle)-(turn?Math.PI/2:0));g.fillStyle=tgt?'#88ffebcc':'#ffeec4cc';
+   for(let j=0;j<7;j++)g.fillRect(43+j*12,-1.5,5,3);g.restore()
+  }
+ }
+ return {read,show,hit,reset,sync,point}
+})();

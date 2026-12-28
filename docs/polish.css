@@ -1,0 +1,1432 @@
+/* The observatory. The same type, light and metal palette carries from
+   character selection to the live HUD. No assets or extra JS on the frame loop. */
+#game {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --numerals: 'Cascadia Mono', Consolas, 'SFMono-Regular', monospace;
+  --ui-ice:#9af6ff;
+  --ui-gold:#ffdc91;
+  --ui-line:#9fc9f43b;
+  --ui-muted:#adc4df;
+  --ui-shadow:0 1px 1px #020819,0 2px 6px #06112c;
+  --ui-night:linear-gradient(115deg,#102440eb,#061125d6);
+  --ui-space:clamp(8px,1.65vmin,22px);
+  --ui-step:clamp(2px,.45vmin,5px);
+  --ui-cut:polygon(0 8px,4px 8px,4px 4px,8px 4px,8px 0,calc(100% - 8px) 0,calc(100% - 8px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 8px,100% 8px,100% calc(100% - 8px),calc(100% - 4px) calc(100% - 8px),calc(100% - 4px) calc(100% - 4px),calc(100% - 8px) calc(100% - 4px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 4px),4px calc(100% - 4px),4px calc(100% - 8px),0 calc(100% - 8px));
+  font-variant-numeric:tabular-nums;
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
+}
+#hud {
+  --top:max(var(--ui-space),var(--safe-t));
+  --left:max(var(--ui-space),var(--safe-l));
+  --right:max(var(--ui-space),var(--safe-r));
+  --foot:max(var(--ui-space),var(--safe-b));
+  --unitbar:clamp(16px,2.12vmin,23px);
+  --meter-w:clamp(114px,18.5vmin,195px);
+  --pause-size:clamp(42px,5.9vmin,60px);
+  --key-size:clamp(48px,7.1vmin,76px);
+  --icon-size:clamp(24px,3.7vmin,42px);
+  --left-gap:clamp(5px,.8vmin,10px);
+  --hud-font:clamp(13px,1.86vmin,19px);
+  --hud-info:clamp(12px,1.63vmin,16px);
+  text-shadow:var(--ui-shadow);
+}
+/* Three distinct colour bands, with monetary and time information below. */
+#hud #vitals {
+  left:var(--left);top:var(--top);gap:10px;align-items:center;
+  background:linear-gradient(110deg,#050e21ed,#0b1d35d9 76%,#102943ab);
+  padding:8px 12px 6px 8px;border:0;clip-path:var(--ui-cut);
+  box-shadow:inset 0 1px #a2d6ff54,inset 0 -2px #03081c8f;
+  font-size:var(--hud-font);
+}
+#hud #face {
+  width:calc(3.5 * var(--unitbar));height:calc(3.5 * var(--unitbar));
+  align-self:flex-start;margin:1px 0 0;border:0;outline:0;
+  clip-path:var(--cut);box-shadow:inset 0 -3px 0 #69dcff7a;
+  background-color:#0b1428;
+}
+#hud #vitals .line {height:var(--unitbar);gap:6px;margin:0 0 4px}
+#hud #vitals i {width:calc(var(--unitbar) + 1px);height:calc(var(--unitbar) + 1px);filter:drop-shadow(0 1px 1px #040719)}
+#hud #vitals .meter {
+  width:var(--meter-w);height:var(--unitbar);min-height:0;
+  border:none;background:#1a283e;box-shadow:0 0 0 2px #050b19,0 3px #748cb354;
+}
+#hud #vitals .meter strong {
+  font:800 var(--hud-info)/1 var(--numerals);letter-spacing:.025em;
+  text-shadow:0 1px 1px #071428,-1px 0 1px #071428,1px 0 1px #071428;
+}
+#hud #vitals .meter b {box-shadow:inset 0 2px #ffffff38,inset 0 -2px #0002;transition:width .13s}
+#hud #vitals .red b {background:linear-gradient(#ff6c73 0 43%,#e33c59 45%,#c6284d)}
+#hud #vitals .blue b {background:linear-gradient(#7aeaff 0 43%,#26aada 45%,#1270bf)}
+#hud #vitals .mana b {background:linear-gradient(#c4abff 0 43%,#916aef 45%,#6c4bd8)}
+#hud #vitals .line .meter b::after {
+  background:repeating-linear-gradient(90deg,transparent 0 calc(var(--unit) - 1px),#07173085 calc(var(--unit) - 1px) var(--unit));
+}
+#hud #vitals .mana b::after {display:none}
+#hud #vitals .money {margin:5px 0 0;gap:6px;font:700 var(--hud-font)/1 var(--numerals);color:var(--ui-gold)}
+#hud #time {color:#b7cde6;margin-left:auto;font-size:var(--hud-info);letter-spacing:.045em}
+#hud #roomtitle,#hud #bossbar {
+  top:var(--top);padding:3px 22px 7px;letter-spacing:.045em;line-height:1.32;
+  font-size:clamp(16px,2.4vmin,23px);font-weight:800;
+  background:linear-gradient(90deg,transparent,#061329b8 18% 82%,transparent);
+}
+#hud #roomtitle::after {bottom:3px;height:1px;background:linear-gradient(90deg,transparent,#59c9efbd 36% 64%,transparent)}
+#hud #roomtitle::before {
+  content:'';position:absolute;bottom:1px;left:calc(50% - 2.5px);width:5px;height:5px;
+  transform:rotate(45deg);background:#9ff8ff;box-shadow:0 0 6px #54e2ff;
+}
+#hud #roomtitle small {font-size:var(--hud-info);font-weight:600;color:#a3e6f1;margin-top:2px}
+#hud #bossbar .meter {height:clamp(6px,1.05vmin,12px);border:0}
+#hud #minimap,#hud #kits {
+  top:var(--top);right:calc(var(--right) + var(--pause-size) + var(--left-gap));border:0;
+  clip-path:var(--ui-cut);background:#06132ac4;box-shadow:inset 0 1px #9bceff66,inset 0 -2px #03101fa8;
+}
+#hud #minimap {width:clamp(86px,17vmin,178px);height:clamp(48px,9.6vmin,100px)}
+#hud #kits {min-height:var(--pause-size);font-size:var(--hud-font)}
+.playing #tools {
+  top:max(var(--ui-space),var(--safe-t));right:max(var(--ui-space),var(--safe-r));
+  filter:none;
+}
+.playing #tools button[data-go=pause] {
+  width:clamp(42px,5.9vmin,60px);clip-path:var(--ui-cut);background:#122941dc;
+  box-shadow:inset 0 1px #afd8ff88,inset 0 -2px #030b20a6;
+}
+.playing #tools button[data-go=pause]::before {display:none}
+#hud #alerts {
+  top:clamp(105px,19%,26vh);width:max-content;max-width:80%;line-height:1.45;
+  font-size:clamp(15px,2.38vmin,25px);font-weight:800;
+  background:linear-gradient(90deg,transparent,#08172fba 18% 82%,transparent);
+  color:#ffe5a3;padding:3px 22px;text-shadow:0 2px 1px #070a1e,0 1px 7px #000;
+}
+
+/* Low-profile hotbar. Preserve the free-bind geometry from settings.css. */
+#hud #weapons,#hud #hotkeys {bottom:var(--foot);gap:var(--left-gap);align-items:center}
+#hud #weapons {left:var(--left)}
+#hud #hotkeys {right:var(--right)}
+#hud :is(#gun,#reserve,#auto),#hud #hotkeys .action {
+  border:0;clip-path:var(--ui-cut);height:var(--key-size);
+  background:var(--ui-night);color:#d7ecff;
+  box-shadow:inset 0 1px #aacffa66,inset 0 -2px #030b20a6;
+  text-shadow:var(--ui-shadow);line-height:1.25;
+}
+#hud :is(#gun,#reserve)::before,#hud #hotkeys .action::before {display:none}
+#hud #gun {padding:0 13px 0 7px;gap:8px;min-width:calc(2.64 * var(--key-size));font-size:var(--hud-font)}
+#hud #gunpic canvas {width:calc(var(--key-size) * 1.08);height:calc(var(--key-size) * .74);object-fit:contain}
+#hud #guntxt {font-size:var(--hud-font);text-align:left;line-height:1.35;letter-spacing:.02em}
+#hud #guntxt small {font-size:var(--hud-info);color:#d1e0fc;font-weight:600;letter-spacing:0;text-align:inherit;font-family:var(--numerals)}
+#hud #reserve,#hud #auto,#hud #hotkeys .action {min-width:var(--key-size);width:var(--key-size);padding:0;flex-direction:column;gap:1px}
+#hud #reserve canvas {width:76%;height:51%;object-fit:contain}
+#hud #reserve small,#hud #auto small,#hud #hotkeys .action kbd {
+  font:700 var(--hud-info)/1.3 'Microsoft YaHei','PingFang SC',sans-serif;
+  text-shadow:var(--ui-shadow);
+}
+#hud #auto {gap:6px}
+#hud #auto[aria-pressed=true] {background:linear-gradient(150deg,#126273e6,#093447df);color:var(--ui-ice);box-shadow:inset 0 2px #61dfd9,inset 0 -2px #173c55}
+#hud #hotkeys .action i {width:var(--icon-size);height:var(--icon-size);filter:drop-shadow(0 1px 2px #001537)}
+#hud #hotkeys .action[data-go=skill] {background:linear-gradient(145deg,#165773ed,#101f45e6);box-shadow:inset 0 2px #7ff5ffbe,inset 0 -2px #031a35;color:#acf8f4}
+#hud #hotkeys .action em:not(:empty) {font:800 clamp(16px,2.6vmin,24px)/1 var(--numerals);background:#06112ed9;color:#ffdc93}
+#hud #hotkeys .action:has(em:not(:empty)) {box-shadow:inset 0 1px #ada7c8}
+#hud #memory-track {
+  width:clamp(212px,25vw,352px);bottom:var(--foot);height:var(--key-size);
+  font-size:var(--hud-info);filter:none;
+}
+#hud #memory-track .tape {
+  min-width:0;font-size:inherit;background:linear-gradient(90deg,#0d2b45e5,#07182acd);
+  padding:6px 13px 6px 1.95em;border:none;box-shadow:inset 0 1px #7ebcdc73,inset 0 -2px #020d1f;
+}
+#hud #memory-track .crystal {
+  height:2.08em;width:2.08em;background:linear-gradient(135deg,#1e5370,#071d34);
+  box-shadow:0 0 0 2px #5ca2bd,0 0 0 4px #051025;
+}
+#hud #memory-track .crystal i {width:1.87em;height:1.87em}
+#hud #memory-track .tape b {letter-spacing:.03em;color:#a5edff}
+#hud #memory-track .tape span {font:600 1em/1.2 var(--numerals);color:var(--ui-gold)}
+#hud #memory-track #timeline {height:1.08em;margin-top:4px}
+#hud #memory-track.active .tape b {color:#a1fff6}
+#hud #memory-track.active .crystal {box-shadow:0 0 0 2px #79f8ed,0 0 0 4px #051025,0 0 15px #59f3feaa}
+#hud #memory-track.chord .tape b {color:#ffe9a6}
+#hud #tip,#hud #memory-track:not([hidden])~#tip {
+  color:#d8ecfc;background:linear-gradient(90deg,transparent,#051328bf 9% 91%,transparent);
+  text-shadow:var(--ui-shadow);font-weight:600;font-size:clamp(13px,1.84vmin,17px);
+  bottom:calc(var(--foot) + var(--key-size) + 8px);width:max-content;min-width:0;max-width:65%;
+  letter-spacing:0;padding:3px 20px;line-height:1.4;text-wrap:balance;
+}
+#hud #memory-track[hidden]~#tip {bottom:calc(var(--foot) + var(--key-size)*.24)}
+#hud #loot,#hud #sell {bottom:calc(var(--foot) + var(--key-size) + 10px)}
+#hud #depart:not(.beside) {bottom:calc(var(--foot) + var(--key-size) + 10px)}
+#hud #depart.beside {top:calc(var(--top) + clamp(54px,9.6vmin,100px) + 8px);right:var(--right)}
+#hud #sell,#hud #loot,#hud #depart {
+  min-height:clamp(43px,5.8vmin,58px);padding:8px 17px;font-size:clamp(15px,2.04vmin,20px);
+  font-weight:800;clip-path:var(--ui-cut);border:0;
+}
+#hud #sell {color:#b9dff6;background:linear-gradient(155deg,#1a3f5af2,#0d203eea);box-shadow:inset 0 1px #91c7e689,inset 0 -3px #061128}
+#hud #sell.confirm {color:#ffcaab;box-shadow:inset 0 2px #ff9e7d,inset 0 -3px #391f35}
+#hud #loot,#hud #depart {color:#34240f;text-shadow:0 1px #fff3b5ab;background:linear-gradient(#ffe9a7,#ffcd64 50%,#ffc257 51%,#ec9e33);box-shadow:inset 0 2px #fff6c1,inset 0 -3px #9b5423}
+#hud #loot::before {display:none}
+#hud #depart i {filter:none}
+#hud #sell:active:not(.free-bind) {transform:translate(-100%,2px)}
+#hud #loot:active:not(.free-bind),#hud #depart:not(.beside,.free-bind):active {transform:translate(-50%,2px)}
+#hud #sell:not([hidden])~#loot:active:not(.free-bind) {transform:translateY(2px)}
+/* Distil weapon information into title, combat numbers, then an effect. */
+#hud #dropinfo {
+  width:max-content;max-width:min(80vw,455px);gap:14px;bottom:calc(var(--foot) + var(--key-size)*2 + 18px);
+  background:linear-gradient(112deg,#102541f7,#061226ef);
+  padding:11px 18px 12px 11px;border:0;clip-path:var(--ui-cut);text-shadow:var(--ui-shadow);
+  box-shadow:inset 3px 0 var(--rarity),inset 0 1px #adcced42,inset 0 -2px #03091c;
+}
+#hud #dropinfo>div,#panel .item>div {min-width:0}
+#hud #dropinfo canvas {width:76px;max-height:57px}
+#hud #dropinfo b,#panel .item b {font-size:18px;line-height:1.35;font-weight:800;letter-spacing:.04em}
+#hud #dropinfo em,#panel .item em {font-size:13px;font-style:normal;font-weight:700;margin-left:10px;letter-spacing:.08em}
+#hud #dropinfo small,#panel .item small:has(i) {
+  display:flex;align-items:center;gap:0;flex-wrap:wrap;margin-block:4px;
+  font-size:14px;color:#d6ecff;line-height:1.3;font-weight:600;
+}
+#hud #dropinfo small i,#panel .item small i {font-style:normal;white-space:nowrap}
+#hud #dropinfo small i+i::before,#panel .item small i+i::before {
+  content:'';display:inline-block;vertical-align:.06em;width:1px;margin-inline:.63em;height:.76em;background:#7390b9a1;
+}
+#hud #dropinfo span,#panel .item span {display:block;color:#bacfe7;font-weight:500;font-size:14px;line-height:1.5;text-wrap:pretty}
+
+/* Touch surfaces. The floating rings keep their real hit targets, including
+   the invisible area in which touch.js plants a new thumb origin. */
+.touch #hud {
+  --pad-width:clamp(80px,25vmin,152px);
+  --pad-base:max(4.6vmin,var(--safe-b));
+  --pad-side:max(4.6vmin,var(--safe-r));
+  --ability:clamp(44px,13.4vmin,70px);
+  --key-size:clamp(44px,10.9vmin,62px);
+  --left-gap:clamp(5px,1.3vmin,9px);
+}
+.touch #hud #move {left:max(4.6vmin,var(--safe-l));--pad-tone:#c0e3ff;--pad-shadow:#5189b2}
+.touch #hud #aim {--pad-tone:#ffd88e;--pad-shadow:#e58949}
+.touch #hud :is(.stick,#aim,#move) {
+  border:clamp(2px,.6vmin,4px) solid color-mix(in srgb,var(--pad-tone) 54%,transparent);
+  background:#071c393d;box-shadow:inset 0 0 0 4px #ccf5ff14,0 1px 3px #07122838;
+}
+.touch #hud :is(#aim,#move) i {
+  height:48%;width:48%;border:2px solid color-mix(in srgb,var(--pad-tone) 80%,transparent);
+  background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--pad-tone) 49%,transparent),color-mix(in srgb,var(--pad-shadow) 50%,transparent));
+  box-shadow:inset 0 -3px #060f2526,0 2px 6px #0210253d;
+}
+.touch #hud .stick span {font-size:clamp(12px,3vmin,16px);font-weight:700;text-shadow:0 1px 3px #04071b,0 0 5px #070e24}
+.touch #hud :is(#move,#aim).active {border-color:var(--pad-tone)}
+.touch #hud #aim.active.manual {--pad-tone:#98fff3;--pad-shadow:#36adba}
+.touch #hud #hotkeys .action {
+  --tint:#a5d6f4;
+  box-shadow:inset 0 0 0 3px #94deff19,0 1px 4px #0208145c;
+  border:2px solid color-mix(in srgb,var(--tint) 60%,transparent);
+  clip-path:none;border-radius:50%;opacity:1;
+  background:radial-gradient(ellipse at top,#244d6baa,#0b1d38a8);
+  overflow:hidden;gap:0;color:#ebfaff;
+}
+.touch #hud #hotkeys .action[data-go=skill] {
+  --tint:#77fff5;background:radial-gradient(ellipse at top,#21858fab,#0c2541a6);color:#ccfffc;
+}
+.touch #hud #hotkeys .action kbd {font-size:clamp(11px,2.83vmin,14px);line-height:1.1}
+.touch #hud #hotkeys .action i {width:47%;height:47%}
+.touch #hud #hotkeys .action em:not(:empty) {background:#091936a3}
+.touch #hud #reserve,.touch #hud #auto,.touch #hud #gun {min-height:var(--key-size);height:var(--key-size)}
+.touch #hud #reserve,.touch #hud #auto {min-width:var(--key-size)}
+.touch #hud #reserve canvas {height:47%}
+.touch #hud #gun {min-width:calc(var(--key-size)*2.55);padding-inline:7px;gap:6px}
+.touch #hud #gunpic canvas {width:calc(var(--key-size)*.94);height:calc(var(--key-size)*.66)}
+.touch #hud #auto {gap:5px}
+.touch #hud #memory-track .tape {padding:4px 11px 4px 1.78em}
+.touch #hud #memory-track #timeline {margin-top:2px}
+.touch #hud #memory-track .crystal {width:1.8em;height:1.8em}
+.touch #hud #memory-track .crystal i {width:1.65em;height:1.65em}
+@media (min-aspect-ratio:9/10) {
+  .touch #hud #hotkeys {opacity:1}
+  .touch #hud #hotkeys [data-go=skill] {
+    right:calc(0px - var(--ability)*.81);
+    bottom:calc((var(--pad-width) + var(--ability))*.5 + 7px);
+  }
+  .touch #hud #weapons {
+    left:calc(50% - var(--ability)*.5 - 12px);transform:translateX(-100%);
+    bottom:var(--foot);gap:var(--left-gap);
+  }
+  .touch #hud #memory-track {
+    width:clamp(144px,24vw,295px);left:calc(50% - var(--ability)*.5 + 12px);
+    bottom:var(--foot);transform:none;min-width:0;
+  }
+  .touch #hud #memory-track[hidden]~#tip {bottom:calc(var(--foot) + var(--key-size) + 3px)}
+  .touch #hud #loot,.touch #hud #sell,.touch #hud #depart:not(.beside) {bottom:calc(var(--foot) + var(--key-size) + 8px)}
+  .touch #hud:has(#loot:not([hidden])) #tip,
+  .touch #hud:has(#depart:not([hidden])) #tip {
+    bottom:calc(var(--foot) + var(--key-size) + clamp(56px,8vmin,78px));
+    font-size:var(--hud-info);max-width:52%;left:50%;
+  }
+  .touch:not(.arranged) #hud #weapons:has(~#memory-track[hidden]) {left:50%;transform:translateX(-50%)}
+  .touch.arranged #hud #weapons {transform:none}
+}
+@media (max-height:600px) and (min-aspect-ratio:9/10) {
+  #hud {
+    --unitbar:clamp(13px,3.5vmin,16px);--meter-w:clamp(95px,25vmin,120px);
+    --top:max(6px,var(--safe-t));--foot:max(7px,var(--safe-b));
+    --hud-font:clamp(12px,3.05vmin,15px);--hud-info:clamp(11px,2.9vmin,13px);
+  }
+  #hud #face {display:none}
+  #hud #vitals {padding:5px 9px 4px 6px}
+  #hud #vitals .line {margin:0 0 3px;gap:5px}
+  #hud #vitals .money {margin-top:4px}
+  #hud #roomtitle,#hud #bossbar {font-size:clamp(14px,3.6vmin,17px);padding:1px 15px 5px}
+  #hud #roomtitle small {font-size:12px}
+  #hud #alerts {font-size:15px;top:max(20%,75px);max-width:58%;padding:1px 16px}
+  #hud #kits {font-size:13px;padding:5px 8px}
+  #hud #depart.beside {top:calc(var(--top) + max(54px,10.4vmin))}
+  #hud #sell,#hud #loot,#hud #depart {min-height:40px;font-size:14px;padding:6px 13px}
+  #hud #tip,#hud #memory-track:not([hidden])~#tip {font-size:12px;line-height:1.33;bottom:calc(var(--foot) + var(--key-size) + 4px);padding:2px 10px}
+  #hud #dropinfo {
+    top:var(--top);bottom:auto;max-width:calc(100vw - 325px);
+    left:50%;font-size:14px;gap:7px;padding:6px 10px;
+  }
+  #hud #dropinfo canvas {width:45px}
+  #hud #dropinfo b {font-size:15px}
+  #hud #dropinfo small {font-size:12px;margin-block:2px}
+  #hud #dropinfo span {font-size:12px;line-height:1.35}
+  #hud:has(#dropinfo:not([hidden])) :is(#roomtitle,#alerts) {display:none}
+  .touch #hud #memory-track .tape {padding:4px 8px 4px 1.48em;margin-left:-.95em}
+  .touch #hud #memory-track .tape div {gap:3px}
+  .touch #hud #memory-track .tape span {font-size:11px}
+  .touch #hud #memory-track:not([hidden])~#tip {bottom:calc(var(--foot) + var(--key-size) + 4px)}
+  .touch #hud #guntxt {font-size:var(--hud-font)}
+  .touch #hud #gun {min-width:0;gap:4px}
+  .touch #hud #gunpic {display:block}
+}
+
+/* Narrower landscape phones and nearly square touch devices. */
+@media (min-aspect-ratio:9/10) and (max-aspect-ratio:8/5), (min-aspect-ratio:9/10) and (max-width:797px) {
+  .touch #hud #gunpic {display:none}
+  .touch #hud #gun {min-width:76px}
+  .touch #hud #weapons {left:calc(50% - var(--ability)*.5 - 8px)}
+  .touch #hud #memory-track {left:calc(50% - var(--ability)*.5 + 9px);width:clamp(100px,20vw,210px)}
+  .touch #hud #memory-track .tape {padding-right:6px}
+  .touch #hud #memory-track .tape div {justify-content:center}
+  .touch #hud #memory-track .tape span {display:none}
+  .touch #hud #memory-track .tape b {font-size:var(--hud-info)}
+}
+@media (min-aspect-ratio:9/10) and (max-width:712px),
+       (min-aspect-ratio:9/10) and (max-aspect-ratio:31/20) and (max-width:940px) {
+  .touch #hud #weapons {left:calc(50% - var(--ability)*.5);transform:translateX(-50%)}
+  .touch #hud #memory-track {width:min(180px,35vw);left:50%;transform:translateX(-50%);top:calc(var(--top) + 43px);bottom:auto}
+  .touch #hud #memory-track .tape span {display:block}
+  .touch #hud #memory-track .tape {padding:3px 7px 3px 1.5em}
+  .touch #hud #memory-track .tape div {justify-content:space-between}
+  .touch #hud #alerts {top:30%}
+  .touch #hud #memory-track:not([hidden])~#tip {display:none}
+  .touch.arranged #hud #weapons {transform:none}
+  #hud #dropinfo {max-width:calc(100vw - 288px);padding:5px 8px}
+  #hud #dropinfo canvas {display:none}
+  #hud #dropinfo small i+i::before {margin-inline:.38em}
+}
+@media (min-aspect-ratio:9/10) and (max-width:522px) {
+  #hud #minimap,#hud:has(#dropinfo:not([hidden])) #minimap {width:62px;right:calc(var(--right) + var(--pause-size) + var(--left-gap))}
+  #hud #kits i {display:none}
+  #hud #dropinfo {max-width:calc(100vw - 254px);left:50.7%}
+  #hud #roomtitle {padding-inline:4px;font-size:13px}
+  #hud #vitals .meter {width:81px}
+  .touch #hud {--pad-width:76px;--pad-side:10px;--ability:42px}
+  .touch #hud #move {left:10px}
+  .touch #hud #memory-track .tape span {display:none}
+  .touch #hud #memory-track .tape div {justify-content:center}
+}
+/* Portrait keeps the centre open, with instruments in two short rows above
+   the playfield and a single weapon row above the player's thumbs. */
+@media (max-aspect-ratio:9/10) {
+  #hud {
+    --top:max(9px,var(--safe-t));--unitbar:clamp(14px,3.55vw,18px);
+    --meter-w:clamp(93px,27vw,149px);--pause-size:clamp(42px,7vw,58px);
+    --hud-font:clamp(13px,3.45vw,16px);--hud-info:clamp(12px,3.12vw,15px);
+    --row-two:calc(var(--top) + var(--unitbar)*4 + 26px);
+    --thumb-top:calc(var(--pad-base,0px) + var(--pad-width,0px));
+  }
+  #hud #vitals {padding:5px 9px 5px 6px;gap:7px}
+  #hud #vitals .line {margin:0 0 3px;gap:5px}
+  #hud #vitals .money {margin-top:4px}
+  #hud #face {display:none}
+  #hud #minimap {width:clamp(79px,23.6vw,135px);height:clamp(48px,13vw,74px)}
+  #hud #kits {font-size:var(--hud-font);padding:6px 10px}
+  .playing #tools button[data-go=pause] {width:clamp(42px,7vw,58px)}
+  #hud #roomtitle,#hud #bossbar {
+    top:var(--row-two);left:var(--left);transform:none;width:44%;
+    max-width:275px;font-size:clamp(14px,3.82vw,18px);letter-spacing:.015em;padding:0 2px 5px;
+  }
+  #hud #roomtitle small {letter-spacing:0;font-size:var(--hud-info)}
+  #hud #bossbar {white-space:nowrap}
+  #hud #memory-track {
+    position:absolute;top:var(--row-two);bottom:auto;left:auto;right:var(--right);transform:none;
+    width:46%;height:clamp(40px,9vw,50px);max-width:296px;min-width:0;font-size:var(--hud-info);
+  }
+  #hud #memory-track .crystal {height:1.56em;width:1.56em}
+  #hud #memory-track .crystal i {height:1.5em;width:1.5em}
+  #hud #memory-track .tape {padding:4px 7px 4px 1.28em;margin-left:-.76em}
+  #hud #memory-track .tape div {gap:3px}
+  #hud #memory-track .tape b {letter-spacing:0}
+  #hud #memory-track .tape span {font-size:.92em}
+  #hud #alerts {top:calc(var(--row-two) + 54px);font-size:var(--hud-font);padding:2px 13px;width:max-content;max-width:94%}
+  .touch #hud {
+    --pad-base:max(4vh,var(--safe-b));--pad-width:clamp(76px,25vw,154px);
+    --pad-side:max(3.6vw,var(--safe-r));--ability:clamp(44px,13.1vw,68px);
+    --key-size:clamp(44px,11.8vw,62px);--left-gap:clamp(6px,1.6vw,12px);
+    --foot:calc(var(--thumb-top) + clamp(8px,1.8vh,18px));
+  }
+  .touch #hud #move {left:max(3.6vw,var(--safe-l))}
+  .touch #hud #hotkeys {
+    right:50%;transform:translateX(50%);gap:clamp(8px,2.4vw,14px);
+    bottom:calc(var(--pad-base) + (var(--pad-width) - var(--ability))*.5);
+  }
+  .touch #hud #weapons {bottom:var(--foot);left:50%;transform:translateX(-50%)}
+  .touch.arranged #hud :is(#hotkeys,#weapons) {transform:none}
+  .touch #hud #gun {min-width:clamp(117px,34vw,164px);gap:6px}
+  .touch #hud #guntxt {font-size:var(--hud-font)}
+  #hud #tip,#hud #memory-track:not([hidden])~#tip,#hud #memory-track[hidden]~#tip,
+  #hud:has(#loot:not([hidden])) #tip {
+    bottom:calc(var(--foot) + var(--key-size) + 7px);max-width:96%;width:max-content;min-width:0;
+    font-size:var(--hud-info);padding:2px 9px;line-height:1.4;
+  }
+  #hud #sell,#hud #depart:not(.beside),#hud #loot,.touch #hud #loot,.touch #hud #sell {
+    bottom:calc(var(--foot) + var(--key-size) + 38px);min-height:43px;font-size:14px;padding:7px 14px;
+  }
+  #hud #depart.beside {top:var(--row-two);right:var(--right);min-height:40px;font-size:14px;padding:6px 11px}
+  #hud #dropinfo {
+    top:auto;bottom:calc(var(--foot) + var(--key-size) + 90px);max-width:min(94%,430px);
+    padding:8px 11px;gap:8px;line-height:1.4;
+  }
+  #hud #dropinfo canvas {width:clamp(41px,14vw,65px)}
+  #hud #dropinfo b {font-size:16px}
+  #hud #dropinfo small,#hud #dropinfo span {font-size:13px;line-height:1.38;margin-block:2px}
+  #hud #dropinfo small i+i::before {margin-inline:.45em}
+}
+@media (max-aspect-ratio:9/10) and (max-height:749px) {
+  #hud #dropinfo {top:calc(var(--row-two) + 50px);bottom:auto}
+  #hud:has(#dropinfo:not([hidden])) #alerts {display:none}
+  #hud #sell,#hud #depart:not(.beside),#hud #loot,.touch #hud #loot,.touch #hud #sell {
+    bottom:calc(var(--foot) + var(--key-size) + max(29px,5vw + 9px));
+  }
+}
+@media (max-aspect-ratio:9/10) and (max-width:364px) {
+  #hud {--hud-font:12px;--hud-info:11px}
+  #hud #roomtitle,#hud #bossbar {font-size:13px;width:45%}
+  #hud #memory-track .tape div span {font-size:10.5px}
+  #hud #dropinfo small {font-size:12px}
+}
+
+/* Menu shell. A dark wash allows the scene to survive around the irregular
+   corners. Fine guide lines run into a pair of luminous four-point stars. */
+#veil {
+  padding:max(14px,2.8vmin,var(--safe-t)) max(12px,2.5vmin,var(--safe-r)) max(14px,2.8vmin,var(--safe-b)) max(12px,2.5vmin,var(--safe-l));
+  background:radial-gradient(ellipse at 50% 38%,#03102473,#010617b5);
+  backdrop-filter:blur(6px) saturate(.88);
+  -webkit-backdrop-filter:blur(6px) saturate(.88);
+  --glass:linear-gradient(125deg,#112947f7,#091831f7 49%,#07152cfa);
+  --line-muted:#658bb44d;
+  --shell:clamp(17px,3.25vmin,36px);
+  --title-size:clamp(22px,3.4vmin,34px);
+  --title-space:clamp(13px,2.4vmin,23px);
+  --btn-height:clamp(44px,6.2vmin,56px);
+  --gem:polygon(44% 0,56% 0,56% 18%,65% 18%,65% 31%,76% 31%,76% 40%,100% 40%,100% 56%,80% 56%,80% 62%,67% 62%,67% 75%,58% 75%,58% 100%,42% 100%,42% 75%,33% 75%,33% 62%,20% 62%,20% 56%,0 56%,0 40%,24% 40%,24% 31%,35% 31%,35% 18%,44% 18%);
+}
+#panel:not([data-view=layout]) {
+  --metal:#79c4e499;
+  --thread:linear-gradient(90deg,transparent,#698db650 18%,#89dcec52 50%,#698db650 82%,transparent);
+  --strand:linear-gradient(90deg,transparent,#a3f4ffbd 45%,#f7fbf7 50%,#a3f4ffbd 55%,transparent);
+  --corner:linear-gradient(var(--metal) 0 0);
+  --arm:clamp(13px,2.25vmin,25px);
+  --halo:#31608e54;
+  background:
+    var(--corner) left 5px top 0/var(--arm) 2px no-repeat,
+    var(--corner) right 5px top 0/var(--arm) 2px no-repeat,
+    var(--corner) left 5px bottom 0/var(--arm) 2px no-repeat,
+    var(--corner) right 5px bottom 0/var(--arm) 2px no-repeat,
+    var(--corner) left 0 top 5px/2px var(--arm) no-repeat,
+    var(--corner) right 0 top 5px/2px var(--arm) no-repeat,
+    var(--corner) left 0 bottom 5px/2px var(--arm) no-repeat,
+    var(--corner) right 0 bottom 5px/2px var(--arm) no-repeat,
+    var(--strand) center top / 57% 2px no-repeat,
+    radial-gradient(ellipse at 50% -4%,var(--halo),transparent 49%),var(--glass);
+  border:1px solid #47688e;outline:3px solid #030c1ca8;outline-offset:1px;
+  box-shadow:0 16px 48px #020a1cb3,inset 0 1px #5479983b,inset 0 0 0 5px #0c1c331f;
+  scrollbar-color:#457294 #13243a;
+}
+#panel:not([data-view=layout]) h2 {
+  display:flex;align-items:center;justify-content:center;gap:.55em;margin:0 auto var(--title-space);
+  color:#f0f8ff;font-size:var(--title-size);font-weight:900;line-height:1.28;letter-spacing:.12em;
+  text-shadow:0 2px #06132f,0 0 13px #69ceff35;
+}
+#panel h2::before,#panel h2::after {
+  content:'';margin:0;position:relative;width:.62em;height:.62em;display:block;transform:none;
+  background:linear-gradient(135deg,#ecffff 0 55%,#4bd9f1 56%);clip-path:var(--gem);box-shadow:none;
+}
+#panel h2::before {margin-right:.12em}
+#panel .sub {font-size:clamp(14px,1.94vmin,17px);line-height:1.5;color:#b1cde3}
+#panel .close {
+  right:9px;top:9px;width:42px;height:42px;color:#d4edf7;
+  background:radial-gradient(circle,#2542648a,transparent 72%);
+}
+#panel .close i {width:22px;height:22px;opacity:.83}
+#panel .close:hover i {opacity:1}
+#panel .boxbtn {
+  min-height:var(--btn-height);clip-path:var(--ui-cut);border:0;
+  background:linear-gradient(#6095bc,#355677 45%,#2c4b6d 95%);color:#e6f4ff;
+  font-weight:700;letter-spacing:.035em;text-shadow:var(--ui-shadow);line-height:1.3;
+  transition:filter .14s,transform .14s;--pixel:1px;
+}
+#panel .boxbtn::before {
+  background:linear-gradient(#233f60f2,#162d4bf7);clip-path:inherit;
+  box-shadow:inset 0 2px #95caee29,inset 0 -3px #09152e84;
+}
+#panel .boxbtn.gold {
+  background:linear-gradient(180deg,#fff2b5 0 18%,#ffd47b 22%,#f9ab39 70%,#9c4c23);
+  font-weight:900;color:#40210f;text-shadow:0 1px #ffefac;
+}
+#panel .boxbtn.gold::before {
+  background:linear-gradient(112deg,transparent 4px,#fffadb3d 4px 8px,transparent 8px 12px,#fffadb29 12px 19px,transparent 19px),
+    linear-gradient(180deg,#ffe693,#ffc254 52%,#ffbb48 53%,#f2a133);
+  inset:2px;box-shadow:inset 0 2px #fff2ae,inset 0 -3px #cd762c;
+}
+#panel .gold.boxbtn::after {
+  content:'';position:absolute;top:4px;left:10px;right:10px;height:1px;
+  background:linear-gradient(90deg,transparent,#fffdd2 32%,transparent);
+}
+#panel .boxbtn.gold i {filter:none}
+#panel :is(.tabs:not(.floors,.pref-tabs),.skills) {
+  gap:0;background:linear-gradient(var(--line-muted),var(--line-muted)) bottom/100% 1px no-repeat;
+}
+#panel .tabs:not(.floors,.pref-tabs) button,#panel .talent {
+  position:relative;min-height:42px;padding:8px 15px;
+  background:none;border:0;line-height:1.35;
+  color:#a8c1df;font-weight:650;box-shadow:none;white-space:nowrap;
+}
+#panel .tabs:not(.floors,.pref-tabs) button.active,#panel .talent[aria-pressed=true] {
+  color:var(--tone,var(--ui-ice));
+  background:linear-gradient(0deg,color-mix(in srgb,currentColor 12%,transparent),transparent);
+  box-shadow:inset 0 -2px currentColor;
+}
+#panel .tabs:not(.floors,.pref-tabs) button.active::before,#panel .talent[aria-pressed=true]::before {
+  content:'';position:absolute;bottom:-2px;left:calc(50% - 3px);width:6px;height:6px;
+  transform:rotate(45deg);background:currentColor;box-shadow:0 0 8px currentColor;
+}
+#panel .boxbtn:active:not(:disabled) {transform:translateY(1px);filter:brightness(.96)}
+#panel button:focus-visible {outline:2px solid var(--ui-ice);outline-offset:2px;filter:brightness(1.23)}
+@media (hover:hover) {
+  #panel .boxbtn:hover:not(:disabled) {transform:translateY(-1px);filter:brightness(1.12)}
+  #panel :is(.talent,.tabs button):enabled:hover {color:white}
+}
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes gemRise {from{opacity:.15;transform:scale(.84) rotate(36deg)}to{opacity:1;transform:none}}
+  @keyframes softEntry {from {opacity:.76;transform:translateY(3px)}to{opacity:1;transform:none}}
+  #panel .sheet .ability,#panel .current-kit {animation:softEntry .14s ease-out}
+  #panel .recruit[aria-pressed=true]::after {animation:gemRise .22s ease-out}
+}
+
+/* Hero roster. Names sit on the portrait ink, letting the selected hero and
+   the lower-right confirmation action carry nearly all of the contrast. */
+#panel[data-view=heroes] {
+  width:min(1024px,100%);padding:var(--shell);
+}
+#panel .difficulty {
+  top:calc(var(--shell) - 3px);left:var(--shell);
+  padding:5px 12px;min-height:36px;clip-path:var(--cut);
+  background:#14394eb3;color:#8eeafa;border:0;box-shadow:inset 0 -2px #43799482;
+}
+#panel .difficulty::after {
+  content:'';display:block;width:6px;height:6px;transform:rotate(45deg);
+  border-right:2px solid;border-bottom:2px solid;margin:-4px 1px 0 3px;
+}
+#panel .difficulty.hard {color:#ffc4ce;background:#532444aa;box-shadow:inset 0 -2px #a35d75}
+#panel .departure {gap:clamp(20px,3.1vw,42px);grid-template-columns:1.04fr 1fr}
+#panel .roster {gap:clamp(8px,1.25vmin,14px);isolation:isolate}
+#panel .recruit {
+  --edge:color-mix(in srgb,var(--tone) 32%,#102341);
+  background:#081529;border:none;overflow:hidden;
+  clip-path:var(--ui-cut);box-shadow:none;isolation:isolate;
+  transition:filter .16s ease,transform .16s ease;
+}
+#panel .recruit .portrait {
+  width:100%;aspect-ratio:.96;overflow:hidden;
+  box-shadow:none;filter:saturate(.89) brightness(.9);transition:filter .18s,transform .23s;
+}
+#panel .recruit .face-0,#panel .recruit .face-1 {background-size:220% auto}
+#panel .recruit :is(.face-2,.face-3,.face-4,.face-5) {background-size:224% auto}
+#panel .recruit b {
+  position:absolute;left:0;bottom:0;width:100%;padding:1.25em .25em .48em;
+  line-height:1.35;font-size:clamp(15px,1.93vmin,19px);
+  background:linear-gradient(transparent,#031026c9 45%,#050f22ed);
+  color:#dceafa;text-shadow:0 2px 2px #030a17;letter-spacing:.06em;
+}
+#panel .recruit::before {
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:1;
+  box-shadow:inset 0 0 0 1px var(--edge);
+}
+#panel .recruit[aria-pressed=true] {
+  --edge:var(--tone);
+  filter:brightness(1.04);
+}
+#panel .recruit[aria-pressed=true]::before {
+  background:linear-gradient(225deg,#091731df 26px,transparent 27px);
+  box-shadow:inset 0 0 0 3px var(--tone),inset 0 0 18px color-mix(in srgb,var(--tone) 49%,transparent);
+}
+#panel .recruit[aria-pressed=true] .portrait {filter:none}
+#panel .recruit[aria-pressed=true] b {color:var(--tone)}
+#panel .recruit[aria-pressed=true]::after {
+  content:'';position:absolute;inset:6px 6px auto auto;z-index:2;width:17px;height:17px;
+  clip-path:var(--gem);background:var(--tone);padding:0;
+}
+#panel .sheet {gap:clamp(9px,1.64vmin,17px);align-content:center}
+#panel .sheet-name {gap:10px}
+#panel .sheet-name b {font-size:clamp(24px,3.62vmin,36px);font-weight:900;letter-spacing:.06em}
+#panel .sheet-name>span {
+  font-size:15px;border:0;border-left:1px solid var(--ui-line);
+  color:#c4d8ed;padding:0 0 0 10px;
+}
+#panel .sheet-name .stat {font:700 clamp(16px,2.15vmin,21px)/1 var(--numerals)}
+#panel .sheet p {min-height:0;color:#d3e0f3;line-height:1.62;font-size:clamp(15px,1.93vmin,17px);text-wrap:pretty}
+#panel .sheet .trait {color:#b1c8df}
+#panel .sheet .trait strong {display:inline-block;font-size:.95em}
+#panel .talent {gap:7px;padding:11px 3px;font-size:clamp(15px,2vmin,18px)}
+#panel .talent small {font-size:.88em;color:inherit;opacity:.88}
+#panel .sheet .ability {
+  padding:0;min-height:3.24em;border:none;
+}
+#panel .gear {
+  background:var(--thread) top / 100% 1px no-repeat;
+  border:0;padding-top:clamp(10px,1.74vmin,18px);gap:14px;
+}
+#panel .gear>:is(div,button) {
+  min-width:0;gap:clamp(5px,.95vw,13px);padding:4px 0;
+  border:0;font-size:clamp(14px,1.97vmin,18px);line-height:1.4;
+  color:#eff6ff;background:none;
+}
+#panel .gear>button:enabled {color:var(--ui-ice)}
+#panel .gear>button:enabled span small {color:#95cfdf}
+#panel .gear .pic {width:min(39%,76px);height:48px;max-height:48px;object-fit:contain;filter:drop-shadow(0 3px 1px #061129)}
+#panel .gear small {color:var(--ui-muted);font-size:.84em;margin-bottom:2px}
+#panel .side-options {gap:4px 8px}
+#panel .side-options button {
+  border:0;color:#b2c8dd;min-height:31px;line-height:1.3;
+  background:#0b1c3444;box-shadow:inset 0 -1px var(--line-muted);
+}
+#panel .side-options button[aria-pressed=true] {color:var(--tone);box-shadow:inset 0 -2px currentColor}
+#panel .ready {
+  margin-top:clamp(16px,2.8vmin,28px);padding-top:clamp(12px,2.2vmin,22px);
+  border-top:none;background:var(--thread) top / 100% 1px no-repeat;
+}
+#panel .ready p {color:#9fbdd7;font-size:clamp(14px,1.87vmin,16px);text-wrap:balance}
+#panel .ready p i {width:1.5em;height:1.5em}
+#panel .ready .enter {min-height:var(--btn-height)}
+@media (hover:hover) {
+  #panel .recruit:hover {transform:translateY(-2px);filter:brightness(1.04)}
+  #panel .recruit:hover .portrait {transform:scale(1.045);filter:none}
+  #panel .side-options button:hover {color:#dbf0ff;background:#27436360}
+}
+@media (max-width:900px) and (min-width:701px) {
+  #panel .departure {grid-template-columns:1fr 1.14fr;gap:18px}
+  #panel .sheet-name {gap:7px}
+  #panel .talent {font-size:14px;gap:5px}
+  #panel .gear {gap:8px}
+  #panel .gear .pic {max-height:38px}
+}
+
+
+/* Field journal. The separators and the illustration define each entry,
+   leaving the name, rarity, statistics and effect as four distinct levels. */
+#panel[data-view=book] {
+  width:min(1000px,100%);padding:var(--shell);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+#panel[data-view=book] .tabs {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;
+  width:min(100%,615px);margin:0 auto clamp(12px,2.1vmin,20px);
+}
+#panel[data-view=book] .tabs button {font-size:clamp(15px,2.06vmin,18px);padding:7px 5px}
+#panel .gallery {
+  min-height:0;max-height:min(57vh,676px);gap:0 clamp(15px,2.8vmin,31px);
+  padding:0 9px 0 3px;scrollbar-color:#3c7693 #0a1b34;overscroll-behavior:contain;
+}
+#panel .item {
+  padding:clamp(11px,1.78vmin,18px) 4px;
+  gap:clamp(13px,2vmin,22px);border:0;border-bottom:1px solid var(--ui-line);
+  background:radial-gradient(ellipse 96px 65px at 11% 50%,#468cca1c,transparent);
+  transition:background-color .16s;
+}
+#panel .item .pic.gun {width:clamp(62px,9.75vmin,98px);height:clamp(48px,7.6vmin,75px)}
+#panel .item .mode-sample {flex:none;min-width:50px;padding:0;gap:0}
+#panel .item .mode-sample small {white-space:nowrap;padding-inline:4px}
+#panel .item>canvas,#panel .item>i {filter:drop-shadow(0 3px 1px #050c21)}
+#panel .item em {color:#8cb5d1}
+#panel .item small:not(:has(i)) {margin-top:5px;color:#b1cbe0}
+#panel .item span,#panel .item small:not(:has(i)) {font-size:clamp(14px,1.86vmin,16px)}
+#panel .gallery:has(.item:nth-child(7)) {mask-image:linear-gradient(transparent,#000 8px,#000 calc(100% - 11px),transparent)}
+#panel .item b {font-size:clamp(17px,2.24vmin,21px)}
+#panel .item small:has(i) {font-weight:500;font-variant-numeric:tabular-nums;font-size:clamp(13px,1.78vmin,16px);color:#d0e1f4}
+#panel[data-view=book]>.buttons {margin:var(--title-space) 0 0}
+#panel[data-view=book]>.buttons .boxbtn {min-width:138px}
+#panel[data-view=book] .minitext {margin:0 auto 8px;font-size:14px;color:var(--ui-muted)}
+/* On short phones, scroll only the rules and leave both return routes in reach. */
+#panel[data-view=lootRules] {display:flex;flex-direction:column;overflow:hidden}
+#panel[data-view=lootRules] .drop-rules {
+  flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  touch-action:pan-y;scrollbar-color:#3c7693 #0a1b34;padding-inline:5px;
+}
+#panel[data-view=lootRules] .drop-rules p:first-child {margin-top:1px}
+#panel[data-view=lootRules] .drop-rules p:last-child {margin-bottom:2px}
+#panel[data-view=lootRules] .buttons {flex:none}
+@media (orientation:landscape) and (max-height:620px) {
+  #panel[data-view=lootRules] .drop-rules {
+    padding-bottom:15px;mask-image:linear-gradient(#000 calc(100% - 15px),transparent);
+  }
+}
+@media (orientation:landscape) and (max-height:390px) {
+  #panel[data-view=lootRules] .drop-rules p {margin-block:8px;line-height:1.5}
+  #panel[data-view=lootRules] .drop-rules :is(td,th) {padding-block:2px}
+}
+@media (orientation:landscape) and (min-width:535px) and (max-height:365px) {
+  #panel .gallery:has(.mode-sample):not(:has(.item:nth-child(4))) .item {padding-block:3px}
+  #panel .gallery:has(.mode-sample):not(:has(.item:nth-child(4))) .item>div>span {line-height:1.29}
+}
+/* Trial rack. */
+#panel[data-view=kits] {padding:var(--shell);width:min(904px,100%)}
+#panel .kit-line .tabs {margin:0 0 var(--title-space)}
+#panel .armory {
+  grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(5px,1.1vmin,12px);
+  overflow:auto;scrollbar-width:thin;
+}
+#panel .armory button {
+  background:radial-gradient(ellipse at center,color-mix(in srgb,var(--tone) 9%,transparent),transparent 76%);
+  border:0;box-shadow:inset 0 -1px var(--ui-line);
+  color:color-mix(in srgb,var(--tone) 78%,#fff);
+  padding:8px 4px 10px;gap:5px;font-size:clamp(14px,1.94vmin,17px);
+  transition:background-color .13s,box-shadow .14s;
+}
+#panel .armory .pic {
+  width:76%;height:clamp(38px,7.8vmin,82px);filter:drop-shadow(0 3px 1px #060f22);
+  transition:transform .16s;
+}
+#panel .armory .equipped {
+  color:var(--tone);box-shadow:inset 0 -3px currentColor;
+  background:linear-gradient(0deg,color-mix(in srgb,var(--tone) 18%,transparent),#16304412 100%);
+}
+#panel .armory .equipped::after {
+  content:'';position:absolute;right:7px;top:7px;width:12px;height:12px;clip-path:var(--gem);background:var(--tone);
+}
+#panel .current-kit {
+  background:linear-gradient(90deg,transparent,#09152ac9 16% 84%,transparent);
+  margin:14px 0 0;padding:10px 12px;line-height:1.48;color:#cadff3;font-size:clamp(14px,1.98vmin,18px);
+}
+#panel .current-kit b {letter-spacing:.04em}
+@media (hover:hover) {
+  #panel .item:hover {background-color:#24476431}
+  #panel .armory button:hover {background-color:#17304bd1}
+  #panel .armory button:hover .pic {transform:translateY(-2px) scale(1.06)}
+}
+/* Upgrade sigils. The colour is determined by the branch; contrast in the
+   middle of the tiles stays neutral for the description. */
+#panel[data-view=upgrade] {width:min(896px,100%);padding:var(--shell)}
+#panel[data-view=upgrade] .choices {gap:clamp(12px,2vmin,21px)}
+#panel[data-view=upgrade] .card {
+  justify-content:flex-start;
+  background:radial-gradient(ellipse at 50% 12%,color-mix(in srgb,var(--sigil) 13%,transparent),transparent 58%),
+    linear-gradient(#1227429c,#091831ce);
+  color:#eff8ff;clip-path:var(--ui-cut);
+  box-shadow:inset 0 2px color-mix(in srgb,var(--sigil) 65%,transparent),inset 0 -1px #6b9fc85c;
+  border:0;padding:clamp(15px,3.0vmin,31px) clamp(13px,2vmin,22px);
+  gap:clamp(10px,1.75vmin,20px);
+  transition:transform .18s,filter .18s,box-shadow .18s;
+}
+#panel[data-view=upgrade] .card>i[data-i] {
+  width:clamp(51px,7.4vmin,74px);height:clamp(51px,7.4vmin,74px);position:relative;
+  margin:clamp(11px,2.6vmin,28px) 0;
+  filter:drop-shadow(0 3px 2px #071026) drop-shadow(0 0 17px color-mix(in srgb,var(--sigil) 35%,transparent));
+}
+#panel[data-view=upgrade] .card>i[data-i]::before,
+#panel[data-view=upgrade] .card>i[data-i]::after {
+  content:'';position:absolute;inset:-10%;border:1px solid color-mix(in srgb,var(--sigil) 42%,transparent);
+  transform:rotate(45deg);z-index:-1;
+}
+#panel[data-view=upgrade] .card>i[data-i]::after {
+  inset:-15%;border:0;
+  background:linear-gradient(90deg,var(--sigil) 2px,transparent 2px calc(100% - 2px),var(--sigil) calc(100% - 2px)),
+             linear-gradient(var(--sigil) 2px,transparent 2px calc(100% - 2px),var(--sigil) calc(100% - 2px));
+  clip-path:polygon(0 0,15% 0,15% 10%,85% 10%,85% 0,100% 0,100% 15%,90% 15%,90% 85%,100% 85%,100% 100%,85% 100%,85% 90%,15% 90%,15% 100%,0 100%,0 85%,10% 85%,10% 15%,0 15%);
+}
+#panel[data-view=upgrade] .card b {gap:.45em;font-size:clamp(18px,2.47vmin,23px);line-height:1.35}
+#panel[data-view=upgrade] .card .branch {
+  background:color-mix(in srgb,var(--sigil) 13%,#0e2239);
+  color:var(--sigil);border:0;font-size:.71em;line-height:1.66;padding:0 .4em;
+}
+#panel[data-view=upgrade] .card small {font-size:clamp(14px,1.92vmin,17px);text-wrap:pretty;line-height:1.62}
+#panel[data-view=upgrade] .card kbd {background:none;border-color:#7193ad88;color:#c0d4e9}
+#panel .reroll {margin-top:var(--title-space)}
+#panel .reroll button {border:0;background:#1b314c;color:#d4edff;clip-path:var(--cut);min-height:42px}
+#panel .reroll button:disabled {color:#879ab2;background:#14263d}
+@media (hover:hover) {
+  #panel[data-view=upgrade] .card:hover {
+    transform:translateY(-4px);filter:brightness(1.14);
+    box-shadow:inset 0 3px var(--sigil),inset 0 -2px color-mix(in srgb,var(--sigil) 50%,transparent);
+  }
+}
+
+
+/* Pause. Secondary operations are grouped, with one luminous resume action. */
+#panel[data-view=pause] {padding:var(--shell);width:min(510px,100%)}
+#panel .stats {margin:18px auto;padding:14px 0;gap:8px;background:var(--thread) top/100% 1px no-repeat,var(--thread) bottom/100% 1px no-repeat}
+#panel .stats>div {flex:1;min-width:0;color:#a6c3dc;line-height:1.35}
+#panel .stats strong {
+  margin-top:4px;font-family:var(--numerals);font-weight:700;font-size:clamp(20px,2.88vmin,29px);color:#e4f4ff;
+}
+#panel[data-view=pause] .stack,#panel[data-view=pause] .buttons {gap:8px}
+#panel[data-view=pause] .badges {max-height:20vh}
+#panel .badges span {background:none;padding:2px 5px;color:#b4e8f7}
+#panel[data-view=pause] .boxbtn:not(.gold) {
+  clip-path:var(--cut);background:#23446663;
+  color:#d3e4f6;font-weight:600;font-size:clamp(14px,1.89vmin,16px);
+}
+#panel[data-view=pause] .boxbtn:not(.gold)::before {display:none}
+#panel[data-view=pause] .stack .gold {font-size:clamp(16px,2.23vmin,20px)}
+#panel[data-view=pause] .buttons:has([data-go=assist]) .boxbtn {color:#92e0e4;background:#1a516554}
+#panel[data-view=pause] .buttons:last-of-type .boxbtn {
+  clip-path:none;background:none;color:#a9bfd6;
+  box-shadow:inset 0 1px var(--ui-line);font-size:clamp(14px,1.8vmin,16px);
+}
+#panel[data-view=pause] .buttons:last-of-type .boxbtn[data-go=leave] {color:#ffd1ba}
+#panel[data-view=guide] .info {line-height:1.75;background:#09192d96;border-left:2px solid #5a99bb}
+#panel[data-view=guide] .info b {color:var(--ui-ice)}
+#panel .mission {
+  background:linear-gradient(145deg,#193653b0,#0b193275);border:1px solid #38546e;clip-path:var(--ui-cut);
+}
+#panel .mission[aria-pressed=true] {background:linear-gradient(145deg,#16425af2,#0b1f39b8);border:1px solid var(--ui-ice)}
+#panel .mission:nth-child(2)[aria-pressed=true] {background:linear-gradient(145deg,#58304bea,#28163298);border-color:#ff97b3}
+#panel .mission b {color:#ebf8ff}
+#panel .mission[aria-pressed=true] b {color:var(--ui-ice)}
+#panel .mission:nth-child(2)[aria-pressed=true] b {color:#ffaec5}
+#panel .mission span {color:#fbd493}
+#panel[data-view=map] #atlas {margin-top:4px}
+
+
+/* Phone and tablet page proportions. Keep the card grids shallow enough that
+   the final row and the action row are both visible without scrolling. */
+@media (max-width:700px) and (orientation:portrait),(max-width:460px) {
+  #veil {
+    --shell:clamp(11px,3.85vw,20px);--title-size:clamp(20px,5.25vw,25px);
+    --title-space:clamp(11px,1.86vh,17px);
+    --btn-height:clamp(41px,5.55vh,50px);
+    padding:max(10px,var(--safe-t)) max(10px,var(--safe-r)) max(10px,var(--safe-b)) max(10px,var(--safe-l));
+  }
+  #panel[data-view=heroes],#panel[data-view=kits],#panel[data-view=upgrade] {width:min(100%,530px)}
+  #panel .close {top:5px;right:3px;width:40px;height:40px}
+  #panel .close i {width:20px;height:20px}
+  #panel .difficulty {left:var(--shell);top:calc(var(--shell) - 4px);gap:4px;min-height:33px;padding:5px 8px;font-size:13px}
+  #panel .difficulty::after {width:5px;height:5px}
+  #panel .departure {display:flex;flex-direction:column;gap:clamp(11px,1.85vh,18px)}
+  #panel .roster {width:100%;gap:clamp(6px,1.75vw,9px)}
+  #panel .recruit .portrait {height:auto;max-height:clamp(82px,min(28vw,14vh),140px);aspect-ratio:.98}
+  #panel .recruit :is(.face-0,.face-1,.face-2,.face-3,.face-4,.face-5) {background-size:208% auto}
+  #panel .recruit b {font-size:clamp(13px,3.57vw,16px);padding:1.2em 0 .41em}
+  #panel .recruit[aria-pressed=true]::before {box-shadow:inset 0 0 0 2px var(--tone),inset 0 0 12px color-mix(in srgb,var(--tone) 36%,transparent)}
+  #panel .recruit[aria-pressed=true]::after {width:15px;height:15px;top:6px;right:6px}
+  #panel .sheet {gap:clamp(7px,1.27vh,13px);width:100%}
+  #panel .sheet-name b {font-size:clamp(20px,5.55vw,24px)}
+  #panel .sheet-name>span {font-size:14px}
+  #panel .sheet-name .stat {font-size:17px}
+  #panel .sheet p {font-size:clamp(14px,3.57vw,16px);line-height:1.5}
+  #panel .sheet p.ability {min-height:3em}
+  #panel .talent {gap:5px;font-size:clamp(14px,3.55vw,16px);padding:7px 2px}
+  #panel .talent i[data-i] {width:21px;height:21px}
+  #panel .gear {gap:10px;padding-top:clamp(6px,1.02vh,12px)}
+  #panel .gear>:is(div,button) {padding:3px 0;gap:7px}
+  #panel .gear .pic {max-height:38px;width:min(39%,66px)}
+  #panel .ready {padding-top:10px;margin-top:10px}
+  #panel .ready p {font-size:13px;line-height:1.45;text-wrap:pretty}
+  #panel .ready>div {margin-top:10px;gap:9px}
+  #panel .ready .enter {font-size:16px}
+  #panel .side-options {gap:3px}
+  #panel .side-options button {font-size:13px;padding-inline:3px}
+  #panel[data-view=book] .tabs button {font-size:14px;min-height:38px;padding:7px 2px}
+  #panel .gallery,#panel[data-view=book] .gallery {
+    max-height:clamp(230px,calc(100dvh - 232px),65vh);
+    grid-template-columns:1fr;gap:0;padding:0;
+  }
+  #panel .item {gap:11px;padding:13px 2px}
+  #panel .item .pic.gun {width:clamp(50px,16.8vw,78px);height:48px}
+  #panel .item b {font-size:16px}
+  #panel .item small:has(i) {font-size:13px;margin-block:4px}
+  #panel .item small i+i::before {margin-inline:.42em}
+  #panel .item span,#panel .item small:not(:has(i)) {font-size:14px;line-height:1.5}
+  #panel[data-view=kits] {display:flex;flex-direction:column}
+  #panel .kit-line {display:grid;grid-template-columns:1fr 1fr;margin-bottom:10px;gap:9px}
+  #panel .kit-line .tabs {display:grid;grid-template-columns:1fr 1fr;margin:0;width:100%}
+  #panel .kit-line .tabs button {font-size:clamp(13px,3.4vw,16px);padding:7px 3px;min-height:39px}
+  #panel .kit-line .tabs:nth-child(2) {--tone:#ffd99b}
+  #panel .armory {grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(3px,1vh,9px);min-height:0}
+  #panel .armory button {padding:5px 0;gap:4px;font-size:clamp(13px,3.6vw,16px)}
+  #panel .armory .pic {height:clamp(32px,calc((100dvh - 437px)/5),6.2vh)}
+  #panel .current-kit {min-height:4.12em;margin:9px 0 0;padding:6px 3px;font-size:14px;text-align:left}
+  #panel[data-view=kits] .buttons {margin-top:8px;gap:8px}
+  #panel[data-view=kits] .buttons .boxbtn {flex:1}
+  #panel[data-view=upgrade] .choices {display:grid;grid-template-columns:1fr;gap:clamp(9px,1.4vh,14px);margin:14px 0}
+  #panel[data-view=upgrade] .card {
+    display:grid;grid-template-columns:clamp(60px,17vw,78px) minmax(0,1fr);
+    align-items:center;gap:5px 13px;padding:16px 12px;text-align:left;
+    background:radial-gradient(ellipse 75px 70px at 14% 50%,color-mix(in srgb,var(--sigil) 16%,transparent),transparent),
+      linear-gradient(90deg,#142f4f96,#08162dab);
+    box-shadow:inset 2px 0 var(--sigil),inset 0 -1px var(--ui-line);
+  }
+  #panel[data-view=upgrade] .card>i[data-i] {
+    grid-column:1;grid-row:1/5;justify-self:center;
+    width:clamp(30px,8.5vw,40px);height:clamp(30px,8.5vw,40px);margin:0;
+  }
+  #panel[data-view=upgrade] .card>*:not(i) {grid-column:2}
+  #panel[data-view=upgrade] .card b {font-size:clamp(16px,4.44vw,20px);align-self:end}
+  #panel[data-view=upgrade] .card small {font-size:14px;line-height:1.5;align-self:start}
+  #panel[data-view=upgrade] .card kbd {position:absolute;right:10px;top:14px;font-size:12px}
+  #panel .stats {padding:12px 0;margin:12px auto;gap:4px}
+  #panel[data-view=pause] .stack,#panel[data-view=pause] .buttons {gap:6px}
+  #panel[data-view=pause] .stack .boxbtn:not(.gold) {padding-inline:1px}
+  #panel[data-view=map] #atlas {margin:4px auto;padding:4px 0;--ay:9px;grid-auto-rows:clamp(36px,calc((100dvh - 278px)/var(--rows)),75px)}
+  #panel[data-view=map] .routehint {font-size:13px;line-height:1.5;text-wrap:balance}
+  #panel[data-view=map] .buttons {margin-top:10px}
+}
+
+@media (max-width:365px) and (orientation:portrait),(max-height:720px) and (orientation:portrait) {
+  #veil {--shell:11px;--title-size:19px;--title-space:10px;--btn-height:40px}
+  #panel .difficulty {font-size:12px;min-height:29px;left:9px;padding:4px 6px}
+  #panel .close {width:36px;height:36px;top:3px;right:2px}
+  #panel .roster {gap:5px}
+  #panel .departure {gap:8px}
+  #panel .recruit .portrait {max-height:clamp(67px,13.4vh,100px)}
+  #panel .sheet {gap:6px}
+  #panel .sheet-name {gap:7px}
+  #panel .sheet-name b {font-size:19px}
+  #panel .sheet-name .stat {font-size:15px}
+  #panel .sheet p {font-size:13px;line-height:1.4}
+  #panel .sheet p.ability {min-height:2.8em}
+  #panel .talent {font-size:13px;min-height:36px;gap:4px;padding-block:5px}
+  #panel .talent i[data-i] {width:18px;height:18px}
+  #panel .gear {padding-top:5px}
+  #panel .gear>:is(div,button) {font-size:13px;gap:5px;padding-block:1px}
+  #panel .gear .pic {width:36%;max-height:34px}
+  #panel .side-options button {font-size:12px;padding-inline:2px;min-height:28px}
+  #panel .ready {margin-top:7px;padding-top:0;border:0;background:none}
+  #panel .ready button,#panel .ready .enter {min-height:39px}
+  #panel .ready>div {margin:0}
+  #panel .ready p {display:none}
+  #panel[data-view=book] .tabs button {font-size:13px}
+  #panel .item {gap:8px}
+  #panel .item small:has(i) {font-size:12px}
+  #panel .item span,#panel .item small:not(:has(i)) {font-size:13px}
+  #panel .kit-line .tabs button {font-size:12px;min-height:34px;padding:5px 0}
+  #panel .armory {gap:4px}
+  #panel .armory button {padding:4px 1px;gap:1px;font-size:13px}
+  #panel .armory .pic {height:clamp(27px,5vh,37px)}
+  #panel .current-kit {font-size:13px;line-height:1.42;margin-top:6px;min-height:3.7em;padding:4px}
+  #panel[data-view=upgrade] .card {padding:12px 9px;gap:3px 9px;grid-template-columns:53px 1fr}
+  #panel[data-view=upgrade] .card small {font-size:13px}
+  #panel .stats strong {font-size:18px}
+  #panel[data-view=map] #atlas {--ay:6px;grid-auto-rows:clamp(32px,calc((100dvh - 268px)/var(--rows)),73px)}
+}
+
+
+/* Short landscape windows. Avoid stacking headers that tell the player
+   what the tabs and current weapon already communicate. */
+@media (orientation:landscape) and (max-height:620px) and (min-width:461px) {
+  #veil {
+    --shell:clamp(9px,2.8vh,16px);--title-space:clamp(7px,2vh,11px);
+    --title-size:clamp(18px,4.65vh,23px);--btn-height:clamp(35px,9.9vh,45px);
+    padding:max(8px,var(--safe-t)) max(12px,var(--safe-r)) max(8px,var(--safe-b)) max(12px,var(--safe-l));
+  }
+  #panel:not([data-view=layout]) {padding:var(--shell) clamp(13px,2.16vw,21px)}
+  #panel .close {top:2px;right:3px;width:36px;height:36px}
+  #panel .close i {width:19px;height:19px}
+  #panel .boxbtn {font-size:clamp(14px,3.65vh,16px);padding-inline:.85em}
+  #panel .buttons {margin:var(--title-space) 0 0;gap:7px}
+  #panel[data-view=heroes] {width:min(920px,100%)}
+  #panel .difficulty {left:14px;top:5px;min-height:30px;gap:4px;font-size:13px;padding:5px 9px}
+  #panel .departure {display:grid;grid-template-columns:.92fr 1.05fr;gap:clamp(13px,2.25vw,25px)}
+  #panel .roster {gap:7px;width:100%}
+  #panel[data-view=heroes] .recruit .portrait {height:auto;max-height:clamp(83px,29.3vh,158px);aspect-ratio:.96;background-size:210% auto}
+  #panel .recruit :is(.face-0,.face-1,.face-2,.face-3,.face-4,.face-5) {background-size:210% auto}
+  #panel .recruit b {font-size:clamp(13px,3.5vh,16px);line-height:1.25;padding:1.08em 1px .38em}
+  #panel .recruit[aria-pressed=true]::before {box-shadow:inset 0 0 0 2px var(--tone),inset 0 0 12px color-mix(in srgb,var(--tone) 36%,transparent)}
+  #panel .recruit[aria-pressed=true]::after {width:15px;height:15px;top:5px;right:5px}
+  #panel .sheet {gap:clamp(5px,1.75vh,10px);padding:0}
+  #panel .sheet-name {gap:6px}
+  #panel .sheet-name b {font-size:clamp(18px,4.85vh,23px)}
+  #panel .sheet-name>span {font-size:13px}
+  #panel .sheet-name .stat {font-size:15px}
+  #panel .sheet p {font-size:clamp(13px,3.48vh,15px);line-height:1.47}
+  #panel .sheet p.ability {min-height:2.94em}
+  #panel .talent {font-size:clamp(13px,3.55vh,16px);gap:5px;padding:5px 1px;min-height:clamp(34px,9.2vh,41px)}
+  #panel .talent i[data-i] {width:19px;height:19px}
+  #panel .gear {gap:8px;padding-top:6px}
+  #panel .gear>:is(div,button) {padding:1px 0;font-size:clamp(13px,3.5vh,15px);line-height:1.32;gap:6px}
+  #panel .gear .pic {max-height:clamp(30px,8.8vh,42px)}
+  #panel .side-options {gap:4px}
+  #panel .side-options button {min-height:29px;padding:2px 3px;font-size:13px}
+  #panel .ready {padding-top:7px;margin-top:8px;gap:10px}
+  #panel .ready p {font-size:clamp(12px,3.28vh,14px);line-height:1.45}
+  #panel .ready>div {gap:7px}
+  #panel .ready .enter {min-width:135px;font-size:clamp(15px,3.98vh,18px)}
+  #panel[data-view=book] {max-height:100%;padding-bottom:10px}
+  #panel[data-view=book] .tabs {margin:0 auto var(--title-space);max-width:73%}
+  #panel[data-view=book] .tabs button {font-size:14px;min-height:34px;padding:5px 4px}
+  #panel .gallery,#panel[data-view=book] .gallery {max-height:60vh;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 15px}
+  #panel .item {padding:9px 2px;gap:10px}
+  #panel .item .pic.gun {width:clamp(47px,7.35vw,66px);height:42px}
+  #panel .item b {font-size:16px}
+  #panel .item small:has(i) {font-size:13px;margin-block:2px}
+  #panel .item small i+i::before {margin-inline:.4em}
+  #panel .item span,#panel .item small:not(:has(i)) {font-size:13px;line-height:1.4}
+  #panel[data-view=book] .minitext {font-size:13px;margin:0 0 3px}
+  #panel[data-view=kits] {display:flex;flex-direction:column;max-height:100%}
+  #panel[data-view=kits] h2 {display:none}
+  #panel .kit-line {display:flex;flex-direction:row;margin:0 34px 0 0;gap:12px}
+  #panel .kit-line .tabs {margin:0 0 6px;gap:0}
+  #panel .kit-line .tabs button {min-height:34px;font-size:14px;padding:6px 10px}
+  #panel .kit-line .tabs:nth-child(2) {--tone:#ffd99b}
+  #panel .armory {grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(3px,1.2vh,7px);min-height:0}
+  #panel .armory button {font-size:clamp(13px,3.56vh,16px);padding:3px 0 5px;gap:2px}
+  #panel .armory .pic {height:clamp(26px,9.75vh,60px)}
+  #panel .armory .equipped::after {height:10px;width:10px;right:5px;top:5px}
+  #panel .current-kit {font-size:clamp(13px,3.39vh,15px);padding:4px 7px;margin:6px auto 0;line-height:1.35}
+  #panel[data-view=upgrade] {width:min(818px,100%)}
+  #panel[data-view=upgrade] .choices {gap:clamp(7px,1.35vw,13px);margin:var(--title-space) 0;flex-direction:row}
+  #panel[data-view=upgrade] .card {
+    display:flex;flex-direction:column;gap:clamp(6px,1.9vh,10px);padding:clamp(9px,2.9vh,16px) 9px;text-align:center;
+  }
+  #panel[data-view=upgrade] .card>i[data-i] {width:clamp(31px,9.6vh,49px);height:clamp(31px,9.6vh,49px);margin:3.52vh 0}
+  #panel[data-view=upgrade] .card b {font-size:clamp(15px,4.14vh,19px)}
+  #panel[data-view=upgrade] .card small {font-size:clamp(13px,3.42vh,15px);line-height:1.45}
+  #panel .reroll {margin-top:var(--title-space)}
+  #panel .reroll button {min-height:var(--btn-height);padding:5px 13px;font-size:14px}
+  #panel .stats {padding:7px 0;margin:7px 0}
+  #panel .stats strong {font-size:18px;line-height:1.25}
+  #panel[data-view=pause] {width:min(630px,100%)}
+  #panel[data-view=pause] .stack {grid-template-columns:1.36fr repeat(3,1fr)}
+  #panel[data-view=pause] .stack .gold {grid-column:auto;font-size:15px}
+  #panel[data-view=pause] .stack,#panel[data-view=pause] .buttons {margin:6px 0 0;gap:6px}
+  #panel[data-view=pause] .badges {max-height:12vh;margin:5px 0}
+  #panel[data-view=map] #atlas {
+    --dia:21px;--ay:5px;margin:4px auto;padding:0;
+    grid-auto-rows:clamp(32px,calc((100dvh - 190px)/var(--rows)),65px);
+  }
+  #panel[data-view=map] .routehint {font-size:12px;line-height:1.3;margin:4px auto 0}
+  #panel[data-view=map] .floors {margin:0}
+  #panel[data-view=map] .buttons {margin-top:5px}
+}
+
+
+@media (max-width:700px) and (orientation:portrait),(max-width:460px) {
+  #panel .kit-line .tabs button {min-width:0}
+  #panel[data-view=upgrade] .sub {text-wrap:balance}
+  #panel .current-kit {text-wrap:balance}
+  #panel .gear span {white-space:nowrap}
+}
+@media (max-height:365px) and (orientation:landscape) and (min-width:461px) {
+  #panel[data-view=heroes] .sheet {gap:4px}
+  #panel[data-view=heroes] .sheet p {line-height:1.36}
+  #panel[data-view=heroes] .sheet .ability {min-height:2.72em}
+  #panel[data-view=heroes] .talent {min-height:32px}
+  #panel[data-view=heroes] .ready {margin-top:6px;padding-top:6px}
+  #panel[data-view=heroes] .side-options button {min-height:27px;font-size:12px}
+  #panel[data-view=heroes] .ready p {font-size:12px}
+  #panel .armory button {padding:3px 0 4px;line-height:1.3}
+  #panel .armory .pic {height:clamp(24px,8.7vh,32px)}
+  #panel .armory {gap:3px}
+  #panel .kit-line .tabs button {min-height:31px;font-size:13px;padding:4px 8px}
+  #panel .kit-line .tabs {margin-bottom:4px}
+  #panel .current-kit {margin-top:4px}
+}
+@media (max-width:700px) and (min-width:461px) and (orientation:landscape) {
+  #panel .departure {grid-template-columns:.9fr 1.1fr}
+  #panel .gear .pic {width:min(32%,65px)}
+  #panel .side-options button {font-size:12px}
+  #panel .kit-line .tabs button {padding-inline:6px}
+  #panel .item small:has(i) {font-size:12px}
+  #panel .item .pic.gun {width:44px}
+  #panel .item {gap:6px}
+  #panel .ready p {font-size:12px}
+}
+
+
+/* Near-square game windows and the shortest phone screens. */
+@media (min-aspect-ratio:9/10) and (max-aspect-ratio:31/20) and (max-width:940px) {
+  .touch #hud #memory-track {top:calc(var(--top) + 53px)}
+  .touch #hud:has(#loot:not([hidden])) #tip,.touch #hud:has(#depart:not([hidden])) #tip {
+    max-width:calc(100% - 2 * (var(--pad-side) + var(--pad-width) + var(--ability) + 16px));
+  }
+  .touch:not(.arranged) #hud #weapons:has(~#memory-track[hidden]) {left:calc(50% - var(--ability)*.5)}
+}
+@media (max-width:610px) and (min-width:461px) and (orientation:landscape) {
+  #panel[data-view=heroes] .sheet {gap:3px}
+  #panel .departure {grid-template-columns:.83fr 1.18fr}
+  #panel .roster {gap:5px}
+  #panel .recruit b {font-size:12px;letter-spacing:0}
+  #panel[data-view=heroes] .gear {gap:5px}
+  #panel[data-view=heroes] .gear span {font-size:12px}
+  #panel[data-view=heroes] .talent {min-height:31px;gap:3px;font-size:13px}
+  #panel[data-view=heroes] .talent i[data-i] {height:15px;width:15px;display:inline-block}
+  #panel[data-view=heroes] .side-options {gap:1px}
+  #panel .current-kit {min-height:0}
+  #panel[data-view=upgrade] .card small {font-size:12px}
+  #panel .mission {padding:8px;flex-direction:column}
+  #panel .mission>i[data-i] {width:25px;height:25px}
+  #panel .mission b {font-size:16px}
+  #panel .mission>div {gap:3px}
+  #panel .mission span,#panel .mission small {font-size:12px}
+  #panel .modes {flex-direction:row;gap:9px}
+}
+@media (max-width:540px) and (min-width:461px) and (orientation:landscape) {
+  #panel .ready {display:flex;justify-content:center}
+  #panel .ready p {display:none}
+  #panel .ready>div {margin:0;width:min(298px,100%)}
+  #panel .talent small {display:none}
+  #panel .kit-line .tabs {display:flex;flex-wrap:nowrap}
+  #panel .armory button {padding-inline:0;font-size:12px}
+  #panel .kit-line .tabs button {font-size:12px}
+  #panel .gear>:is(div,button) {gap:4px}
+  #panel[data-view=heroes] .sheet-name {gap:5px}
+  #panel[data-view=heroes] .side-options button {min-height:24px;padding-inline:1px}
+  #panel[data-view=heroes] .recruit b {font-size:11px}
+  #panel .item {gap:9px}
+  #panel .gallery,#panel[data-view=book] .gallery {grid-template-columns:1fr}
+  #panel[data-view=map] #atlas {--dia:17px;--ax:2px;margin-inline:3px}
+  #panel[data-view=map] #atlas button span {left:calc(50% + 9px)}
+  #panel[data-view=map] .floors {flex-wrap:nowrap}
+}
+@media (max-height:529px) and (orientation:portrait) {
+  #panel .recruit .portrait {max-height:11.4vh}
+  #panel .roster {gap:4px}
+  #panel .departure {gap:5px}
+  #panel .sheet {gap:4px}
+  #panel .armory .pic {height:22px}
+  #panel .armory button {padding:2px 0}
+  #panel .current-kit {min-height:3.2em}
+  #panel[data-view=heroes] .sheet-name b {font-size:17px}
+}
+
+
+#panel .kit-line .tabs:nth-child(2) {--tone:#ffd99b}
+/* Preferences and sound. Keep the axis native so a range input tracks exactly
+   under the thumb and follows keyboard/accessibility preferences. */
+#panel[data-view=settings] {width:min(886px,100%)}
+#panel .pref-tabs {
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);max-width:690px;
+  background:linear-gradient(var(--line-muted),var(--line-muted)) bottom/100% 1px no-repeat;
+  gap:0;
+}
+#panel .pref-tabs button {
+  min-height:42px;letter-spacing:0;border:none;padding:6px 3px;
+  font-weight:700;color:#a8c1df;line-height:1.3;background:none;
+}
+#panel .pref-tabs button.active {
+  border:0;box-shadow:inset 0 -2px currentColor;color:var(--ui-ice);
+  background:linear-gradient(transparent,#59eeff18);
+}
+#panel .pref-tabs button.active::after {
+  content:'';position:absolute;bottom:-2px;left:calc(50% - 3px);height:6px;width:6px;
+  transform:rotate(45deg);background:currentColor;box-shadow:0 0 8px currentColor;
+}
+#panel .pref-foot {border:0;background:var(--thread) top/100% 1px no-repeat}
+#panel .mixer {
+  display:grid;gap:clamp(10px,1.8vmin,17px);width:min(94%,610px);
+  margin:clamp(19px,4vmin,45px) auto clamp(16px,3vmin,32px);
+}
+#panel .mixer label {
+  display:grid;grid-template-columns:5em minmax(0,1fr) 4em;align-items:center;gap:16px;
+  text-align:left;font-size:clamp(16px,2.2vmin,19px);color:#daefff;
+}
+#panel .mixer output {text-align:right;font:700 1.13em/1.3 var(--numerals);color:var(--ui-ice)}
+#panel .mixer label:nth-child(2) output {color:var(--ui-gold)}
+#panel .mixer input[type=range] {height:42px;accent-color:#76f5ef}
+#panel .mixer input[data-mix=fx] {accent-color:#ffcd79}
+#panel .now-playing {
+  position:relative;isolation:isolate;display:grid;grid-template-columns:auto 1fr auto auto;
+  align-items:center;gap:13px;text-align:left;background:linear-gradient(110deg,#204865a6,#0d264184);
+  margin-top:14px;padding:17px 18px;clip-path:var(--ui-cut);
+}
+#panel .now-playing>i {
+  width:48px;height:48px;filter:drop-shadow(0 0 12px #78ddfc6b);
+}
+#panel .now-playing small {display:block;color:#9bc5db;font-size:14px;letter-spacing:.065em}
+#panel .now-playing b {color:#edfaff;font-size:clamp(18px,2.6vmin,23px);letter-spacing:.075em}
+#panel .now-playing .boxbtn {min-width:105px;font-size:15px;padding-inline:11px;min-height:43px}
+#panel .now-playing [data-go=previewfx] {color:var(--ui-ice)}
+#panel .now-playing::before {
+  content:'';position:absolute;inset:16% 44% 16% 22%;z-index:-1;opacity:.43;
+  background:repeating-linear-gradient(90deg,#52dcec40 0 3px,transparent 3px 7px);
+  clip-path:polygon(0 50%,16% 25%,18% 50%,24% 42%,31% 48%,38% 19%,42% 35%,50% 0,55% 38%,64% 24%,72% 47%,79% 31%,86% 45%,92% 26%,100% 50%,92% 74%,86% 55%,79% 69%,72% 53%,64% 76%,55% 62%,50% 100%,42% 65%,38% 81%,31% 52%,24% 58%,18% 50%,16% 75%);
+}
+@media (max-width:700px) and (orientation:portrait),(max-width:460px) {
+  #panel .pref-tabs button {font-size:clamp(13px,3.57vw,16px);min-height:39px}
+  #panel .mixer {width:100%;gap:12px;margin:18px auto}
+  #panel .mixer label {grid-template-columns:4.2em minmax(0,1fr) 2.95em;font-size:clamp(14px,3.8vw,16px);gap:10px}
+  #panel .now-playing {grid-template-columns:1fr 1fr;gap:10px;padding:12px}
+  #panel .now-playing>div {grid-column:1/-1;padding-left:54px}
+  #panel .now-playing>i {position:absolute;top:15px;left:15px;width:42px;height:42px}
+  #panel .now-playing::before {inset:12px 10px 58% 48%}
+  #panel .now-playing small {font-size:13px}
+  #panel .now-playing .boxbtn {min-width:0;min-height:40px;font-size:14px}
+}
+@media (max-height:560px) and (orientation:landscape) {
+  #panel .pref-tabs {width:78%;margin-bottom:6px}
+  #panel .pref-tabs button {min-height:32px;font-size:14px}
+  #panel .mixer {gap:2px;margin:8px auto}
+  #panel .mixer label {font-size:15px;gap:10px}
+  #panel .mixer input[type=range] {height:clamp(31px,9vh,40px)}
+  #panel .now-playing {margin-top:6px;padding:7px 12px;gap:10px}
+  #panel .now-playing small {font-size:12px}
+  #panel .now-playing b {font-size:16px}
+  #panel .now-playing>i {width:36px;height:36px}
+  #panel .now-playing .boxbtn {min-height:36px;min-width:90px;font-size:14px}
+  #panel .pref-foot {margin-top:6px;padding-top:6px}
+}
+
+
+/* Observatory ornament. These two small, self-contained line drawings are
+   masks, so each selected hero or branch supplies the colour of the engraving. */
+#veil {
+  --astrolabe:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 200%22%3E%3Cg stroke=%22white%22 fill=%22none%22 stroke-width=%22.75%22%3E%3Ccircle cx=%22100%22 cy=%22100%22 r=%2296%22/%3E%3Ccircle cx=%22100%22 cy=%22100%22 r=%2288%22 stroke-width=%221.5%22 stroke-dasharray=%2218 3 4 3 4 3 18 2 12 2%22/%3E%3Ccircle cx=%22100%22 cy=%22100%22 r=%2281%22/%3E%3Ccircle cx=%22100%22 cy=%22100%22 r=%2268%22/%3E%3Ccircle cx=%22100%22 cy=%22100%22 r=%2253%22 stroke-dasharray=%223 5%22/%3E%3Cpath d=%22M100 19L157 157H43ZM181 100L43 157V43ZM100 181L43 43H157ZM19 100L157 43V157Z%22/%3E%3Cpath d=%22M100 32L168 100 100 168 32 100Z%22/%3E%3Ccircle cx=%22100%22 cy=%22100%22 r=%2218%22/%3E%3Cpath d=%22M100 45L105 95 155 100 105 105 100 155 95 105 45 100 95 95Z%22/%3E%3Cpath d=%22M194 100 186 100M193 112 190 112M191 124 188 124M187 136 184 135M181 147 174 143M175 157 172 155M166 166 164 164M157 175 155 172M147 181 143 174M136 187 135 184M124 191 124 188M112 193 112 190M100 194 100 186M88 193 88 190M76 191 76 188M64 187 65 184M53 181 57 174M43 175 45 172M34 166 36 164M25 157 28 155M19 147 26 143M13 136 16 135M9 124 12 124M7 112 10 112M6 100 14 100M7 88 10 88M9 76 12 76M13 64 16 65M19 53 26 57M25 43 28 45M34 34 36 36M43 25 45 28M53 19 57 26M64 13 65 16M76 9 76 12M88 7 88 10M100 6 100 14M112 7 112 10M124 9 124 12M136 13 135 16M147 19 143 26M157 25 155 28M166 34 164 36M175 43 172 45M181 53 174 57M187 64 184 65M191 76 188 76M193 88 190 88%22/%3E%3Cpath stroke=%22none%22 fill=%22white%22 d=%22M181 100m0 -6 1.5 4.5 4.5 1.5 -4.5 1.5 -1.5 4.5 -1.5 -4.5 -4.5 -1.5 4.5 -1.5zM157 157m0 -6 1.5 4.5 4.5 1.5 -4.5 1.5 -1.5 4.5 -1.5 -4.5 -4.5 -1.5 4.5 -1.5zM100 181m0 -6 1.5 4.5 4.5 1.5 -4.5 1.5 -1.5 4.5 -1.5 -4.5 -4.5 -1.5 4.5 -1.5zM43 157m0 -6 1.5 4.5 4.5 1.5 -4.5 1.5 -1.5 4.5 -1.5 -4.5 -4.5 -1.5 4.5 -1.5zM19 100m0 -6 1.5 4.5 4.5 1.5 -4.5 1.5 -1.5 4.5 -1.5 -4.5 -4.5 -1.5 4.5 -1.5zM43 43m0 -6 1.5 4.5 4.5 1.5 -4.5 1.5 -1.5 4.5 -1.5 -4.5 -4.5 -1.5 4.5 -1.5zM100 19m0 -6 1.5 4.5 4.5 1.5 -4.5 1.5 -1.5 4.5 -1.5 -4.5 -4.5 -1.5 4.5 -1.5zM157 43m0 -6 1.5 4.5 4.5 1.5 -4.5 1.5 -1.5 4.5 -1.5 -4.5 -4.5 -1.5 4.5 -1.5z%22/%3E%3C/g%3E%3C/svg%3E");
+  --wing:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 18%22%3E%3Cpath fill=%22white%22 d=%22M0 8H70V6H83V8H101V10H83V12H70V10H0ZM73 8V10H80V8ZM107 2H109V6H111V7H116V10H111V12H109V16H107V12H105V10H100V7H105V6H107ZM91 3H93V5H91ZM91 13H93V15H91Z%22 fill-rule=%22evenodd%22/%3E%3C/svg%3E");
+}
+#panel:is([data-view=heroes],[data-view=book],[data-view=upgrade],[data-view=kits],[data-view=settings]) {
+  isolation:isolate;
+}
+#panel:is([data-view=heroes],[data-view=book],[data-view=upgrade],[data-view=kits],[data-view=settings])::before {
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:linear-gradient(215deg,#83efff80,#4d7da900 49%);
+  opacity:.29;--ring:clamp(245px,47vmin,530px);
+  -webkit-mask:var(--astrolabe) right calc(var(--ring)*-.24) top calc(var(--ring)*-.51) / var(--ring) auto no-repeat;
+  mask:var(--astrolabe) right calc(var(--ring)*-.24) top calc(var(--ring)*-.51) / var(--ring) auto no-repeat;
+}
+#panel:is([data-view=heroes],[data-view=book],[data-view=upgrade],[data-view=kits])::after {
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:-2;
+  background:
+    radial-gradient(circle at 12% 18%,#64ecff80 1px,transparent 1.6px) 0 0 / 137px 173px,
+    radial-gradient(circle at 53% 67%,#77b1fe59 1px,transparent 1.4px) 0 0 / 181px 113px,
+    radial-gradient(circle at 78% 61%,#6385c385 1px,transparent 1.3px) 0 0 / 119px 153px;
+  opacity:.59;
+}
+@media (min-width:620px) {
+  #panel:not(.small) h2::before,#panel:not(.small) h2::after {
+    display:block;width:4.6em;height:.72em;clip-path:none;
+    -webkit-mask:var(--wing) center / 100% 100% no-repeat;
+    mask:var(--wing) center / 100% 100% no-repeat;
+    background:linear-gradient(90deg,transparent,#4a80a7 48%,#a0f8ff 90%,#f9ffff);
+  }
+  #panel:not(.small) h2::after {transform:scaleX(-1)}
+}
+/* A shallow, chromatic light under the hero's equipment and in the roster
+   connects an active choice to its description without an extra heading. */
+#panel .sheet-name b {text-shadow:0 2px 1px #071025,0 0 19px color-mix(in srgb,var(--tone) 24%,transparent)}
+#panel .gear>:is(div,button) {
+  background:radial-gradient(ellipse 46% 85% at 18% 50%,color-mix(in srgb,var(--tone) 12%,transparent),transparent);
+}
+#panel .sheet-name .stat {gap:5px}
+#panel .roster .recruit:hover .portrait {will-change:transform}
+#panel .recruit[aria-pressed=true] b {background:linear-gradient(transparent,#050e21bc 39%,color-mix(in srgb,var(--tone) 21%,#041026))}
+#panel .recruit[aria-pressed=true] .portrait::after {
+  content:'';display:block;width:100%;height:100%;pointer-events:none;
+  background:linear-gradient(112deg,transparent 38%,#fdfff737 47%,#fffeff12 55%,transparent 61%);
+  transform:translateX(110%);
+}
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes heroGlow {from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+  #panel .recruit[aria-pressed=true] .portrait::after {animation:heroGlow .51s ease-out}
+  #panel .card[data-branch] i::before {transition:transform .26s ease-out}
+  #panel .card[data-branch]:hover i::before {transform:rotate(135deg)}
+}
+#panel[data-view=upgrade] .card {
+  isolation:isolate;
+  background:
+    radial-gradient(ellipse 79% 64% at 50% 19%,color-mix(in srgb,var(--sigil) 14%,transparent),transparent),
+    linear-gradient(#163052b8,#0a1b33e8);
+}
+#panel[data-view=upgrade] .card>i[data-i]::before {
+  inset:-67%;background:var(--sigil);border:none;opacity:.42;
+  -webkit-mask:var(--astrolabe) center / contain no-repeat;
+  mask:var(--astrolabe) center / contain no-repeat;
+}
+#panel[data-view=upgrade] .card>i[data-i]::after {inset:-19%}
+#panel[data-view=upgrade] .card>i[data-i] {margin-block:clamp(24px,4.3vmin,42px)}
+#panel[data-view=upgrade] .card>i canvas {filter:drop-shadow(0 2px 2px #05112e)}
+#panel[data-view=upgrade] .card small {color:#c7daed}
+#panel[data-view=book] .gallery {grid-auto-rows:min-content}
+#panel[data-view=book] .item:has(.pic.gun) {
+  background:
+    radial-gradient(circle at 10% 50%,#35739830,transparent 22%),
+    linear-gradient(90deg,#2145650c,transparent);
+}
+#panel[data-view=book] .item:has(.pic.gun)::before {
+  content:'';position:absolute;left:4px;top:50%;transform:translateY(-50%);
+  width:clamp(62px,9.75vmin,98px);aspect-ratio:1;opacity:.16;background:#72bcf4;pointer-events:none;
+  -webkit-mask:var(--astrolabe) center / contain no-repeat;
+  mask:var(--astrolabe) center / contain no-repeat;
+}
+#panel[data-view=book] .item small:has(i) i {font-weight:500}
+#panel[data-view=book] .item em {font-weight:600;letter-spacing:.12em}
+#panel[data-view=book] .item .pic.gun {filter:drop-shadow(0 3px 1px #03091b) drop-shadow(0 0 8px #518bcc33)}
+#panel[data-view=book] .item:has(.pic.gun)>div {padding-block:1px}
+@media (max-width:700px) and (orientation:portrait),(max-width:460px) {
+  #panel[data-view=upgrade] .card>i[data-i] {margin-block:0}
+  #panel[data-view=upgrade] .card>i[data-i]::before {inset:-51%}
+  #panel[data-view=upgrade] .card {
+    background:radial-gradient(ellipse 30% 90% at 12% 50%,color-mix(in srgb,var(--sigil) 16%,transparent),transparent),
+      linear-gradient(90deg,#163052b8,#0a1b33e8);
+  }
+  #panel[data-view=book] .item:has(.pic.gun)::before {left:2px;width:clamp(50px,16.8vw,78px)}
+  #panel:is([data-view=heroes],[data-view=book],[data-view=upgrade],[data-view=kits],[data-view=settings])::before {opacity:.26}
+}
+@media (orientation:landscape) and (max-height:620px) {
+  #panel[data-view=upgrade] .card>i[data-i] {margin-block:5.4vh}
+  #panel[data-view=upgrade] .card>i[data-i]::before {inset:-54%}
+  #panel[data-view=book] .item:has(.pic.gun)::before {left:2px;width:clamp(43px,7.35vw,66px)}
+}
+@media (max-height:356px) and (orientation:landscape) {
+  #panel[data-view=upgrade] .card>i[data-i] {margin-block:3.8vh}
+  #panel[data-view=upgrade] .card>i[data-i]::before {inset:-38%}
+  #panel[data-view=upgrade] .card {padding:7px 6px;gap:5px}
+  #panel[data-view=upgrade] .card b {font-size:14px;gap:.3em}
+}
+@media (max-height:530px) and (orientation:portrait) {
+  #panel[data-view=upgrade] .card {padding-block:8px}
+  #panel[data-view=upgrade] .choices {margin:8px 0;gap:7px}
+}
+/* The level of detail in the HUD should not change how a saved hitbox moves. */
+@media (prefers-reduced-motion:reduce) {
+  #panel *,#hud *,#veil {animation:none!important;transition:none!important}
+}
+
+
+/* Eight portraits, five families of fourteen weapons. The page selector stays
+   visible with both skills even if the title is omitted on landscape phones. */
+#panel .roster:has(.recruit:nth-child(8)) {grid-template-columns:repeat(4,minmax(0,1fr))}
+#panel .armory:has(button:nth-child(14):last-child) {grid-template-columns:repeat(7,minmax(0,1fr))}
+#panel .armory:has(button:nth-child(14):last-child) button {
+  min-height:clamp(94px,15vmin,146px);
+}
+#panel .armory:has(button:nth-child(14):last-child) .pic {width:94%;max-width:108px}
+#panel .kit-line .tabs:has([data-go="page/4"]) button {min-width:0;padding-inline:clamp(8px,1.55vw,18px)}
+#panel .kit-line .tabs:has([data-go="page/4"]) {flex-wrap:nowrap}
+@media (min-width:901px) and (min-height:621px) {
+  #panel[data-view=heroes]:has(.recruit:nth-child(8)) {width:min(1120px,100%)}
+  #panel .departure:has(.recruit:nth-child(8)) {grid-template-columns:1.26fr 1fr;gap:clamp(20px,2.55vw,42px)}
+}
+@media (max-width:900px) and (min-width:701px) and (min-height:621px) {
+  #panel .departure:has(.recruit:nth-child(8)) {gap:17px;grid-template-columns:1fr 1fr}
+  #panel .roster:has(.recruit:nth-child(8)) .recruit b {font-size:13px}
+  #panel .armory:has(button:nth-child(14):last-child) button {font-size:13px}
+}
+@media (max-width:700px) and (orientation:portrait),(max-width:460px) {
+  #panel .roster:has(.recruit:nth-child(8)) .recruit b {font-size:clamp(12px,3.33vw,16px);letter-spacing:.025em}
+  #panel .kit-line:has([data-go="page/4"]) {grid-template-columns:1fr;row-gap:7px}
+  #panel .kit-line .tabs:has([data-go="page/4"]) {grid-template-columns:repeat(5,minmax(0,1fr))}
+  #panel .kit-line:has([data-go="page/4"]) .tabs button {min-height:38px;padding:5px 1px;font-size:clamp(14px,3.55vw,16px)}
+  #panel .armory:has(button:nth-child(14):last-child) {grid-template-columns:repeat(4,minmax(0,1fr))}
+  #panel .armory:has(button:nth-child(14):last-child) button:nth-child(13) {grid-column:2}
+  #panel .armory:has(button:nth-child(14):last-child) button {
+    font-size:clamp(12px,3.2vw,16px);min-height:clamp(65px,10.45vh,112px);
+  }
+  #panel .armory:has(button:nth-child(14):last-child) .pic {height:clamp(34px,6.08vh,63px)}
+}
+@media (orientation:portrait) and (max-width:365px) {
+  #panel .armory:has(button:nth-child(14):last-child) button {font-size:12px}
+  #panel .gear span {white-space:normal}
+}
+@media (orientation:portrait) and (max-height:590px) {
+  #panel .kit-line:has([data-go="page/4"]) {row-gap:3px}
+  #panel .kit-line:has([data-go="page/4"]) .tabs button {min-height:33px}
+  #panel .armory:has(button:nth-child(14):last-child) button {min-height:0;padding:3px 0;gap:2px}
+  #panel .armory:has(button:nth-child(14):last-child) .pic {height:clamp(25px,5.15vh,32px)}
+}
+@media (orientation:landscape) and (max-height:620px) {
+  #panel .roster:has(.recruit:nth-child(8)) {gap:clamp(5px,.95vw,9px)}
+  #panel .roster:has(.recruit:nth-child(8)) .recruit b {font-size:clamp(12px,1.72vw,16px);letter-spacing:0}
+  #panel .armory:has(button:nth-child(14):last-child) button {min-height:clamp(70px,24vh,110px);font-size:clamp(12px,1.78vw,16px)}
+  #panel .armory:has(button:nth-child(14):last-child) .pic {height:clamp(34px,11.5vh,62px)}
+  #panel .kit-line .tabs:has([data-go="page/4"]) button {min-width:44px;padding-inline:clamp(9px,1.66vw,16px)}
+}
+@media (orientation:landscape) and (max-width:610px) {
+  #panel .departure:has(.recruit:nth-child(8)) {grid-template-columns:.91fr 1.09fr;gap:10px}
+  #panel .roster:has(.recruit:nth-child(8)) {gap:4px}
+  #panel .roster:has(.recruit:nth-child(8)) .recruit b {font-size:clamp(11px,2.15vw,12px)}
+  #panel .roster:has(.recruit:nth-child(8)) .recruit[aria-pressed=true]::after {width:10px;height:10px;top:4px;right:4px}
+  #panel .roster:has(.recruit:nth-child(8)) .recruit[aria-pressed=true]::before {background:linear-gradient(225deg,#091731df 17px,transparent 18px)}
+  #panel .armory:has(button:nth-child(14):last-child) button {min-height:69px;font-size:12px;line-height:1.22}
+  #panel .armory:has(button:nth-child(14):last-child) .pic {height:30px}
+  #panel .kit-line:has([data-go="page/4"]) {gap:6px}
+  #panel .kit-line .tabs:has([data-go="page/4"]) button {padding-inline:7px}
+}
+@media (orientation:landscape) and (max-width:524px) {
+  #panel .armory:has(button:nth-child(14):last-child) button b {font-size:11px;letter-spacing:0}
+}
+@media (orientation:landscape) and (max-width:656px) {
+  #panel .sheet-name>.stat:first-of-type {margin-left:auto}
+}
+
+
+/* Tablets have enough width to share the top row even in portrait. Leave
+   both corners free for the utility button that appears after combat. */
+@media (min-width:761px) and (max-aspect-ratio:9/10) {
+  #hud #roomtitle,#hud #bossbar {
+    top:var(--top);left:50%;transform:translateX(-50%);
+    width:min(33%,312px);max-width:none;
+  }
+  #hud #memory-track {
+    top:calc(var(--top) + 57px);left:50%;right:auto;width:min(34%,300px);
+    transform:translateX(-50%);
+  }
+  #hud #vitals {padding:8px 11px}
+  #hud #alerts {top:calc(var(--top) + 117px)}
+}
+#panel .current-kit:has(>span) {display:flex;align-items:baseline;justify-content:center;gap:.9em}
+#panel .current-kit:has(>span)>b {flex:none}
+#panel .current-kit:has(>span)>span {text-wrap:pretty}
+@media (orientation:portrait) and (max-width:700px) {
+  #panel .current-kit {
+    text-align:center;text-wrap:pretty;
+    line-height:1.44;font-size:clamp(13px,3.5vw,16px);
+    padding-inline:0;
+  }
+  #panel .current-kit:has(>span) {
+    display:flex;align-items:center;flex-direction:column;gap:3px;
+  }
+  #panel .current-kit:not(:has(>span)) b {display:block;margin-bottom:2px}
+  #panel .current-kit b {font-size:1.07em}
+}
+
+
+/* The practice rack sits just below the map in the lodge. Keep the route
+   shortcut tight to the right edge, clear of the rack's target and plaque. */
+@media (orientation:landscape) and (max-width:730px),
+       (orientation:landscape) and (max-aspect-ratio:17/10) and (max-width:1180px) {
+  .touch #hud #depart.beside {
+    padding-inline:clamp(6px,1.25vw,12px);
+    min-width:0; min-height:clamp(38px,10vh,45px);
+    font-size:clamp(12px,2.1vw,15px);
+    letter-spacing:.015em;
+    gap:0;
+  }
+  .touch #hud #depart.beside i {display:none}
+}
+@media (orientation:landscape) and (max-width:556px) {
+  .touch #hud #depart.beside {
+    top:calc(50% - 54px);right:max(var(--safe-r),5px);padding:5px;
+    min-height:34px;
+  }
+}
+@media (orientation:landscape) and (max-height:455px) {
+  .touch:not(.arranged) #hud:has(#loot.hearth:not([hidden])) #tip {
+    bottom:calc(var(--foot) + var(--key-size) + 6px);
+  }
+}
+@media (orientation:landscape) and (min-width:798px) and (max-width:1080px) and (max-aspect-ratio:19/10) {
+  .touch #hud #gunpic {display:none}
+  .touch #hud #gun {min-width:76px}
+}
+@media (orientation:landscape) and (max-width:845px) {
+  #game:not(.touch) #hud #memory-track {left:54%}
+}

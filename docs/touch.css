@@ -1,0 +1,88 @@
+/* Touch-only layout. Keep the weapon row and ability buttons above a floating ring. */
+.touch #hud {
+  --pad-side: max(4vmin,env(safe-area-inset-right,0px));
+  --pad-base: max(3.4vmin,env(safe-area-inset-bottom,0px));
+  --pad-width: clamp(88px,25vmin,148px);
+  --ability: clamp(46px,12vmin,64px);
+}
+.touch #hud .stick {
+  width:var(--pad-width);
+  bottom:var(--pad-base);
+  -webkit-touch-callout:none;
+  touch-action:none;
+  box-shadow: inset 0 0 0 5px #0717293f, inset 0 0 0 7px #a1dcfa15;
+  background-color:#0f233a54;
+  border-color:#b7e4ff82;
+  -webkit-user-select:none;
+}
+.touch #hud #move {left:max(4vmin,env(safe-area-inset-left,0px))}
+.touch #hud #aim {right:var(--pad-side);background-color:#6526114d;border-color:#ffca7a98}
+.touch #hud .stick.active {
+  transform:translate3d(var(--tx,0px),var(--ty,0px),0);
+  background-color:#0b1d354d;
+  border-color:#91f6feeb;
+}
+.touch #hud .stick i {
+  width:47%;height:47%;background-color:#5594c376;border-color:#bdf8ffd4;
+  box-shadow: inset 0 0 0 3px #e5ffff18,0 2px 8px #03091954;
+}
+.touch #hud #aim i {background-color:#ff9b396b;border-color:#ffc576d9}
+.touch #hud #aim.active {border-color:#ffcf73d9}
+.touch #hud #aim.active.manual {border-color:#97fff2}
+.touch #hud #aim.active.manual i {border-color:#b2fff9;background-color:#259ba1a1}
+.touch #hud .stick.active span {opacity:0}
+.touch #hud .stick:not(.active) i {transition:transform 65ms ease-out}
+.touch #hud #weapons,.touch #hud #hotkeys,.touch #hud #loot {z-index:3}
+.touch #hud #reserve {min-width:46px;min-height:44px}
+.touch #hud #gun {min-height:44px}
+.touch #hud #hotkeys {
+  bottom:calc(var(--pad-base) + (var(--pad-width) - var(--ability)) * .5);
+  right:calc(var(--pad-side) + var(--pad-width) + 11px);
+  transform:none;
+  gap:10px;
+}
+.touch #hud #hotkeys .action {
+  width:var(--ability);
+  height:var(--ability);
+  padding:0;
+  opacity:.95;
+  font-size:14px;
+  touch-action:none;
+}
+.touch #hud #hotkeys .action:active {filter:brightness(1.5);transform:scale(.94)}
+.touch #hud #hotkeys .action i {width:45%;height:45%}
+.touch #hud #hotkeys .action kbd {font-size:clamp(11px,2.8vmin,14px)}
+.touch #hud #hotkeys .action em:not(:empty) {background:#0a122cea;color:#ffda87}
+@media (min-aspect-ratio:9/10) {
+  .touch #hud #hotkeys {gap:0}
+  .touch #hud #hotkeys [data-go="skill"] {
+    position:absolute;
+    right:calc(3px - var(--ability) * .84);
+    bottom:calc(var(--pad-width) * .47 + var(--ability) * .45 + 7px);
+  }
+  .touch #hud #tip {font-size:clamp(12px,2.9vmin,15px);max-width:42%}
+  .touch #hud #loot {bottom:max(60px,15%)}
+}
+@media (max-aspect-ratio:9/10) {
+  .touch #hud {
+    --pad-width:clamp(82px,26vw,146px);
+    --pad-base:max(4.2vh,env(safe-area-inset-bottom,0px));
+    --pad-side:max(3.5vw,env(safe-area-inset-right,0px));
+    --ability:clamp(44px,12.8vw,64px);
+  }
+  .touch #hud #move {left:max(3.5vw,env(safe-area-inset-left,0px))}
+  .touch #hud #hotkeys{gap:clamp(6px,2.2vw,12px)}
+  .touch #hud #weapons {bottom:calc(var(--pad-base) + var(--pad-width) + clamp(8px,2.4vh,22px))}
+  .touch #hud #tip {bottom:calc(var(--pad-base) + var(--pad-width) + clamp(64px,11vh,108px))}
+  .touch #hud #loot {bottom:calc(var(--pad-base) + var(--pad-width) + clamp(61px,10vh,96px))}
+  .touch #hud #alerts {font-size:clamp(13px,3.8vw,18px);max-width:94%;white-space:normal}
+}
+@media (min-aspect-ratio:9/10) and (max-width:560px){
+  .touch #hud {--pad-width:76px;--pad-side:9px;--ability:42px}
+  .touch #hud #move {left:9px}
+  .touch #hud #gun {min-width:65px}
+  .touch #hud #gunpic{display:none}
+}
+@media (prefers-reduced-motion:reduce) {
+  .touch #hud .stick:not(.active) i {transition:none}
+}
