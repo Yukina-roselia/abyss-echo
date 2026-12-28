@@ -2,25 +2,25 @@
 // Mechanics of the third rack. No references to a live foe, timer or field
 // travel between rooms. Weapon ids are appended for save compatibility.
 const RELICS=[
- ['钟摆刺剑',1,32,.285,0,'blade',1,783,'直刺兼斩弹。每第三剑在原路补一次穿刺。','#ffda73'],
+ ['钟摆刺剑',1,29,.24,0,'blade',1,783,'向前快速直刺。第三剑伸得更远，随后补刺一次。','#ffda73'],
  ['萤火瓶',1,11,.39,3,'bugs',3,469,'释放三只萤火虫，散开后追向目标。','#ecfd71'],
  ['风箱铳',1,16,.59,5,'bellows',5,574,'扇形风弹击退近敌，擦过的敌弹也会偏转。','#ffa358'],
  ['纸鸢扇',1,18,.46,4,'paper',3,471,'放出三只纸鹤。掠过目标后回转再击。','#ff9c9c'],
  ['极光线轴',2,51,.49,5,'pin',1,854,'锚钉在落点拉出电网，截断身后的追兵。','#54f2d5'],
  ['停时怀表',2,26,.33,4,'clock',1,704,'每第三针定住周围敌弹，再引爆所有时针。','#ffe593'],
  ['暴食魔典',2,39,.42,4,'tome',1,633,'吞掉前方最多三发敌弹，每发变成一枚追踪咒文。','#d37aff'],
- ['冻海三叉戟',2,44,.49,0,'blade',1,525,'前刺斩弹，发出三道冰刺。连续命中会冻结。','#7deaff'],
+ ['冻海三叉戟',2,80,.49,0,'blade',1,525,'沿三路同时前刺。首次减速，短时间内再次刺中会冻结。','#7deaff'],
  ['蜂巢工坊',3,51,.79,9,'hive',1,557,'落地部署蜂巢，自动发射追踪蜂刺。最多两座。','#ffb434'],
  ['脉冲唱片',3,27,.58,7,'disc',1,492,'黑胶唱片来回弹射，每次命中激起环形音浪。','#fc74e5'],
  ['镜湖双铳',3,19,.24,3,'mirror',1,798,'两个镜像同时开火，光弹在目标处汇合。','#89eeff'],
- ['绯莲伞',3,47,.42,0,'blade',1,537,'开伞斩弹，起手瞬间弹反。第三击绽出花瓣。','#ff6786'],
+ ['绯莲伞',3,53,.46,0,'blade',1,537,'开伞弹反，随后收伞前刺。挡到敌弹会强化这次反击。','#ff6786'],
  ['观星仪',4,28,.39,6,'stars',3,628,'召出三颗卫星，绕身一周后自动追敌。','#ffe898'],
  ['山海鲸炮',5,136,1.04,14,'whale',1,537,'鲸灵贯穿敌群，沿途依次喷出高压水柱。','#67e5ff'],
  ['万象骰子',4,70,.52,8,'dice',1,737,'奇数引雷，偶数爆炸，六点再掷。','#ff8adf'],
- ['断岳拳套',5,318,.32,0,'blade',1,680,'蓄力重拳。满蓄击出碎岩冲击波，近身能斩弹。','#ff7443'],
- ['霜昼长弓',3,178,.19,9,'icebow',1,1075,'松手射箭。满蓄的冰箭贯穿并冻结一整排。','#89ebff'],
+ ['断岳拳套',5,337,.32,0,'blade',1,680,'蓄力冲拳，沿途击退敌人。满蓄时拳锋爆发碎岩冲击。','#ff7443'],
+ ['霜昼长弓',3,163,.19,9,'icebow',1,940,'轻射减速，满弦贯穿并冻结。沿箭路长出冰棱，稍后炸开。','#84eaff'],
  ['焰脊机铳',4,25,.116,2,'heater',1,804,'切换形态。在点燃敌人的速射与熔岩重炮间变形。','#ff8651'],
- ['墨潮笔刃',3,54,.384,0,'blade',1,748,'切换形态。笔刃可斩弹，画卷掷出追踪墨燕。','#76ffe2'],
+ ['墨潮笔刃',3,64,.48,0,'blade',1,748,'笔刃划出墨痕，原地再伤敌两次。可切换画卷追踪射击。','#76ffe2'],
  ['日蚀天秤',5,51,.19,3,'sunshot',1,1004,'切换形态。日轮射线贯穿目标，月蚀蓄力牵引敌群。','#ffd14b']
 ];
 for(const [name,q,dmg,delay,mana,kind,count,speed,desc,color] of RELICS){
@@ -42,9 +42,6 @@ class Relics extends Battlecraft{
   };
   let b;
   switch(id){
-   case 30:
-    b=fire(a,.61,6,.45);b.pierce+=7;
-    if(third)this.after(.125,()=>{let x=fire(a,.82,6,.61);x.pierce+=7;this.link(pos,{x:pos.x+Math.cos(a)*112,y:pos.y+Math.sin(a)*112},color,'laser')});break;
    case 31:
     for(let j=-1;j<=1;j++){b=fire(a+j*.63,1,4,2.36);b.seek=b.hunt=true;b.turn=j}break;
    case 32:
@@ -72,9 +69,6 @@ class Relics extends Battlecraft{
     }
     if(eaten){this.mana(eaten);this.sound('riposte');this.pop(o,'吞噬 ×'+eaten,color,15)}break
    }
-   case 37:
-    for(let j=-1;j<=1;j++){b=fire(a+j*.138,j?.32:.87,7,1.09);b.pierce+=6}
-    break;
    case 38:b=fire(a,1,7,.73);b.bounce=b.pierce=0;break;
    case 39:b=fire(a,1.44,9,2.35);b.bounce+=3;b.pierce+=8;b.record=true;break;
    case 40:{
@@ -87,11 +81,6 @@ class Relics extends Battlecraft{
      this.ring(p,color,23,.17);b=fire(angle(p,v),1.04,5,1.7,p);b.mirror=j;b.pierce++
     }break
    }
-   case 41:
-    for(let j=third?-3:-1;j<=(third?3:1);j++){
-     b=fire(a+j*(third?.47:.108),.39,6,1);b.pierce+=2;b.seek=third
-    }
-    break;
    case 42:
     for(let i=0;i<3;i++){
      const phase=a+i*TAU/3;
@@ -140,7 +129,6 @@ class Relics extends Battlecraft{
     }
    }
   }
-  if(k===37){if(e.slow>0)this.freeze(e);else e.slow=1.52}
   if(k===39){
    this.ring(e,'#fa81e7',101,.35);this.ring(e,'#ae98ff',82,.27);
    for(let other of this.foes)if(dist(other,e)<102+other.r)this.damage(other,b.dmg*.68,false,b)

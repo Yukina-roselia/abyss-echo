@@ -34,19 +34,20 @@ const Aim=(()=>{
   for(let e of r.enemies){
    if(e.hp<=0||e.shielded)continue;
    const d=dist(e,p),delta=Math.abs(norm(angle(p,e)-dir)),snap=Math.atan2(e.r+4,Math.max(20,d)),isOld=e===old;
-   const can=r.sight(p,e,blade&&d<80?1:weapon.id===10?9:4);
+   const can=weapon.id===25||r.sight(p,e,blade&&d<80?1:weapon.id===10?9:4);
    if(!can)continue;
    let near=d-e.r-(isOld?Math.min(45,d*.19):0);
    if(near<range){range=near;closest=e}
    const cursor=dist(e,mouse);
    let under=mode==='mouse'&&cursor<e.r+24;
+   if(mode==='mouse'&&weapon.id===25&&!under)continue;
    if(!free&&!under&&delta>snap+((thumb?.37:blade?.21:.136)+(isOld?.09:0))*Controls.sensitivity.assist/100)continue;
    let weight=free?near:delta*(thumb?325:426)+near*.21+(isOld?-31:0)-(under?280:0)+(mode==='mouse'?Math.min(220,cursor)*.62:0);
    if(e.guard)weight-=22;
    if(weight<score){score=weight;result=e;pointed=under}
   }
   if(!free&&!thumb&&directBox&&!pointed)result=null;
-  else if(!result&&mode==='mouse'&&pointer.fire&&((old&&old.hp<=0)||performance.now()-pointer.moved>165))result=closest;
+  else if(weapon.id!==25&&!result&&mode==='mouse'&&pointer.fire&&((old&&old.hp<=0)||performance.now()-pointer.moved>165))result=closest;
   if(free&&closest&&range<39)result=closest;
   return result
  }
@@ -58,7 +59,7 @@ const Aim=(()=>{
   rawAngle=right.manual?dir:null;
   // A release should use the last deliberate direction, even if automatic
   // fire would have immediately locked onto someone else on thumb-up.
-  if(r.windup?.manual&&right.id==null&&!pointer.fire&&!j){
+  if(r.windup?.held&&!rawFire&&!j){
    active=old=null;
    return {...input,aim:p.a,lockTarget:null,auto:false,fire:false,manual:false}
   }
@@ -74,13 +75,13 @@ const Aim=(()=>{
     let v='v'+key;
     prev[v]+=smooth*(clamp((e[key]-prev[key])*60,-speed,speed)-prev[v]);prev[key]=e[key]
    }
-   if(e===target&&r.weapon.mag&&r.weapon.id!==13&&!e.burst&&!e.act){
+   if(e===target&&r.weapon.mag&&r.weapon.id!==13&&r.weapon.id!==25&&!e.burst&&!e.act){
     let t=clamp((dist(p,e)-20)/r.projectileSpeed(r.weapon.id),0,.42)*(mode==='mouse'?.76:.94);
     let q={x:e.x+prev.vx*t,y:e.y+prev.vy*t,hp:e.hp};
     if(r.sight(p,q,4))selected=q
    }
   }
-  let fire=rawFire||j||autoFire&&!!target&&(!r.weapon.mag?dist(p,target)<(r.weapon.id===1?265:590):true);
+  let fire=rawFire||j||autoFire&&!!target&&(!r.weapon.mag?dist(p,target)<Stances.autoRange(r)+target.r:true);
   if(!target&&(j||right.id!=null&&!right.manual)&&!r.enemies.length)fire=false;
   if(autoFire&&pointer.fire&&!target&&mode==='mouse'&&!r.enemies.length&&!tapShot)fire=false;
   if(!target&&automatic&&r.enemies.length&&!r.room.clear){
@@ -88,7 +89,8 @@ const Aim=(()=>{
    if(box){selected=box;fire=fire||autoFire}else fire=false
   }
   if(r.windup&&!target&&!right.manual&&!pointer.fire)dir=p.a;
-  return {...input,auto:automatic,lockTarget:selected,aim:dir,fire,manual:!!right.manual||pointer.used&&pointer.fire}
+  if(r.windup?.held&&(rawFire||j))fire=true;
+  return {...input,auto:automatic,lockTarget:selected,aim:dir,fire,ground:mode==='mouse'?m:null,heldFire:!!(rawFire||j),manual:!!right.manual||pointer.used&&pointer.fire}
  }
  // Fade only the controls that cover the hero or an incoming shot. Cache
  // their outlines while the camera is fixed to avoid a layout read per shot.
@@ -150,7 +152,7 @@ const Aim=(()=>{
   if(p.recover!==oldTime){
    oldTime=p.recover;document.querySelector('.meter.blue').style.setProperty('--charge',p.recover>0?(1-p.recover/p.recoverMax)*100+'%':'0%')
   }
-  if(rawAngle!=null&&sticks.aim.manual&&!r.room.clear){
+  if(rawAngle!=null&&sticks.aim.manual&&!r.room.clear&&!r.windup){
    const g=field.getContext('2d'),sc=field.width/field.clientWidth;
    const pos=Paint.point(p.x,p.y);g.save();g.setTransform(s*sc,0,0,s*sc,pos.x*sc,pos.y*sc);
    g.rotate((tgt?p.a:rawAngle)-(turn?Math.PI/2:0));g.fillStyle=tgt?'#88ffebcc':'#ffeec4cc';

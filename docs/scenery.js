@@ -9,6 +9,13 @@ function createScenery(kit){
  let follow=null,cam={x:0,y:0,s:1,turn:false},cache=new Map();
  const eastWest=(r,q)=>[(q.x-r.x)*STRIDE[0],(q.y-r.y)*STRIDE[1]];
  function view(run,t,w,h,touch){
+  // A silent practice scene inside the loadout picker has its own fixed
+  // camera. still() restores both the live camera and its follow state.
+  if(run.showcase){
+   const {ax,ay,span,depth}=run.showcase,s=Math.min(w/span,h/depth);
+   follow={game:run};
+   return cam={x:Math.round(w*.5-ax*s),y:Math.round(h*.52-ay*s),s,turn:false,w,h,ax,ay,wx:ax,wy:ay,zoom:1}
+  }
   const room=run.room,turn=h>w*1.40,port=w/h<.9;
   const sy=turn?(touch?.451:.475):port?.437:.5;
   // In portrait the long axis points north. Actors and interface remain upright.
@@ -893,7 +900,7 @@ function createScenery(kit){
  let markers=[];
  function exitAt(run,x,y){
   if(!run.exploring||run.inPassage!==-1)return;
-  return markers.find(m=>m.room===run.room&&Math.abs(x-m.x)<37&&Math.abs(y-m.y)<23)?.id
+  return markers.find(m=>m.room===run.room&&Math.abs(x-m.x)<(m.half+8)&&Math.abs(y-m.y)<23)?.id
  }
  function signs(g,run,touch){
   markers=[];
@@ -905,17 +912,18 @@ function createScenery(kit){
    if(!run.visible(k))continue;
    const n=run.rooms[run.room.links[k]],goal=DOORS[k],v=DIRS[k];
    const col=n.floor!==run.floor?gold:n.clear?'#adc1d8':gateColors[n.kind];
-   const text=n.floor!==run.floor?'跨层':n.clear&&isBattle(n)?'已清理':TYPES[n.kind];
+   const text=n.floor!==run.floor?'跨层':n.clear&&isBattle(n)?'已清理':n.kind==='boss'?FOES[bossFor(n)].name:TYPES[n.kind];
+   const half=text.length>3?37:29;
    const dx=cam.turn?v[1]:v[0],dy=cam.turn?-v[0]:v[1];
    const u=point(goal[0]+v[0]*66,goal[1]+v[1]*66);
-   let x=clamp(u.x,x0,x1),y=clamp(u.y,y0,y1);
+   let x=clamp(u.x,x0+half-29,x1-half+29),y=clamp(u.y,y0,y1);
    if(dy>0&&small&&touch&&h<=370&&!document.getElementById('loot').hidden&&y>h-123&&Math.abs(x-w/2)<87){
     x=w/2+(x<w/2?-1:1)*99;y=Math.min(y,h-113)
    }
-   markers.push({room:run.room,x,y,id:n.id});
-   rect(g,x-29,y-12,58,24,ink+'e2');rect(g,x-29,y+11,58,2,col);
+   markers.push({room:run.room,x,y,half,id:n.id});
+   rect(g,x-half,y-12,half*2,24,ink+'e2');rect(g,x-half,y+11,half*2,2,col);
    words(g,text,x,y+5,col,w<=420||small?13:15);
-   g.save();g.translate(x+dx*31,y+dy*15);g.rotate(Math.atan2(dy,dx));
+   g.save();g.translate(x+dx*(half+2),y+dy*15);g.rotate(Math.atan2(dy,dx));
    for(let j=-2;j<=2;j++)rect(g,4-2*Math.abs(j),j*3-1,3,3,col);
    g.restore()
   }

@@ -54,7 +54,7 @@ class Constellation extends Masterwork{
     break;
    case 13:{
     const seen=new Set();
-    p.dash=.195;p.dashA=a;p.iframe=.73;
+    p.dash=.195;p.dashA=a;p.iframe=Math.max(p.iframe,.73);
     this.after(.195,()=>{
      const point={x:p.x,y:p.y};
      for(let j=0;j<3;j++)this.after(.17*j,()=>{

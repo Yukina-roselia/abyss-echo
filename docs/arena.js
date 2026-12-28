@@ -1,0 +1,306 @@
+'use strict';
+
+// A single-room run with campaign AI, mana, damage and guards. No checkpoint,
+// unlock, boss rotation or campaign settlement is written by a drill.
+class DuelRun extends EncounterRun{
+ constructor(loadout,listener){
+  const {hero,variant,bossId,primary,secondary,hard}=loadout;
+  super(hero,secondary,()=>{},null,null,variant,primary);
+  this.guns[0].alt=!!loadout.primaryAlt;this.guns[1].alt=!!loadout.secondaryAlt;
+  this.duel=true;this.hard=hard;this.notify=listener;this.hitsTaken=0;
+  const floor=FOES[bossId].floor;
+  const perks=['haste','power','shell','cool','reload','supply','crit','heart','speed','copy','fuse'];
+  for(const key of perks.slice(0,[3,7,11][floor])){
+   this.perks[key]=1;
+   if(key==='shell')this.p.cap+=2;
+   if(key==='heart')this.p.max+=3
+  }
+  this.p.hp=this.p.max;this.p.shield=this.p.cap;this.p.mana=this.maxMana;
+  this.rooms=[{id:0,kind:'boss',bossId,depth:7,x:0,y:0,links:{},seed:94261+bossId,visited:false,clear:false,floor}];
+  this.enter(0)
+ }
+ save(){}
+ hurt(o){
+  if(!this.busy&&!this.room.clear&&this.p.iframe<=0&&this.boss?.hp>0)this.hitsTaken++;
+  super.hurt(o)
+ }
+ reward(){this.finish(true)}
+ finish(win){this.setMode(win?'win':'dead');this.sound(win?'win':'dead')}
+}
+
+const Arena=(()=>{
+
+ function stage(f){
+  const c=$('#boss-stage'),g=c.getContext('2d'),C=f.aura,rand=seeded(f.id*163);
+  g.imageSmoothingEnabled=false;
+  const box=(x,y,w,h,color)=>Art.rect(g,x,y,w,h,color);
+  const pix=(x,y,color=C)=>box(x,y,1,1,color);
+  const arch=(radius,lo,hi,color)=>{for(let i=lo;i<hi;i++)pix(105+Math.cos(i*.01)*radius,47+Math.sin(i*.01)*radius,color)};
+  for(let j=0;j<110;j++){
+   let x=rand()*208,y=rand()*88;
+   pix(x,y,C+(j%4===1?'9c':'44'));
+   if(j%18===0){box(x-1,y,3,1,C);box(x,y-1,1,3,'#fffbdd')}
+  }
+  for(let k=0;k<2;k++){
+   g.save();if(k){g.translate(210,0);g.scale(-1,1)}
+   if(!f.floor)for(let j=0;j<14;j++){
+    let h=9+Math.floor(rand()*32);
+    for(let i=0;i<h;i++){let w=Math.floor((i%11)*.34+i*.11);box(j*5-w,86-h+i,w*2+1,1,j>6?'#122542':'#1b4153')}
+   }
+   if(f.floor===1)for(let j=0;j<9;j++){
+    const x=j*7,h=Math.floor(rand()*36+9);
+    box(x,84-h,5,h,'#402034');box(x-1,83-h,7,2,'#733e39');box(x,81-h,5,2,'#ac5d39');box(x+2,78-h,1,2,'#ffdf72')
+   }
+   if(f.floor===2)for(let j=0;j<6;j++){
+    const x=j*9;let y=50+rand()*26;
+    for(let i=0;i<9;i++)box(x+i,y+Math.abs(i-4)*2,1,23,'#252651');
+    box(x+3,y+3,2,4,'#8570bd')
+   }
+   for(let j=0;j<3;j++){
+    const x=9+j*20,y=32+j*15;
+    box(x,y,9,87-y,'#0b182f');box(x+1,y,1,87-y,C+'3b');box(x-2,y,13,3,'#1a3050');box(x-2,y,13,1,C+'8b');box(x+2,y-3,5,3,'#23324c');box(x+3,y-6,3,3,C);pix(x+4,y-7,'#ffffea')
+   }
+   g.restore()
+  }
+  arch(43,0,628,C+'65');arch(40,0,628,C+'2f');
+  for(let j=0;j<16;j++){
+   const a=j*Math.PI/8;arch(46,a*100-9,a*100+9,C+'8b');
+   box(104+Math.cos(a)*43,46+Math.sin(a)*43,2,2,C)
+  }
+  box(0,85,210,13,'#071328');box(25,84,160,3,'#163051');
+  for(let j=0;j<5;j++)box(63-6*j,81+j*3,84+12*j,2,j===0?C+'c8':'#36617c');
+  box(82,83,48,2,'#070e1d');
+  const art=Paint.monster(f.id,0);g.drawImage(art,69,11,72,72)
+ }
+
+ let backRange=null;
+ const setup={hero:1,variant:0,bossId:20,primary:22,secondary:46,primaryAlt:false,secondaryAlt:false,hard:false};
+ function open(){
+  backRange=run?.practice?run:null;
+  if(backRange){
+   setup.hero=run.hero;setup.variant=run.variant;setup.hard=hardMode;
+   setup.primary=run.held.id;setup.secondary=run.guns[1-run.slot].id;
+   setup.primaryAlt=!!run.held.alt;setup.secondaryAlt=!!run.guns[1-run.slot].alt;
+   if(setup.primary===setup.secondary){setup.secondary=setup.primary===22?46:22;setup.secondaryAlt=false}
+  }
+  show()
+ }
+ function exit(){
+  if(!backRange)return home();
+  run=backRange;backRange=null;
+  run.vision=Controls.vision;acc=0;needsHUD=true;lastHud='';
+  activePlay(true);run.setMode('kits');updateHUD()
+ }
+ function options(k){
+  const option=(v,s)=>`<option value="${v}" ${setup[k]===v?'selected':''}>${s}</option>`;
+  if(k==='hero')return HEROES.map(h=>option(h.id,h.name)).join('');
+  return HEROES[setup.hero].skills.map((t,i)=>option(i,t.name)).join('');
+ }
+ function wheel(k,label,name,img,color=''){
+  return `<label class="pick-arm" style="--hue:${color||'#e0f3ff'}">${img}<span><small>${label}</small><b>${name}</b></span><select aria-label="${label}" data-duel="${k}">${options(k)}</select></label>`
+ }
+
+ function weaponWheel(k,label,w){
+  const side=k==='secondary'?1:0,alt=!!setup[k+'Alt'];
+  return `<button class="pick-arm" aria-label="${label} ${w.name}${w.mode?' '+w.mode:''}" data-go="duelArms/${side}" style="--hue:${COLORS[w.q]}">
+   ${pic('gun',w.id,'',alt)}<span><small>${label}${w.mode?' · '+w.mode:''}</small><b>${w.name}</b></span></button>`
+ }
+ function show(){
+  film?.close();
+  if(run){run=null;activePlay(false)}
+  const f=FOES[setup.bossId],h=HEROES[setup.hero],skill=h.skills[setup.variant],g=armOf(setup.primary,setup.primaryAlt),alt=armOf(setup.secondary,setup.secondaryAlt);
+  const row=BOSS_POOLS.map((pool,i)=>`<div class="league" style="--floor:${['#83efc1','#ffb571','#c3adff'][i]}"><strong><b>0${i+1}</b>${THEMES[i].slice(0,2)}</strong>${pool.map(id=>`<button data-go="quarry/${id}" style="--glint:${FOES[id].aura}" aria-pressed="${f.id===id}">${pic('mob',id)}<span>${FOES[id].name}</span></button>`).join('')}</div>`).join('');
+  modal('duel','首领演练',`
+   <button data-go="duelTide" aria-pressed="${setup.hard}" class="difficulty">${ico(setup.hard?'trial':'shield')}${setup.hard?'逆潮':'标准'}<small>⇄</small></button>
+   <div class="war-table" style="--glint:${f.aura}">
+    <div class="league-list">${row}</div>
+    <section class="bounty">
+     <div class="ensign"><canvas id="boss-stage" width="210" height="98"></canvas></div>
+     <div class="rival"><small>${THEMES[f.floor]}　/　${f.style}</small><b>${f.name}</b><p>${f.hint}</p></div>
+    </section>
+   </div>
+   <div class="outfit">
+    ${wheel('hero','英雄',h.name,`<i class="${portraitClass(h.id)}"></i>`)}
+    ${wheel('variant','技能',skill.name,ico(skill.icon))}
+    ${weaponWheel('primary','主武器',g)}
+    ${weaponWheel('secondary','副武器',alt)}
+   </div>
+   <div class="duel-go"><small>预设 ${[3,7,11][f.floor]} 项强化 · 不影响冒险存档</small>${btn('back',backRange?'回试武场':'返回')}${btn('duelStart',ico('play')+'开始演练','gold')}</div>`,'wide');
+  stage(f)
+ }
+ function fight(){
+  run=null;Paint.prepare();
+  run=new DuelRun(setup,notify);run.vision=Controls.vision;
+  acc=0;needsHUD=true;lastHud='';activePlay(true);displayMode('play');updateHUD()
+ }
+ function stop(mode){
+  const seen=run.boss,f=FOES[setup.bossId],paused=mode==='pause',win=mode==='win';
+  const left=seen?Math.ceil(100*Math.max(0,seen.hp)/seen.max):100;
+  modal(mode,paused?'演练暂停':win?'演练成功':'演练结束',`<div class="duel-summary" style="--glint:${f.aura}">${pic('mob',f.id)}<div><b>${f.name}</b><small>${setup.hard?'逆潮':'标准'} · ${f.style}</small></div></div>
+   <p>${win?'首领已击败':seen?.shielded?'先击破两名护卫，再攻击首领。':f.hint}</p>
+   <div class="stats"><div>用时<strong>${dur(run.time)}</strong></div><div>受击<strong>${run.hitsTaken}</strong></div><div>首领生命<strong>${left}%</strong></div></div>
+   <div class="stack">${paused?btn('back','继续演练','gold'):''}${btn('duelStart','重新挑战',paused?'':'gold')}${btn('duelList','更换首领与武器')}</div>
+   <div class="buttons">${paused?btn('settings',ico('settings')+' 设置'):''}${btn('duelExit',backRange?'返回试武场':'返回标题')}</div>`,'small',paused);
+ }
+
+ // Run weapon previews in a private practice room. Its attacks, fire rate,
+ // collision, projectiles and effects use exactly the live fixed-step code.
+ const racks=[
+  ['近战',w=>!w.mag],['蓄力',w=>w.charge||FORMS[w.id]?.charge],
+  ['双形态',w=>FORMS[w.id]],['远程',w=>w.mag],['全部',()=>true]
+ ];
+ let film=null;
+ window.addEventListener('resize',()=>film?.resize());
+ let slot='primary',rack=0,focusId=0,secondForm=false,light=false,paused=false;
+ function animateArm(){
+  const c=$('#arm-demo');
+  const r=new EncounterRun(setup.hero,null,()=>{},null,null,setup.variant,focusId);
+  r.held.alt=secondForm;
+  const w=r.weapon,id=w.id;
+  const gap=w.mag?191:({17:105,30:118,37:136,45:light?80:133,50:146,58:192,60:108,67:135})[id]||77;
+  const many=[16,18,23,26,27,29,31,33,37,40,42,46,51,62,66,67,68].includes(id);
+  const span=w.mag?430:gap>130?385:334;
+  const depth=({6:244,17:316,22:224,27:228,41:240,45:214,62:236})[id]||(many?189:139);
+  function reset(){
+   r.resetRange();
+   r.showcase={ax:r.p.x+gap*.5,ay:CY,span,depth};
+   r.blocks=[];
+   if(!many)r.enemies.length=1;
+   r.enemies.forEach((e,j)=>{
+    e.x=r.p.x+gap+(j?(id===37?-14:27):0);e.y=CY+(j?(j===1?1:-1)*(id===37?50:52):0)
+   });
+   if(id===50)r.blocks.push({x:r.p.x+70,y:CY,w:17,h:17,box:true,hp:38});
+   if(id===51)r.blocks.push({x:r.p.x+250,y:CY,w:16,h:40,hp:Infinity});
+   if([36,41].includes(id))r.bullet({x:r.p.x+162,y:CY},Math.PI,230,1,6,'#ff5e75',-1,false,1.7);
+   r.effects.length=0
+  }
+  reset();
+  let step=0,acc=0,prev=0;
+  const draw=w.charge?(light?3:Math.ceil(w.charge*60)+7):0;
+  const stop=draw?13+draw:Math.max(90,Math.ceil(w.delay*60*2)+14);
+  function tick(){
+   if(++step>stop+(id===49&&secondForm?110:55)){step=0;reset()}
+   if(id===49&&secondForm&&!light&&step===stop+22){
+    for(let j=0;j<4;j++)r.bullet({x:r.p.x+248,y:CY+(j-1.5)*32},Math.PI,146,1,5,'#ff5a77',-1,false,1.1)
+   }
+   const fire=step>=13&&step<stop;
+   const input={x:0,y:0,aim:0,fire,heldFire:fire,ground:r.enemies[0]};
+   if(id===25&&w.mag)input.lockTarget=r.enemies[0];
+   r.tick(1/60,input)
+  }
+  if(paused){
+   const peak=draw?stop+(id===25?32:id===49&&secondForm&&!light?38:9):id===13?15:20;
+   while(step<peak)tick()
+  }
+
+  let raf=0;
+  const drawPreview=()=>Paint.preview(c,r,false);
+  function resize(){
+   if(!c.isConnected||!c.clientWidth)return;
+   c.height=clamp(Math.round(560*c.clientHeight/c.clientWidth),178,430);
+   drawPreview()
+  }
+  function paint(ms){
+   if(!c.isConnected||screen!=='duelArms'||paused)return;
+   if(!document.hidden){
+    const dt=prev?clamp(ms-prev,0,100)/1000:1/60;
+    const held=reduced?0:Math.min(r.stop||0,dt);
+    r.stop=Math.max(0,(r.stop||0)-held);
+    acc+=(dt-held)*60;
+    if(acc>=1){
+     while(acc>=1){tick();acc--;if(r.stop>0&&!reduced)break}
+     drawPreview()
+    }
+   }
+   prev=ms;
+   raf=requestAnimationFrame(paint)
+  }
+  film={
+   close(){cancelAnimationFrame(raf);film=null},
+   resize,
+   toggle(){
+    paused=!paused;
+    const b=c.parentNode;
+    b.setAttribute('aria-label',(paused?'播放':'暂停')+'招式演示');
+    b.querySelector('i').remove();b.insertAdjacentHTML('beforeend',ico(paused?'play':'pause'));Art.icons(b);
+    if(paused)cancelAnimationFrame(raf);
+    else{prev=0;raf=requestAnimationFrame(paint)}
+   }
+  };
+  resize();
+  if(!paused)raf=requestAnimationFrame(paint)
+ }
+ const otherSlot=()=>slot==='primary'?'secondary':'primary';
+ function loadoutPreview(){
+  film?.close();
+  const w=armOf(focusId,secondForm),next=armOf(focusId,!secondForm);
+  const form=FORMS[focusId]?`<button data-go="armForm" aria-label="切换到${next.mode}">⇄ ${next.mode}</button>`:'';
+  const short=w.charge?`<button data-go="armPower" aria-label="演示${light?'满蓄':'轻点'}">演示${light?'满蓄':'轻点'}</button>`:'';
+  const tray=$('.arm-preview');
+  tray.innerHTML=`<div class="arm-heading"><b style="color:${COLORS[w.q]}">${w.name}</b><small>${w.mode||RARITY[w.q]}</small>${form}${short}</div>
+   <button class="arm-cinema" data-go="armPause" aria-label="${paused?'播放':'暂停'}招式演示">
+    <canvas id="arm-demo" width="560" height="232"></canvas>${w.charge?'<span>'+(light?'轻点':'满蓄')+'</span>':''}${ico(paused?'play':'pause')}
+   </button>
+   <small class="arm-stats">${armStats(w)}</small><p>${w.desc}</p>`;
+  decorate(tray);
+  for(const b of $$('.rack-grid button'))b.ariaPressed=String(+b.dataset.go.split('/')[1]===focusId);
+  $('[data-go="duelFit"]').textContent=setup[otherSlot()]===focusId?'互换主副武器':slot==='primary'?'装备为主武器':'装备为副武器';
+  animateArm()
+ }
+ function armList(){
+  const all=GUNS.filter(racks[rack][1]);
+  const nav=racks.map(([n],i)=>`<button data-go="rack/${i}" aria-pressed="${i===rack}">${n}</button>`).join('');
+  const cards=all.map(w=>`<button data-go="demo/${w.id}" style="--tone:${COLORS[w.q]}">${pic('gun',w.id)}<span>${w.name}</span></button>`).join('');
+  modal('duelArms',slot==='primary'?'选择主武器':'选择副武器',`<div class="rack-view">
+   <div class="rack-main"><div class="rack-tabs">${nav}</div><div class="rack-grid">${cards}</div></div>
+   <div class="arm-preview"></div></div>
+   <div class="duel-go"><small>共 ${all.length} 把　·　点武器预览实战招式</small>${btn('back','取消')}${btn('duelFit','装备','gold')}</div>`,'wide');
+  loadoutPreview();
+  const b=$('.rack-grid [aria-pressed=true]');
+  if(b)b.scrollIntoView({block:'nearest'})
+ }
+ function previewId(id){
+  focusId=id;light=false;
+  secondForm=!!FORMS[id]&&(rack===1&&!GUNS[id].charge||rack!==1&&id===setup[slot]&&setup[slot+'Alt'])
+ }
+ function openArms(i){
+  slot=i?'secondary':'primary';paused=reduced;
+  const w=GUNS[setup[slot]];
+  rack=!w.mag?0:w.charge?1:FORMS[w.id]?2:3;
+  previewId(w.id);secondForm=setup[slot+'Alt'];armList()
+ }
+ function equipFocus(){
+  const other=otherSlot();
+  if(setup[other]===focusId){setup[other]=setup[slot];setup[other+'Alt']=setup[slot+'Alt']}
+  setup[slot]=focusId;setup[slot+'Alt']=!!secondForm;
+  show()
+ }
+
+ function command(cmd,i){
+  switch(cmd){
+   case 'duel':open();break;
+   case 'duelArms':openArms(i);break;
+   case 'rack':rack=i;previewId(GUNS.find(racks[rack][1]).id);armList();break;
+   case 'demo':previewId(i);loadoutPreview();break;
+   case 'armPower':light=!light;loadoutPreview();break;
+   case 'armPause':film?.toggle();break;
+   case 'armForm':secondForm=!secondForm;light=false;loadoutPreview();break;
+   case 'duelFit':equipFocus();break;
+
+   case 'quarry':setup.bossId=i;show();break;
+   case 'duelTide':setup.hard=!setup.hard;show();break;
+   case 'duelStart':fight();break;
+   case 'duelExit':exit();break;
+   case 'duelList':show();break;
+   default:return false
+  }
+  return true
+ }
+ document.addEventListener('change',e=>{
+  const k=e.target.dataset.duel;if(!k||screen!=='duel')return;
+  const n=Number(e.target.value);
+  setup[k]=n;show();$('[data-duel="'+k+'"]')?.focus({preventScroll:true})
+ });
+ return {command,exit,show,stop}
+
+})();

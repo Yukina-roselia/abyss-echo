@@ -4,7 +4,7 @@ const portraitClass=i=>'portrait face-'+i;
 function heroes(){
  const fromCamp=run?.mode==='hero';
  if(!fromCamp){
-  plannedRooms??=dungeon();
+  plannedRooms??=rotateBosses(dungeon(),record.hunts);
   Paint.prepare();Paint.prepaint(0,plannedRooms[16]);Paint.prepaint(0,plannedRooms[0])
  }
  const h=HEROES[choice],active=h.skills[variant];
@@ -39,7 +39,7 @@ function rangeKit(){
  <div class="tabs">${h.skills.map((o,i)=>`<button class="${run.variant===i?'active':''}" data-go="trySkill/${i}">${o.name}</button>`).join('')}</div></div>
  <div class="armory">${groups[loadoutPage].map(w=>`<button class="${run.held.id===w.id?'equipped':''}" data-go="testGun/${w.id}" style="--tone:${COLORS[w.q]}">${pic('gun',w.id)}<b>${w.name}</b></button>`).join('')}</div>
  <div class="current-kit"><b style="color:${COLORS[run.weapon.q]}">${run.weapon.name}${run.weapon.mode?' · '+run.weapon.mode:''}</b><span>${run.weapon.desc}</span></div>
- <div class="buttons">${btn('roster',waitingCamp?'返回营地':'返回选角')}${btn('back','开始试射','gold')}</div>`,'wide')
+ <div class="buttons">${btn('roster',waitingCamp?'返回营地':'返回选角')}${btn('duel',ico('crown')+'首领演练')}${btn('back','开始试射','gold')}</div>`,'wide')
 }
 function trialMenu(){
  modal('trial','无伤试炼',`<div class="trial-stamp">${ico('skull')}</div><p>击败两波敌人。最后一波有两名精英同时出现。</p><p class="sun">全程无伤必得${run.floor||run.hard?'红色神话':'橙色传说'}武器。</p><p class="minitext">护盾受损也算受伤。普通通关至少获得史诗武器。</p>
@@ -65,12 +65,13 @@ function atlas(){
   const unlocked=run.rooms.some(r=>r.floor===i&&(r.visited||run.canGo(r.id)));
   return `<button class="${i===mapFloor?'active':''}" data-go="level/${i}" ${unlocked?'':'disabled'}>${i+1}F ${name}</button>`
  }).join('');
+ const lord=rooms.find(o=>o.kind==='boss');
  const exit=run.nextRegion&&run.canGo(run.nextRegion.id)&&mapFloor===run.floor?btn('go/'+run.nextRegion.id,'前往'+THEMES[run.floor+1],'gold'):'';
- modal('map','地牢地图',`<div class="tabs floors">${floors}</div><div id="atlas" style="--cols:${cols};--rows:${rows}">${html}</div><p class="routehint">${run.exploring?'亮线可步行，已探索房间可传送。金色标记表示还有宝物。':'此处正在战斗，清场后可选择路线。'}</p><div class="buttons">${exit}${btn('back',run.exploring?'继续探索':'返回战场')}</div>`)
+ modal('map','地牢地图',`<div class="tabs floors">${floors}</div><div id="atlas" style="--cols:${cols};--rows:${rows}">${html}</div><p class="routehint">${lord?'<b class="sun">'+FOES[bossFor(lord)].name+(lord.clear?' · 已击败':'')+'</b>　':''}${run.exploring?'沿亮线步行，已探索房可传送。金色标记处还有宝物。':'此处正在战斗，清场后可选择路线。'}</p><div class="buttons">${exit}${btn('back',run.exploring?'继续探索':'返回战场')}</div>`)
 }
 function nextMenu(){
  const f=run.floor,n=run.nextRegion;
- modal('stairs',FOES[BOSS_IDS[f]].name+'已击败',`<p>石桥通往${THEMES[f+1]}，首次抵达恢复 3 点生命。</p><p class="teal">出发副武器已解锁 · ${GUNS[[3,5][f]].name}</p>${stats()}<div class="stack">${btn('next','沿桥前往'+THEMES[f+1],'gold')}${btn('back','继续探索本层')}</div>`,'small')
+ modal('stairs',FOES[bossFor(run.room)].name+'已击败',`<p>石桥通往${THEMES[f+1]}，首次抵达恢复 3 点生命。</p><p class="teal">出发副武器已解锁 · ${GUNS[[3,5][f]].name}</p>${stats()}<div class="stack">${btn('next','沿桥前往'+THEMES[f+1],'gold')}${btn('back','继续探索本层')}</div>`,'small')
 }
 function practicePause(){
  modal('pause','试武场',`<p class="sub">${HEROES[run.hero].name} · ${run.activeSkill.name}</p><h3>${run.weapon.name}</h3><p>${run.weapon.desc}</p>

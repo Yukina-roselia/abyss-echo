@@ -70,6 +70,7 @@ class Battlecraft extends Arsenal{
  // Damage follows the visible arc. A blade can intercept a projectile that
  // enters the sector between two frames, but never one behind a solid pillar.
  withinBlade(s,q,extra){
+  if(s.contains)return s.contains(q,extra);
   const o=s.o,x=q.x-o.x,y=q.y-o.y,d2=x*x+y*y;
   if(d2>(s.r+extra)**2)return false;
   if(!s.all&&x*s.dx+y*s.dy<s.limit*Math.sqrt(d2))return false;

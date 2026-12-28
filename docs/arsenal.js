@@ -69,11 +69,11 @@ class Arsenal extends Expedition{
      this.ring(p,'#ffe59a',43,.22);this.sound('pierce')
     });break;
    case 2:
-    p.dash=.21;p.dashA=a;p.iframe=.86;p.combo=.68;p.comboTick=0;break;
+    p.dash=.21;p.dashA=a;p.iframe=Math.max(p.iframe,.86);p.combo=.68;p.comboTick=0;break;
    case 3:
     this.buffs.swords=4;this.buffs.spin=0;this.ring(p,'#7dfde2',97,.5);break;
    case 4:{
-    const winter={...where,r:184*this.area,life:4,cd:0};this.buffs.winter=winter;
+    const winter={...where,r:184*this.area,life:4,cd:0,sigils:0};this.buffs.winter=winter;
     this.ring(winter,'#9aeeff',winter.r,.6);this.sparks(winter,'#acdaff',22,230);break
    }
    case 5:
@@ -85,16 +85,27 @@ class Arsenal extends Expedition{
      }
      this.sound('frost');this.ring(p,'#b2feff',123,.42)
     });break;
-   case 6:
+   case 6:{
+    let first=null;
     for(let side of [-1,1]){
-     let pos={x:p.x,y:p.y};
-     for(let j=0;j<12;j++){
-      let theta=p.a+side*(1.16+j*.48),x=p.x+Math.cos(theta)*64,y=p.y+Math.sin(theta)*64;
-      if(x>L+14&&x<R-14&&y>T+14&&y<B-14&&!this.collision(x,y,12)){pos={x,y};break}
+     let pos={x:p.x,y:p.y},best=-1;
+     // Search a smaller circle too if the player is pinned in a corner.
+     // Keep the turrets apart, on the player's side of the surrounding walls.
+     for(let j=0;j<48;j++){
+      const theta=p.a+side*(1.16+(j%24)*TAU/24),radius=j<24?64:35;
+      const q={x:p.x+Math.cos(theta)*radius,y:p.y+Math.sin(theta)*radius};
+      if(q.x<=L+13||q.x>=R-13||q.y<=T+13||q.y>=B-13||this.collision(q.x,q.y,12)||!this.sight(p,q,8))continue;
+      const gap=first?dist(first,q):118;
+      if(first&&!this.sight(first,q,2))continue;
+      if(gap>best){best=gap;pos=q}
+      if(gap>=70)break
      }
+     first??=pos;
      this.bots.push({...pos,cd:0,life:6,a,heavy:true});this.ring(pos,'#ffc15b',41,.27)
     }
-    break;
+    this.buffs.fireline={a:this.bots.at(-2),b:this.bots.at(-1),cd:0};
+    break
+   }
    case 7:
     this.restoreShield(2);this.buffs.magnet=3;break;
    case 8:
@@ -120,7 +131,7 @@ class Arsenal extends Expedition{
     break;
    case 10:{
     const seen=new Set();
-    this.buffs.pull=.83;p.iframe=.94;
+    this.buffs.pull=.83;p.iframe=Math.max(p.iframe,.94);
     for(let j=0;j<2;j++)this.after(.36+j*.43,()=>{
      const rad=162*this.area;this.ring(p,'#ff8bdb',rad,.32,'spin',p.a);
      for(let e of this.foes)if(dist(e,p)<e.r+rad){
@@ -173,11 +184,25 @@ class Arsenal extends Expedition{
    o.shine=.29
   }
  }
+ blockWire(q){
+  const wire=this.buffs.fireline;
+  if(!wire||q.friend||q.life<=0||wire.cd>0)return false;
+  const {a,b}=wire;
+  if(a.life<=0||b.life<=0)return false;
+  const dx=b.x-a.x,dy=b.y-a.y,n=dx*dx+dy*dy||1;
+  const f=clamp(((q.x-a.x)*dx+(q.y-a.y)*dy)/n,0,1);
+  if(Math.hypot(q.x-a.x-f*dx,q.y-a.y-f*dy)>=q.r+10||!this.sight(a,b,2))return false;
+  q.life=0;wire.cd=.52;
+  this.sparks(q,'#ffb95a',5);this.sound('trace');this.ring(q,'#ffde89',24,.17);
+  return true
+ }
  tickAbilities(dt){
   if(this.companions.length)this.tickCompanions(dt);
   const p=this.p,k=this.buffs;
-  const waiting=this.casts;this.casts=[];
+  const waiting=this.casts,next=this.casts=[];
   for(let c of waiting){
+   // A phase transition can clear the room's queue inside an earlier callback.
+   if(this.casts!==next)break;
    c.time-=dt;
    if(c.time<=1e-6)c.fn();else this.casts.push(c)
   }
@@ -201,10 +226,22 @@ class Arsenal extends Expedition{
     for(let e of this.foes)if(dist(p,e)<106+e.r&&this.sight(p,e))this.damage(e,29*this.bonus,false,p)
    }
   }
+
+  if(k.fireline){
+   // Only the segment between the two physical turrets can catch a shot.
+   // Lasers live in hazards and never enter this projectile loop.
+   const wire=k.fireline,{a,b}=wire;
+   if(a.life<=0||b.life<=0)k.fireline=null;
+   else if((wire.cd-=dt)<=0)for(const q of this.bullets)if(this.blockWire(q))break;
+  }
   if(k.winter){
    const z=k.winter;z.life-=dt;z.cd-=dt;
    if(z.cd<=0){
-    for(let e of this.foes)if(this.frosted(e)){
+    const caught=this.foes.filter(e=>this.frosted(e));
+    if(z.sigils<3&&(z.sigils=Math.min(3,z.sigils+caught.length))===3){
+     this.restoreShield(1);this.link(z,p,'#afffff');this.ring(p,'#abfbff',37,.23);this.sound('frost')
+    }
+    for(let e of caught){
      if(!e.elite&&!e.boss)e.ice=.61;
      e.slow=1.2;this.damage(e,23*this.bonus,false,null,true)
     }
@@ -229,23 +266,20 @@ class Arsenal extends Expedition{
    b.back=true;b.a=angle(b,b.origin);b.ignore=[];b.s=624;b.life=.95
   }
  }
- shootSpecial(o,a,id,damage,crit,echo,third){
+ shootSpecial(o,a,id,damage,crit,echo){
   const w=GUNS[id],side=this.perks.twin?1:0;
-  const n=id===16&&third?3:w.count;
-  const mag=!!w.mag,colors=['#ffb34e','#baff79','#f999ff','#87f0ff','#ffb944','#ffcf65','#6df0ff','#74dfff','#a4ff6e','#e4abff','#ff9155','#ffcaff','#ffe779','#ff672b','#fca9eb'];
+  const n=w.count;
+  const colors=['#ffb34e','#baff79','#f999ff','#87f0ff','#ffb944','#ffcf65','#6df0ff','#74dfff','#a4ff6e','#e4abff','#ff9155','#ffcaff','#ffe779','#ff672b','#fca9eb'];
   for(let i=-side;i<n+side;i++){
    const ang=a+(i-(n-1)*.5)*(n===1?.19:id===28?.136:id===19?.23:.17)+(id===28?(Math.random()-.5)*.15:0);
-   const dmg=damage*(i<0||i>=n?.33:1)*(mag?1:id===22?.89:id===27?.4:.59);
+   const dmg=damage*(i<0||i>=n?.33:1);
    const pos={x:o.x,y:o.y};
    const col=echo?'#7afffd':id===26?['#ff82d0','#b5b6ff','#67f0fc','#bbff89','#ffe778'][Math.floor(this.time*7)%5]:colors[id-15];
    const r=[3.6,4.1,9,6,5,5,5,14,4,4,7,6,10,7,5][id-15];
    const b=this.bullet(pos,ang,this.projectileSpeed(id),dmg,r,col,id,true,id===18?3.8:id===19?.69:id===28?.76:1.85);
    b.crit=crit;b.echo=echo;
-   if(id===16)b.pierce++;
-   if(id===17||id===27){b.pierce=20;b.returning=true;b.origin=pos;b.timeOut=id===17?.52:.72}
    if(id===18)b.bounce+=5;
    if(id===20){b.pierce+=12;b.start=pos}
-   if(id===22){b.pierce+=9;b.life=.9}
    if(id===24){
     this.after(.23,()=>{
      const f=this.bullet(pos,ang,630,dmg*.88,4,'#e7a6ff',-4,true,1.31);f.seek=f.fragment=true;
@@ -267,8 +301,6 @@ class Arsenal extends Expedition{
     this.ring(o,'#a4fcff',o.r,.26);
     for(let t of this.foes)if(dist(t,o)<o.r+t.r)this.damage(t,b.dmg*.82)
    })
-  }else if(id===22){
-   if(!e.boss&&!e.dummy){e.kx+=Math.cos(b.a)*226;e.ky+=Math.sin(b.a)*226}
   }else if(id===23||id===26){
    if(id===23){
     e.seeds=(e.seeds||0)+1;
@@ -296,11 +328,6 @@ class Arsenal extends Expedition{
      const x=e.x-start.x,y=e.y-start.y,d=x*u+y*v;
      if(d>=0&&d<=max+e.r&&Math.abs(x*v-y*u)<e.r+14)this.damage(e,b.dmg*.72)
     }
-   })
-  }
-  if(b.w===25){
-   this.mark(b,'meteor',122*this.area,.39,'#ffb369',o=>{
-    this.link({x:o.x-54,y:o.y-192},o,'#ffd465','laser');this.explode(o,b.dmg*2.35,122)
    })
   }
  }

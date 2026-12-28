@@ -2,24 +2,24 @@
 // Stable IDs keep previously saved gear intact. The combat model pays mana
 // once per trigger. Echoes and the extra shots below reuse that paid attack.
 const ARCHIVE=[
- ['矿工短镐',0,24,.32,0,'blade',1,524,'近身碎箱，崩出三块矿石。挥镐也会掷出石片。','#f8bd73'],
- ['发条弹弓',0,69,.21,0,'sling',1,738,'松手发射钢珠。拉满弦后可贯穿并反弹两次。','#fbe58a'],
+ ['矿工短镐',0,39,.35,0,'blade',1,524,'镐尖集中凿击，命中木箱直接击碎，溅出三块飞石。','#f8bd73'],
+ ['发条弹弓',0,69,.21,0,'sling',1,738,'拉弓预览弹道。拉满后钢珠能穿透，虚线显示两次反弹路线。','#fbe58a'],
  ['盐汽手枪',0,15,.27,1,'bubble',1,457,'盐泡越飞越大，破裂时溅射附近敌人。','#79edff'],
  ['巡夜短弩',0,29,.49,2,'flarebow',1,746,'弩箭照亮落点。命中光圈里的敌人会追加一道闪光。','#ffdd76'],
- ['竹节棍',1,30,.45,0,'blade',2,561,'起手横扫，再从身前打出第二段贯穿劲风。','#a7ee77'],
+ ['竹节棍',1,33,.43,0,'blade',2,561,'棍头前击，翻腕后用棍尾补打。身后的短棍也能截住来弹。','#a7ee77'],
  ['磁轨钓竿',1,35,.61,4,'hook',1,720,'钩中后把小怪拖向自己，收线时再电击一次。','#63ecff'],
  ['松果雷管',1,35,.82,6,'pine',1,514,'命中后依次炸开两侧，再引爆中央的松果芯。','#ffab65'],
  ['驱魂铃',1,33,.37,3,'bell',1,484,'音波向外扩散，第三声铃在沿途震散敌弹。','#ffdc91'],
- ['蛇骨鞭',2,40,.45,0,'blade',1,623,'鞭刃贯穿并施毒。叠到三层会引爆毒液。','#beef60'],
+ ['蛇骨鞭',2,65,.44,0,'blade',1,623,'长鞭多节摆动。鞭梢命中附毒，三层毒液引爆。','#beef60'],
  ['花雨竹筒',2,41,.66,6,'firework',1,626,'火箭炸出一圈花雨，每第三发再点燃一轮焰火。','#ff8078'],
- ['弧光剪',2,35,.48,0,'blade',2,665,'双刃斜向交叉，同时剪中同一目标会追加电击。','#79f8ea'],
+ ['弧光剪',2,70,.46,0,'blade',2,665,'两刃张开后合剪。把敌人留在交点，闭合时追加电击。','#79f8ea'],
  ['冰川喷壶',2,13,.145,2,'glacier',1,652,'喷水使敌人减速。每第三股水柱贯穿并冻结已减速的敌人。','#71dcff'],
- ['雷兽战鼓',3,64,.61,0,'blade',1,702,'鼓槌震出电弧，第三击召下连锁雷霆。','#b5a2ff'],
+ ['雷兽战鼓',3,84,.56,0,'blade',1,702,'敲击身边的敌人，震环向外扩散。第三次敲击引发连锁雷电。','#b5a2ff'],
  ['砂瀑沙漏',3,49,.78,8,'hourglass',1,627,'掷出砂核，落点卷起两秒沙暴，把敌人旋向中心。','#ffcc7f'],
  ['折跃棋盘',3,62,.48,5,'chess',1,813,'兵向前连击，车直线贯穿，马折跃到侧翼突袭。','#cba4ff'],
  ['四季枝杖',4,65,.42,6,'seasons',1,693,'春抽芽、夏燃烧、秋卷叶、冬冻结，四季依次轮转。','#a0fa8f'],
  ['极夜鸦群',4,32,.45,5,'ravens',3,586,'群鸦分路追猎，击中同一目标三次后黑羽迸裂。','#c2a4ff'],
- ['鎏金飞剑',4,54,.4,0,'blade',1,826,'斩敌并御剑穿刺。第三斩召回一列飞剑追击。','#ffde69'],
+ ['鎏金飞剑',4,49,.58,0,'blade',1,826,'列阵三剑，依次锁定近敌穿刺。出剑时沿剑身斩弹。','#ffde69'],
  ['无相罗盘',5,72,.57,8,'compass',1,762,'金木水火土轮转布阵。两阵相交时触发五行共鸣。','#ffd99f'],
  ['末星列车',5,139,1.11,15,'locomotive',4,803,'车头撞开敌阵，三节车厢沿轨追击。车尾喷汽消弹。','#ff8958']
 ];
@@ -37,19 +37,6 @@ const SEAL_COLORS=['#ffe785','#a1ef78','#69dcff','#ff916f','#dfb086'];
 const archivePoint=(p,a,d)=>({x:p.x+Math.cos(a)*d,y:p.y+Math.sin(a)*d});
 
 class Archive extends Relics{
- // Remember which crates were intact before the normal blade damage. A
- // powered-up swing can destroy one immediately, but should still scatter ore.
- slash(o,a,reach,dmg,echo,all,id,...args){
-  if(id!==50)return super.slash(o,a,reach,dmg,echo,all,id,...args);
-  const crates=this.blocks.filter(q=>q.box&&q.hp>0);
-  super.slash(o,a,reach,dmg,echo,all,id,...args);
-  const s=this.blades.at(-1);
-  for(const q of crates){
-   if(!this.withinBlade(s,q,14))continue;
-   if(q.hp>0)this.breakBox(q,q.hp);
-   for(let j=-1;j<=1;j++)this.shard(q,a+j*.47,dmg*.74,s.color,echo)
-  }
- }
  // Fragments must never retrigger the parent weapon or count as a paid shot.
  shard(o,a,dmg,color,echo,life=.84){
   const f=this.bullet(o,a,506,dmg,4,color,-4,true,life);
@@ -80,44 +67,20 @@ class Archive extends Relics{
    if(!echo&&shot?.id===id)shot.phase=count%n;
    owner[key]=count+1;return count%n
   };
-  const sidePoint=(side,r)=>{
-   const q=archivePoint(pos,a+side*Math.PI/2,r);
-   return q.x>L+9&&q.x<R-9&&q.y>T+9&&q.y<B-9&&this.sight(pos,q,7)?q:pos
-  };
   let b;
   switch(id){
-   case 50:fire(a,.98,6,.83);break;
    case 51:
     b=fire(a,1,4+power*4);b.power=power;b.s*=.74+.36*power;
     if(power>.99){b.pierce+=5;b.bounce+=2;this.ring(pos,color,42,.22)}break;
    case 52:b=fire(a,1,4,1.35);break;
    case 53:fire(a,1,5);break;
-   case 54:
-    b=fire(a,.54,6,.77);b.stage=0;
-    this.after(.13,()=>{
-     const source={x:o.x,y:o.y};
-     const wave=fire(a,.86,10,1,source);wave.stage=1;wave.pierce+=4;
-     this.ring(source,color,87,.2,'slash',a)
-    });break;
    case 55:b=fire(a,1,7,1.32);b.bounce=b.pierce=0;break;
    case 56:b=fire(a,1,7,1.08);b.bounce=b.pierce=0;break;
    case 57:b=fire(a,third?1.24:1,7,1.66);b.pierce+=8;break;
-   case 58:b=fire(a,.85,8,.88);b.pierce+=4;break;
    case 59:b=fire(a,1,6,1.14);b.pierce=0;break;
-   case 60:{
-    const goal=this.nearest(pos,980,null,true);
-    const crossing=archivePoint(pos,a,goal?dist(pos,goal):224),pair=new Set();
-    for(const side of [-1,1]){
-     const p=sidePoint(side,34);
-     b=fire(angle(p,crossing),.64,6,1.68,p);b.side=side;b.pair=pair;b.pierce++
-    }
-    break
-   }
    case 61:
     b=fire(a,third?1.82:1,third?9:6,1.34);
     if(third)b.pierce+=8;break;
-   case 62:
-    b=fire(a,1.09,8);b.pierce+=3;break;
    case 63:
     b=fire(a,1,8,1.26);b.pierce=b.bounce=0;break;
    case 64:{
@@ -146,17 +109,6 @@ class Archive extends Relics{
    case 66:
     for(const wing of [-1,0,1]){
      b=fire(a+wing*.7,.86,5,1.92);b.wing=wing;b.seek=b.hunt=true
-    }
-    break;
-   case 67:
-    b=fire(a,.88,7);b.pierce+=7;b.royal=false;
-    if(third)for(const j of [-1,0,1]){
-     const source=sidePoint(j,58);
-     this.after(.16+j*.065,()=>{
-      const e=this.nearest(source,1010,null,true);
-      const v=fire(e?angle(source,e):a,.68,6,1.61,source);
-      v.seek=v.hunt=v.royal=true;v.pierce++;this.ring(source,color,26,.22)
-     })
     }
     break;
    case 68:
@@ -208,35 +160,8 @@ class Archive extends Relics{
     this.link(b.origin,e,c);
     this.archiveField(e,'hookline',13,.31,b,5,{target:e,start:b.origin});
     break;
-   case 58:{
-    if(e.hp<=0)break;
-    let poison=this.hazards.find(f=>f.kind==='venom'&&f.target===e&&f.life>0);
-    if(!poison)poison=this.archiveField(e,'venom',e.r+4,2,b,16,{target:e,doses:0});
-    poison.doses++;poison.life=poison.max;
-    if(poison.doses===3){
-     poison.life=0;
-     this.ring(e,c,74,.25);this.sparks(e,c);
-     for(const t of this.foes)if(dist(t,e)<74+t.r)this.damage(t,d*.99,false,e)
-    }
-    break
-   }
-   case 60:
-    if(b.pair.has(e)){
-     this.link(archivePoint(e,b.a+1.57,42),archivePoint(e,b.a-1.57,42),c);
-     this.damage(e,d*.54,false,b);this.sparks(e,c,6)
-    }else b.pair.add(e);
-    break;
    case 61:
     if(b.third&&e.slow>0)this.freeze(e);else e.slow=Math.max(e.slow,1);
-    break;
-   case 62:
-    if(b.third){
-     this.mark(e,'drum',74*this.area,.17,c,p=>{
-      this.link({x:p.x,y:p.y-175},p,c,'laser');this.ring(p,c,p.r,.24);
-      for(const q of this.foes)if(dist(q,p)<q.r+p.r)this.damage(q,d*1.31,false,p);
-      this.chain(p,d*.49)
-     })
-    }
     break;
    case 65:
     switch(b.season){

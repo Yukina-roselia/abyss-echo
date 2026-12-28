@@ -30,7 +30,7 @@ async function enterWideScreen(){
    const playing=screen==='play';
    clearInput();
    if(playing)pause();
-   $('#turnTip').textContent=playing?'游戏已暂停。横过手机后点「继续游戏」。':'将手机横过来，双手操控冒险者。'
+   $('#turnTip').textContent=playing?'游戏已暂停。横过手机后点「'+(run?.duel?'继续演练':'继续游戏')+'」。':'将手机横过来，双手操控冒险者。'
   }else{
    clearInput();needsHUD=true;acc=0;rafTime=performance.now();
    TouchLayout.apply()

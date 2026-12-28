@@ -118,8 +118,27 @@ function fieldArt(kit){
  }
  function field(g,r,t,label){
   const k=r.buffs,p=r.p;
+
+  if(k.fireline&&r.sight(k.fireline.a,k.fireline.b,2)){
+   const {a,b,cd}=k.fireline,on=cd<=0;
+   g.save();
+   if(!on)g.setLineDash([4,6]);
+   line(g,a.x,a.y,b.x,b.y,'#462d34ba',6);
+   line(g,a.x,a.y,b.x,b.y,on?'#ffd269':'#f695617d',3);
+   if(on){
+    for(let j=1;j<5;j++){
+     const f=j/5,x=a.x+(b.x-a.x)*f,y=a.y+(b.y-a.y)*f;
+     rect(g,x-2,y-2,5,5,'#fff5bc')
+    }
+   }
+   g.restore()
+  }
   if(k.winter){
    const o=k.winter;
+   for(let i=-1;i<=1;i++){
+    const x=o.x+i*15,y=o.y-49;
+    circle(g,x,y,6,ink,true);circle(g,x,y,4,o.sigils>i+1?'#beffff':'#405f89',true)
+   }
    circle(g,o.x,o.y,o.r,'#3aaff930',true);circle(g,o.x,o.y,o.r,'#8cdfff',false,2);
    for(let j=0;j<28;j++){
     let a=j*2.41+t*.42,rad=o.r*(.18+.027*j);

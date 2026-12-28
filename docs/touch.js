@@ -11,7 +11,7 @@
     pad.style.removeProperty('--tx');
     pad.style.removeProperty('--ty');
     knob[k].style.transform = '';
-    if (cancel && k === 'aim') tapShot = false;
+    if (cancel && k === 'aim' && id != null && !pointer.fire && !Controls.down('lock')) interruptAttack();
     if (id != null && pad.hasPointerCapture(id)) pad.releasePointerCapture(id);
   }
 
@@ -136,7 +136,7 @@
     el.addEventListener('contextmenu',e=>e.preventDefault());
   }
   function resetSticks() {
-    for (const k of Object.keys(pads)) clear(k);
+    for (const k of Object.keys(pads)) clear(k,true);
     pointer.fire = false;
     tapShot = false;
   }

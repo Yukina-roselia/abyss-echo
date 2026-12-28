@@ -158,7 +158,7 @@ class Expedition extends Treasure{
   this.index=idx;this.entry=from;
   this.blades=[];this.streak=0;this.streakTime=0;this.stop=0;this.pulse=0;this.cutChain=0;this.cutTime=0;this.windup=null;this.gainTime=0;
   const r=this.room,p=this.p;this.floor=r.floor??this.floor;
-  const descent=!r.visited&&this.floor>oldFloor;
+  const descent=!this.duel&&!r.visited&&this.floor>oldFloor;
   if(descent){p.hp=Math.min(p.max,p.hp+3);p.shield=p.cap;p.skillCD=0}
   this.initSpirit(p);if(descent)this.mana(this.maxMana);
   this.elapsed=0;this.age++;this.hit=0;this.shake=0;this.flash=0;
@@ -207,7 +207,11 @@ class Expedition extends Treasure{
    if(this.practice)this.resetRange();
    else this.startWave();
    if(descent)this.message(THEMES[this.floor]+'  ·  生命恢复',1.7);
-   else if(r.kind==='boss')this.message(FOES[BOSS_IDS[this.floor]].name,1.7);
+   else if(r.kind==='boss'){
+    const f=FOES[bossFor(r)];
+    this.message(f.name+' · '+f.style,1.7);
+    if(!restoring&&!this.duel)this.notify('boss',f.id)
+   }
    else if(!this.practice)this.message(THEMES[this.floor]+'  ·  '+TYPES[r.kind]+'房',1.05)
   }
   if(!restoring)this.save();this.notify('room');this.sound('room')
@@ -225,7 +229,7 @@ class Expedition extends Treasure{
   this.noteTime=this.shake=this.flash=this.hit=this.chordUntil=0;
   this.guns.forEach(w=>{w.wait=w.fired=0});this.p.morph=0;
   this.blades=[];this.streak=this.stop=this.cutTime=this.cutChain=0;this.rangeDmg=0;this.rangeTime=0;this.lastRange=0;this.chords=0;
-  for(let [x,y] of [[556,CY],[703,CY+94],[703,CY-94]]){
+  for(let [x,y] of [[this.weapon.mag?556:this.p.x+72,CY],[703,CY+94],[703,CY-94]]){
    this.createEnemy({id:8,x,y});const e=this.enemies.at(-1);e.dummy=true;e.elite=false;e.hp=e.max=1e7
   }
   this.resetBuffer();this.notify('room')

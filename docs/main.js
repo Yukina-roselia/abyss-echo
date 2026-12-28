@@ -55,7 +55,7 @@ function focusPanel(on){for(let el of [hud,$('#tools'),$('#title')])el.inert=on}
 function home(){
  screen='home';run=null;waitingCamp=null;plannedRooms=null;activePlay(false);veil.hidden=true;focusPanel(false);side=-1;clearInput();
  $('#menu .gold').innerHTML=ico('play')+(saved?'继续游戏':'开始游戏');Art.icons($('#menu'));
- $('#version').textContent='v2.3'+(record.win?'　通关 × '+record.win:'')
+ $('#version').textContent='v2.4'+(record.win?'　通关 × '+record.win:'')
 }
 function modal(type,title,html,style='',close=true){
  screen=type;veil.hidden=false;focusPanel(true);clearInput();
@@ -74,13 +74,14 @@ function guide(){
  modal('guide','操作指南',`<div class="controls">${keys.map(([k,a])=>`<div><kbd>${k}</kbd><span>${a}</span></div>`).join('')}</div>
  <p class="info"><b>开箱换枪</b>　营地有一个免费武器箱。靠近宝箱${touch?'点互动键':'按 '+Controls.label('use')}，武器落地后再操作一次，换下当前手持武器。想保留手里的枪就先切到另一把。旧枪留在原地，地图上金色标记表示还有未领的宝物。未交换的新武器可回收，需二次确认。</p>
  <p class="info"><b>出发准备</b>　直接点营地摆设就会走过去。帐篷换英雄，武器架试用全部 70 把武器，餐桌选一次补给。点书台查看图鉴，点留声机听原声。</p>
- <p class="info"><b>蓄力与变形</b>　按住攻击蓄力，提前松手可以轻击，蓄满会自动释放。手持双形态武器时，战斗中${touch?'点「切换」':('按 '+Controls.label('use'))}变形。试武场里也能练习。</p>
+ <p class="info"><b>蓄力与变形</b>　按住攻击蓄力，松手出招。拉满后还能移动和瞄准，开启自动开火则会蓄满即放。手持双形态武器时，战斗中${touch?'点「切换」':('按 '+Controls.label('use'))}变形。试武场里也能练习。</p>
+ <p class="info"><b>首领演练</b>　从标题或试武场进入。点主、副武器可以预览招式，试试轻点、满蓄和切换形态。自由搭配英雄和技能，挑战九位首领。演练不影响冒险存档。</p>
  <p class="info"><b>灵敏度与视野</b>　暂停后打开设置。在「触控布局」中拖动按键，单独调整大小和不透明度。移动和射击摇杆可分别选择固定或浮动中心，灵敏度也可单独设置。鼠标准星在 100% 时跟随指针。探索视野可调至 300%，战斗视野可调至 250%。手机建议先用默认值。</p>
- <p class="info"><b>战斗技巧</b>　开启自动开火后，遇到可攻击的敌人就会开火。用近战挥砍斩碎正面敌弹，红色激光只能走位或闪避。标准模式连续 5 秒无伤开始回盾。</p>
+ <p class="info"><b>战斗技巧</b>　开启自动开火后，遇到可攻击的敌人就会开火。近战的攻击部位可以打碎敌弹。用锤头迎击，或让飞剑拦住弹路。激光只能靠走位或闪避。标准模式连续 5 秒无伤开始回盾。</p>
  <p class="info"><b>共享魔力</b>　两把武器共用魔力。击杀、斩弹、停火都会回魔，${touch?'点主武器':'按 '+Controls.label('reload')}可立刻补充。近战和左轮无消耗。魔力不足时会射出弱一些的应急弹。</p>
  <p class="info"><b>回响分身</b>　先边走边打，再用技能。分身会重演你前 3 秒的动作，造成 65% 伤害。锁定射击会小幅修正方向，手动自由瞄准会保留原方向。没有攻击记录时，分身会自行开火。</p>
  <p class="info"><b>回响合击</b>　青色虚线是走过的路线，金色刻度是出手时机。你和分身在 0.7 秒内击中同一目标，额外造成 22 点基础伤害。每个目标每 0.9 秒可触发一次。</p>
- <p class="info"><b>穿过地牢</b>　标准模式清房后护盾回满，沿石桥穿过房门，镜头在战斗时固定。靠近或攻击紫色裂痕能发现密室，每层都有一只伙伴等你招募。点路牌可以自动步行，点小地图能选路或回到清过的房间。击败第三层的蚀星祭司即可通关。</p>
+ <p class="info"><b>穿过地牢</b>　标准模式清房后护盾回满，沿石桥穿过房门，镜头在战斗时固定。靠近或攻击紫色裂痕能发现密室，每层都有一只伙伴等你招募。点路牌可以自动步行，点小地图能选路或回到清过的房间。每层有三位候选首领。击败第三层的首领即可通关。</p>
  <p class="info"><b>强力武器</b>　锻炉旁摆着三个传说宝箱，靠近查看武器，花 38 金币开启其中一个。商店旁的武器箱需要 26 金币。试炼房有两波敌人，成功至少获得史诗武器。标准难度二、三层和逆潮全层，无伤试炼必得红色神话武器。图鉴可筛选装备并查阅掉落规则。</p>
  <p class="info"><b>强化与首领</b>　本层的第 1、3、6 个战斗或精英房，以及前两层首领会给强化。看到金色提示后，${touch?'点「强化」':'按 '+Controls.label('gain')}领取。也可存到后面的安全房间。优先从火力、战术和回响中各抽一项。首领半血时会召出两名护卫，消灭它们才能破盾，破盾时你的技能立即就绪。</p>
  <p class="info"><b>逆潮挑战</b>　在选角左上方切换难度。红色印记的敌人倒下时会发射弹幕，充能怪和首领还会放激光。标有「重击 ×2」的冲撞、震地扣两格，有护盾时伤害不溢出。普通房只补 1 格护盾，无伤 7 秒开始回盾，通关后解锁新副武器。</p>
@@ -114,24 +115,26 @@ function rules(){
  <p>表格显示基础概率。普通箱来自战斗房，珍藏箱来自宝箱房、密室、商店等。遇到保底时，仅按符合条件的档位重新分配概率。启程箱固定为绿色，首次战斗至少蓝色，锻炉固定为橙色。</p>
  <p><b>橙色传说</b>　前两层首领至少掉落传说武器。标准难度的首层无伤试炼也必出传说。</p>
  <p><strong>红色神话</strong>　标准难度二、三层无伤试炼必出，逆潮每一层无伤试炼都必出。第二层首领另有 28% 概率掉落，逆潮为 55%。末层试炼即使受伤也有 16% 概率掉落，逆潮为 34%。</p>
- <p>威力显示基础数值，× 代表同时发射的弹数，+ 代表分段打击。穿透、爆炸、灼烧和连击等附加效果另算。蓄力武器显示满蓄时的基础威力与耗魔。</p></div><div class="buttons">${btn('back','返回图鉴','gold')}</div>`,'wide')
+ <p>威力显示基础数值，× 表示弹数或命中次数，+ 表示分段打击。穿透、爆炸、灼烧和连击等附加效果另算。蓄力武器显示满蓄时的基础威力与耗魔。</p></div><div class="buttons">${btn('back','返回图鉴','gold')}</div>`,'wide')
 }
 document.addEventListener('change',e=>{
  if(e.target.id==='weapons-filter'&&screen==='book'){volumeFilter=e.target.value;book()}
 });
 function armStats(w){
- const spread=[2,4,5,12,18,19,28,31,32,42,48].includes(w.id)&&w.count>1;
- const power=({33:'15×3',36:'44',39:'39+26',40:'20×2',43:'148',44:'57~91',45:'318+273',46:'178+55×2',54:'30+16+26',60:'35+22×2',64:'54~86',66:'28×3',69:'139+58×3'})[w.id]||(w.dmg+(spread?'×'+w.count:''));
- return '<i>威力 '+power+'</i><i>'+(w.charge?'蓄力 '+w.charge+' 秒':(1/w.delay).toFixed(1)+' 次/秒')+'</i><i>'+(w.mana?'耗魔 '+w.mana:'零消耗')+'</i>'
+ const spread=[2,4,5,12,16,18,19,28,31,32,42,48].includes(w.id)&&w.count>1;
+ const multi=w.mag?{25:'78×3',33:'15×3',36:'44',39:'39+26',40:'20×2',43:'148',44:'57~91',46:'163+55',64:'54~86',66:'28×3',69:'139+58×3'}:{6:'47×3',14:'81+56',17:'42+26',22:'165+61',27:'61×3',41:'53+41',45:'337+142',48:'64+21×2',54:'33+27',60:'70+26',62:'84+32',67:'49×3'};
+ const power=multi[w.id]||(w.dmg+(spread?'×'+w.count:''));
+ return '<i>'+(w.charge?'满蓄 ':'威力 ')+power+'</i><i>'+(w.charge?'蓄力 '+w.charge+' 秒':(1/w.delay).toFixed(1)+' 次/秒')+'</i><i>'+(w.mana?'耗魔 '+w.mana:'零消耗')+'</i>'
 }
 function gearText(w){
  return '<b style="color:'+COLORS[w.q]+'">'+w.name+'</b><em>'+RARITY[w.q]+(w.mode?' · '+w.mode:'')+'</em><small>'+armStats(w)+'</small><span>'+w.desc+'</span>'
 }
 function book(){
  let arr=[GUNS,TALENTS,FOES,COMPANIONS][bookTab];
+ if(bookTab===2)arr=[...FOES.filter(f=>!ELITE_IDS.includes(f.id)&&!BOSS_IDS.includes(f.id)),...[...ELITE_IDS,...BOSS_IDS].map(i=>FOES[i])];
  if(bookTab===0)arr=arr.filter(byType).map(w=>armOf(w.id,bookModes.has(w.id)));
  modal('book','地牢图鉴',`<div class="tabs">${['武器 · '+GUNS.length,'强化 · '+TALENTS.length,'敌人 · '+FOES.length,'伙伴 · '+COMPANIONS.length].map((a,i)=>`<button class="${i===bookTab?'active':''}" data-go="tab/${i}">${a}</button>`).join('')}</div>
- ${bookTab===3?'<p class="minitext">靠近或攻击墙上发紫光的裂缝，进入密室。伙伴会跟随你直至本局结束。</p>':''}<div class="gallery">${arr.map(o=>`<div class="item">${bookTab===0?entryArt(o):bookTab===1?ico(o.icon):pic(bookTab===3?'pal':'mob',o.id)}<div>${bookTab===0?gearText(o):`<b style="color:${bookTab===2&&(ELITE_IDS.includes(o.id)||BOSS_IDS.includes(o.id))?'#ffba71':'#e7f8ff'}">${o.name}</b><small>${bookTab===3?THEMES[o.id]+' · ':''}${o.desc}</small>`}</div></div>`).join('')}</div>
+ ${bookTab===3?'<p class="minitext">靠近或攻击墙上发紫光的裂缝，进入密室。伙伴会跟随你直至本局结束。</p>':''}<div class="gallery">${arr.map(o=>`<div class="item">${bookTab===0?entryArt(o):bookTab===1?ico(o.icon):pic(bookTab===3?'pal':'mob',o.id)}<div>${bookTab===0?gearText(o):`<b style="color:${bookTab===2&&(ELITE_IDS.includes(o.id)||BOSS_IDS.includes(o.id))?'#ffba71':'#e7f8ff'}">${o.name}</b><small>${bookTab===3?THEMES[o.id]+' · ':bookTab===2&&o.style?THEMES[o.floor]+'首领 · '+o.style+'　':''}${o.desc}</small>`}</div></div>`).join('')}</div>
  ${bookTab===0?filterBar(arr):'<div class="buttons">'+btn('back','返回')+'</div>'}`,'wide')
 }
 function notify(type,v){
@@ -139,6 +142,11 @@ function notify(type,v){
  if(type==='sound'){Sound.fx(v);return}
  if(type==='save'){saved=JSON.parse(v);storage.set('save',saved);return}
  if(type==='room'){Aim.reset();needsHUD=true;return}
+ if(type==='boss'){
+  const f=FOES[v],history=record.hunts??={};
+  history[f.floor]=[...(history[f.floor]||[]).filter(i=>i!==v),v].slice(-2);
+  storage.set('record',record);return
+ }
  if(type==='unlock'){record.unlock=Math.max(record.unlock,v);storage.set('record',record);return}
  if(type==='end'){
   record.best=Math.max(record.best,run.count);record.plays++;
@@ -180,6 +188,7 @@ function displayMode(m){
  needsHUD=true;
  if(run?.room.clear&&m!=='play')Paint.ahead(run);
  if(m==='play'){const continuous=screen==='play';screen=m;veil.hidden=true;focusPanel(false);if(!continuous)clearInput();else{pressed={};tapShot=false}return}
+ if(run?.duel&&['pause','win','dead'].includes(m))return Arena.stop(m);
  if(campMode(m))return;
  if(m==='trial')return trialMenu();
  if(m==='kits')return rangeKit();
@@ -198,12 +207,15 @@ function displayMode(m){
  }else if(m==='stairs'){nextMenu()}
  else if(m==='win'||m==='dead'){
   let win=m==='win';
-  modal(m,win?'深渊已征服':'冒险结束',`<p>${win?'星门的裂隙缓缓合拢。你击败了蚀星祭司，穿过三层深渊回到了营地。':'你倒在了'+THEMES[run.floor]+'的'+TYPES[run.room.kind]+'房。'}</p>
+  modal(m,win?'深渊已征服':'冒险结束',`<p>${win?'星门的裂隙缓缓合拢。你击败了'+FOES[bossFor(run.room)].name+'，穿过三层深渊回到了营地。':'你倒在了'+THEMES[run.floor]+'的'+TYPES[run.room.kind]+'房。'}</p>
   ${win?'<p class="teal">出发副武器已解锁 · 贯日轨炮'+(run.hard?'、复写机':'')+'</p>':''}${stats()}<p class="minitext">${HEROES[run.hero].name} · ${run.activeSkill.name}　最高单次伤害 ${run.bestHit}<br>最高连击 ${run.bestChain||0}　斩弹 ${run.totalCuts||0}　累计伤害 ${run.damageTotal||0}</p>${badges()}
   <div class="stack">${btn('again','再来一局','gold')}${btn('home','返回标题')}</div>`,'small',false)
  }else if(m==='map'){mapFloor=run.floor;atlas()}
 }
 function back(){
+ if(screen==='duelArms')return Arena.show();
+ if(screen==='duel')return Arena.exit();
+ if(run?.duel&&['win','dead'].includes(screen))return Arena.show();
  if(screen==='settings')return Controls.backTo();
  if(screen==='layout')return TouchLayout.finish(false);
  if(screen==='play')return pause();
@@ -219,6 +231,7 @@ function back(){
 }
 function action(a){
  let [cmd,val,extra]=a.split('/'),i=Number(val);
+ if(Arena.command(cmd,i))return;
  if(campAction(cmd,val)||Controls.process(cmd,val,extra))return;
  switch(cmd){
   case 'sound':audioOn=!audioOn;storage.set('sound',audioOn);Sound.init();Sound.mix();updateTools();if(audioOn)Sound.fx('coin');if(screen==='pause')displayMode('pause');break;
@@ -270,7 +283,7 @@ function action(a){
   case 'home':home();break;
   case 'pause':pause();break;
   case 'leave':modal('leave','返回标题',`<p>下次继续时，你会回到本房间的入口。</p><div class="buttons">${btn('back','取消')}${btn('home','返回标题','gold')}</div>`,'small');break;
-  case 'map':if(run&&['pause','play'].includes(screen)){if(run.practice)action('kits');else run.setMode('map')}break;
+  case 'map':if(run?.duel){if(screen==='play')pause();break}if(run&&['pause','play'].includes(screen)){if(run.practice)action('kits');else run.setMode('map')}break;
   case 'go':run.navigate(i);break;
   case 'choose':run.choose(i);break;
   case 'gain':run.claimUpgrade();break;
@@ -291,6 +304,10 @@ const keys=new Set(),pointer={x:0,y:0,used:false,fire:false,moved:0},sticks={mov
 let pressed={},tapShot=false;
 const hudTouches=new Map();
 let lastHudTouch=null;
+function interruptAttack(){
+ tapShot=false;
+ if(run){run.windup=null;run.buffer.fire=0;run.buffer.held=false}
+}
 function clearInput(){
  hudTouches.clear();
  keys.clear();pressed={};pointer.fire=false;pointer.used=false;tapShot=false;Aim.reset();
@@ -389,7 +406,13 @@ function up(e){
  if(screen===mode&&!b.disabled&&b.contains(document.elementFromPoint(e.clientX,e.clientY)))b.click()
 }
 document.addEventListener('pointercancel',e=>hudTouches.delete(e.pointerId));
-function mouseCancel(e){if(e.pointerType==='mouse')for(let i=0;i<=4;i++)release('Mouse'+i)}
+function mouseCancel(e){
+ if(e.pointerType!=='mouse')return;
+ // Browsers also emit lostpointercapture after a normal pointerup.
+ const firing=[...keys].some(k=>k.startsWith('Mouse')&&['fire','lock'].includes(Controls.actionOf(k)));
+ for(let i=0;i<=4;i++)release('Mouse'+i);
+ if(firing&&!pointer.fire&&!Controls.down('lock')&&sticks.aim.id==null)interruptAttack()
+}
 document.addEventListener('pointerup',up);
 document.addEventListener('mouseup',up);
 document.addEventListener('pointercancel',mouseCancel);
@@ -407,7 +430,7 @@ document.addEventListener('click',e=>{
 });
 window.addEventListener('keyup',e=>release(e.code),true);
 document.addEventListener('keydown',e=>{
- if(root.inert)return;
+ if(root.inert||e.target.matches?.('select[data-duel]')&&e.code!=='Escape')return;
  if(Controls.key(e)||e.metaKey||e.altKey||e.ctrlKey&&!e.code.startsWith('Control'))return;
  const a=Controls.actionOf(e.code);
  if(screen==='settings'||screen==='layout'){
@@ -478,7 +501,7 @@ function fieldActions(){
  if(run.route)return touch?'拖动摇杆可接管移动':'正在前往目标　·　移动可接管';
  if(run.onDoor!==-1){
   const dest=run.rooms[r.links[run.onDoor]];use.hidden=false;
-  use.textContent=prefix('use')+'前往'+(dest.floor!==run.floor?THEMES[dest.floor]:TYPES[dest.kind]+'区');return ''
+  use.textContent=prefix('use')+(dest.kind==='boss'&&!dest.clear?'挑战'+FOES[bossFor(dest)].name:'前往'+(dest.floor!==run.floor?THEMES[dest.floor]:TYPES[dest.kind]+'区'));return ''
  }
  if(object&&run.approach){
   const buying=b?.price&&!b.open,preview=buying&&b.forge;
@@ -523,11 +546,11 @@ function updateHUD(){
  const p=run.p,w=run.weapon,g=run.held,r=run.room;
  const guards=run.boss?.shielded?run.pending.filter(o=>o.guard).length+run.enemies.filter(e=>e.guard&&e.hp>0).length:0;
  const o=run.target,b=o?.box;
- const current=[run.readyUps,!!g.alt,!!b?.ground?.alt,p.morph>0,run.cutChain,run.streak>4?run.streak:0,run.canReach(o),b?.gun,b?.open,b?.ground?.id,b?.swapped,run.interactWait,run.confirmSell>run.time,run.slot,run.rangeDmg,run.index,run.inPassage,!!run.route,run.practice,run.variant,run.trialHit,guards,p.hp,p.max,p.shield,p.cap,run.gold,Math.floor(run.time),run.wave,g.id,Math.floor(p.mana)<w.mana,Math.ceil(p.skillCD*10),Math.ceil(p.dashCD*10),Math.ceil(p.double*10),run.boss?.hp,run.boss?.moveName,run.boss?.stagger>0,Math.floor(p.mana),Math.ceil(p.focusCD),run.gainTime>0,run.noteTime>0?run.note:'',run.interaction,run.onDoor,r.clear,run.clearDelay>0,run.elapsed<6,run.elapsed<12,run.inPassage>=0?Math.floor(run.time*12):0,run.echoes.length,touch].join('/');
+ const current=[run.readyUps,!!g.alt,!!b?.ground?.alt,p.morph>0,run.cutChain,run.streak>4?run.streak:0,run.canReach(o),b?.gun,b?.open,b?.ground?.id,b?.swapped,run.interactWait,run.confirmSell>run.time,run.slot,run.rangeDmg,run.index,run.inPassage,!!run.route,run.practice,run.variant,run.trialHit,guards,p.hp,p.max,p.shield,p.cap,run.gold,Math.floor(run.time),run.wave,g.id,Math.floor(p.mana)<w.mana,Math.ceil(p.skillCD*10),Math.ceil(p.dashCD*10),Math.ceil(p.double*10),run.boss?.hp,run.boss?.rage,run.boss?.shielded,run.boss?.moveName,run.boss?.stagger>0,Math.floor(p.mana),Math.ceil(p.focusCD),run.gainTime>0,run.noteTime>0?run.note:'',run.interaction,run.onDoor,r.clear,run.clearDelay>0,run.elapsed<6,run.elapsed<12,run.inPassage>=0?Math.floor(run.time*12):0,run.echoes.length,touch].join('/');
  if(!needsHUD&&lastHud===current)return;lastHud=current;
  if(needsHUD){
   $('#face').className=portraitClass(run.hero);
-  $('#minimap').hidden=run.practice;$('#kits').hidden=!run.practice;
+  $('#minimap').hidden=run.practice||!!run.duel;$('#kits').hidden=!run.practice;
   const skill=$('#hotkeys [data-go=skill]');skill.querySelector('i').replaceWith(document.createElement('i'));skill.querySelector('i').dataset.i=run.activeSkill.icon;Art.icons(skill);
   skill.title=run.activeSkill.name+' · '+run.activeSkill.desc;skill.ariaLabel=run.activeSkill.name+'与回响';
   if(run.exploring)Paint.ahead(run);
@@ -554,15 +577,20 @@ function updateHUD(){
  if(boss){
   const e=run.boss;
   $('#bossbar').classList.toggle('warded',!!e.shielded);
+  $('#bossbar').classList.toggle('furious',!!e.rage);
+  $('#bossbar').classList.toggle('staggered',e.stagger>0);
   setText('#bossbar strong',e.shielded?'击破护卫 × '+guards:(innerWidth<660&&e.moveName&&!e.stagger?e.moveName:FOES[e.id].name+(e.stagger>0?' · 破绽':e.moveName?' · '+e.moveName:e.rage?' · 狂暴':'')));
   $('#bossbar b').style.width=Math.max(0,e.hp/e.max*100)+'%'
+ }
+ else if(run.duel){
+  $('#roomtitle').innerHTML='首领演练 · '+(run.hard?'逆潮':'标准')+'<small>'+FOES[r.bossId].name+'</small>'
  }
  else if(run.practice){
   const span=run.rangeTime?Math.max(1,run.lastRange-run.rangeTime):1;
   $('#roomtitle').innerHTML='试武场　'+Math.round(run.rangeDmg/span)+' / 秒<small>累计伤害 '+run.rangeDmg+'</small>'
  }else{
   const route=run.inPassage>=0?run.rooms[r.links[run.inPassage]]:null;
-  const desc=route?'石桥 · 前往'+(route.floor!==run.floor?THEMES[route.floor]:TYPES[route.kind]):r.clear?(run.clearDelay?'战斗结束':r.kind==='camp'?'余火营地':TYPES[r.kind]+' · 安全'):(r.kind==='trial'?(run.trialHit?'试炼':'无伤试炼'):TYPES[r.kind]+'房')+'　'+run.wave+' / '+run.waves+' 波';
+  const desc=route?'石桥 · 前往'+(route.floor!==run.floor?THEMES[route.floor]:route.kind==='boss'?FOES[bossFor(route)].name:TYPES[route.kind]):r.clear?(run.clearDelay?'战斗结束':r.kind==='camp'?'余火营地':TYPES[r.kind]+' · 安全'):(r.kind==='trial'?(run.trialHit?'试炼':'无伤试炼'):TYPES[r.kind]+'房')+'　'+run.wave+' / '+run.waves+' 波';
   $('#roomtitle').innerHTML=`${run.floor+1}F　${THEMES[run.floor]}${run.hard?' <i class="tide">逆潮</i>':''}<small>${desc}</small>`
  }
  $('#guntxt').style.color=COLORS[w.q];
@@ -575,14 +603,14 @@ function updateHUD(){
  setText('#alerts',run.note||'');$('#alerts').style.opacity=run.noteTime>0&&!(run.gainTime>0&&run.note==='强化就绪')?1:0;
  const key=Controls.label;
  let tip=fieldActions()||'';
- if(!r.clear&&w.charge&&run.elapsed<6)tip='按住蓄力，松手发射　·　蓄满自动释放';
+ if(!r.clear&&w.charge&&run.elapsed<6)tip=autoFire?'自动开火会蓄满释放　·　按住可手动瞄准':'按住蓄力　·　松手出招';
  else if(run.practice)tip=touch?'点「自动」试射　·　技能键释放回响':key('fire')+' 或 '+key('lock')+' 射击　·　'+key('skill')+' 技能　·　'+key('map')+' 更换武器';
  else if(!run.exploring&&!run.clearDelay){
   if(run.echoes.length)tip='';
-  else if(run.index===0&&!run.floor&&run.elapsed<6)tip=touch?'摇杆移动与射击　·　点「自动」连射':Controls.movement()+' 移动　·　'+key('fire')+' 射击　·　'+key('auto')+' 自动开火';
-  else if(run.index===0&&!run.floor&&run.elapsed<12)tip=touch?'按技能重演攻击，和分身打出合击':key('skill')+' 重演金色刻度上的攻击　·　'+key('dash')+' 闪避　·　'+key('swap')+' 换枪';
+  else if(!run.duel&&run.index===0&&!run.floor&&run.elapsed<6)tip=touch?'摇杆移动与射击　·　点「自动」连射':Controls.movement()+' 移动　·　'+key('fire')+' 射击　·　'+key('auto')+' 自动开火';
+  else if(!run.duel&&run.index===0&&!run.floor&&run.elapsed<12)tip=touch?'按技能重演攻击，和分身打出合击':key('skill')+' 重演金色刻度上的攻击　·　'+key('dash')+' 闪避　·　'+key('swap')+' 换枪';
   else if(p.mana<w.mana)tip=p.focusCD<=0?(touch?'点主武器回魔':key('reload')+' 回魔'):'停火恢复魔力　·　近战和左轮无消耗';
-  else if(!w.mag&&run.elapsed<6)tip='挥砍斩碎来弹　·　激光须闪避';
+  else if(!w.mag&&run.elapsed<6)tip='近战可截弹　·　激光须闪避';
  }
  setText('#tip',tip);TouchLayout.fitHUD()
 }
@@ -595,10 +623,17 @@ function loop(now){
   const held=reduced?0:Math.min(dt,run.stop||0);run.stop=Math.max(0,(run.stop||0)-held);
   acc+=dt-held;
   if(acc<1/60&&!needsHUD){requestAnimationFrame(loop);return}
-  while(acc>=1/60&&run&&!run.busy){run.tick(1/60,inputs());acc-=1/60;if(run.stop>0&&!reduced){acc=0;break}}
+  while(acc>=1/60&&run&&!run.busy){run.tick(1/60,inputs());acc-=1/60;if(run.stop>0&&!reduced){acc=Math.min(acc,.08);break}}
   if(reduced)run.shake=run.flash=0;
   Paint.render(field,run,run.time,touch);ReplayUI.show(run);updateHUD();Aim.show(run,now)
  }else if(run&&needsHUD){Paint.render(field,run,run.time,touch);ReplayUI.show(run);updateHUD();Aim.show(run,now)}
  requestAnimationFrame(loop)
 }
-home();requestAnimationFrame(loop);
+// Shared links open only a safe preview. Never abandon a live run on a hash change.
+function openPreviewLink(){
+ if(screen!=='home'||!['#duel','#weapons'].includes(location.hash))return;
+ Arena.command('duel');
+ if(location.hash==='#weapons')Arena.command('duelArms',0)
+}
+home();openPreviewLink();window.addEventListener('hashchange',openPreviewLink);
+requestAnimationFrame(loop);

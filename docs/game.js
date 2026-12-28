@@ -8,6 +8,7 @@ class Run extends Constellation{
    // the rooms, reward state or resources of the resumable copy in memory.
    saved=JSON.parse(JSON.stringify(saved));
    if(saved.rooms[0].floor==null)migrateMap(saved);
+   for(const r of saved.rooms)if(r.kind==='boss')r.bossId=bossFor(r);
    Object.assign(this,saved);
    if(this.sideChoice==null&&this.predeparture){
     // v2.1 persisted the two equipped weapons and the drop, but no starting
@@ -34,7 +35,7 @@ class Run extends Constellation{
  }
  get room(){return this.rooms[this.index]}
  get held(){return this.guns[this.slot]}
- projectileSpeed(id){const w=GUNS[id];if(id>=30)return (id===this.held.id?this.weapon:w).speed;return w.mag?w.speed*([10,11,12].includes(id)?1.1:1.28):515}
+ projectileSpeed(id){if([16,46,51].includes(id))return Drawshot.speed(id,this.windup?.progress??1);const w=GUNS[id];if(id>=30)return (id===this.held.id?this.weapon:w).speed;return w.mag?w.speed*([10,11,12].includes(id)?1.1:1.28):515}
  get busy(){return this.mode!=='play'}
  get dashTime(){return this.exploring?.56:this.perks.speed?.84:1.2}
  get skillTime(){return this.activeSkill.cd*(this.perks.cool?.7:1)}
@@ -107,12 +108,12 @@ class Run extends Constellation{
  startWave(){
   let r=this.room;this.wave++;
   let ids=Array.from({length:Math.min(8,3+this.floor+Math.floor((r.depth+this.wave)/2.6))},()=>this.rollEnemy());
-  if(r.kind==='boss')ids=[BOSS_IDS[this.floor]];
+  if(r.kind==='boss')ids=[bossFor(r)];
   else if(r.kind==='trial')ids=this.wave===1?[this.rollEnemy(),this.rollEnemy(),this.rollEnemy(),this.rollEnemy()]:[[8,9,18][this.floor],[9,10,19][this.floor],this.rollEnemy()];
   else if(r.kind==='elite'&&this.wave===this.waves)ids=[this.floor===2?pick([18,19]):this.floor?pick([9,10]):pick([8,9]),this.rollEnemy(),this.rollEnemy(),this.rollEnemy()];
   else if(r.depth===6&&this.wave===this.waves)ids[0]=[8,10,19][this.floor];
   else if(!this.floor&&this.index===0)ids=this.wave===1?[0,0,1]:[2,1,0,0];
-  if(!this.floor&&this.index===0&&this.wave===1&&this.p.x<=385){
+  if(!this.floor&&this.index===0&&r.kind==='fight'&&this.wave===1&&this.p.x<=385){
    // The first three silhouettes fit even a narrow portrait view. The melee
    // pair approaches from different sides before the archer opens fire.
    const side=Math.random()<.5?1:-1;
@@ -154,7 +155,7 @@ class Run extends Constellation{
   let r=this.room;r.clear=true;this.count++;this.clearDelay=.65;this.gold+=r.kind==='elite'?9:r.kind==='boss'?18:3;
   this.resetBuffer();this.windup=null;
   this.bullets=[];this.pending=[];this.hazards=[];this.echoes=[];this.flying=[];this.lure=null;this.casts=[];this.buffs={};this.bots=[];this.p.evade=0;this.p.shield=this.hard&&r.kind!=='boss'?Math.min(this.p.cap,this.p.shield+1):this.p.cap;this.p.skillCD=this.p.dashCD=this.p.double=this.p.combo=this.p.dash=this.p.recover=0;
-  this.blades=[];this.mana(Math.ceil(this.maxMana*.36)+this.orbs.reduce((n,o)=>n+o.n,0));this.orbs=[];this.guns.forEach(w=>{w.wait=w.fired=0});
+  this.blades=[];this.p.swing=null;this.mana(Math.ceil(this.maxMana*.36)+this.orbs.reduce((n,o)=>n+o.n,0));this.orbs=[];this.guns.forEach(w=>{w.wait=w.fired=0});
   this.sound('win');this.message(r.kind==='boss'?'首领已击败':'房间已清理',1.3)
  }
  reward(){
@@ -296,15 +297,16 @@ class Run extends Constellation{
   if(!dot)this.notify('hit',crit);
   if(e.boss&&!e.rage&&e.hp<=e.max*.5){
    e.rage=true;e.hp=Math.ceil(e.max*.5);e.shielded=true;e.burst=e.wait=0;e.act='';e.cd=1.4;e.pattern=0;
-   this.ring(e,this.floor?'#ff9d3b':'#72ffb3',165,.8);this.shake=5;
-   this.message(['荆棘护甲 · 击破两名孢子法师','炉心封锁 · 击破两只熔岩精灵','星门封锁 · 击破两座星灯'][this.floor],2.65);
+   const f=FOES[e.id];
+   this.ring(e,f.aura,165,.8);this.shake=5;
+   this.message(f.ward+' · 击破两名护卫',2.35);
    // Invalidate any hostile references still pending in this frame's sweep.
    for(const b of this.bullets)if(!b.friend)b.life=0;
    this.bullets=this.bullets.filter(b=>b.friend);this.hazards=[];this.casts=[];
-   for(let side of [-1,1]){
-    const x=480+side*270,y=this.p.y<CY?422:154;
-    this.pending.push({x,y,id:GUARDS[this.floor],delay:.8,guard:true})
-   }
+   f.guards.forEach((id,i)=>{
+    const x=CX+(i?270:-270),y=this.p.y<CY?CY+134:CY-134;
+    this.pending.push({x,y,id,delay:.8,original:.8,guard:true})
+   })
   }
   if(!dot)this.noteHit(e,d,crit,source,e.hp<=0);
   if(e.boss&&hpBefore>e.hp)this.mana(100*(hpBefore-Math.max(0,e.hp))/e.max);
@@ -354,7 +356,7 @@ class Run extends Constellation{
   if(e.hp<=0||e.shielded)return;
   let k=this.perks,w=b.w,crit=b.crit||Math.random()<.08+(k.crit?.22:0)+(w===9?.2:0);
   if(crit&&this.hero===0&&!b.echo&&this.held.id===w&&Math.random()<.5){this.mana(2);this.signature()}
-  if(w===7||w===14||w===28||k.fuse&&Math.random()<.30){e.fire=2.1;e.fireD=Math.max(e.fireD||0,b.dmg*.19,w===28?9:4)}
+  if(w===7||w===14&&!b.stance||w===28||k.fuse&&Math.random()<.30){e.fire=2.1;e.fireD=Math.max(e.fireD||0,b.dmg*.19,w===28?9:4)}
   if(w===4){if(e.slow>0)this.freeze(e);else e.slow=2}
   if(k.ice&&Math.random()<.25)this.freeze(e);
   if(k.volt&&crit)e.volt=2.5;
@@ -377,7 +379,9 @@ class Run extends Constellation{
   }
   this.damage(e,b.dmg+(chord?22:0),crit,b);
   if(this.hero===7)this.starMark(e,b);
-  if(w>=45&&w<=49)this.shapeHit(e,b);else if(w>=30)this.relicHit(e,b);else if(w>=15)this.hitSpecial(e,b);
+  if(!b.stance){
+   if(w>=45&&w<=49)this.shapeHit(e,b);else if(w>=30)this.relicHit(e,b);else if(w>=15)this.hitSpecial(e,b)
+  }
   if((k.arc&&Math.random()<.28)||(w===5&&Math.random()<.35)||(k.volt&&crit))this.chain(e,Math.max(12,b.dmg));
   if(k.blast)this.explode(e,b.dmg*.24,36);
   if(!b.fragment&&!b.didSplit&&(k.split||w===8)){
@@ -419,7 +423,6 @@ class Run extends Constellation{
    let e=this.nearest(b,b.hunt?815:400,b.ignore[0],true);if(e){let a=angle(b,e)-b.a,turn=dt*(b.hunt?12.5:6);b.a+=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-turn,turn)}
   }
   const delta=!b.friend&&this.frosted(b)?dt*.28:dt;
-  if(b.w===22)this.erase(b,25);
   let n=Math.ceil(delta*b.s/5);
   for(let j=0;j<n;j++){
    const x=b.x,y=b.y;
@@ -437,7 +440,8 @@ class Run extends Constellation{
     }
     this.sparks(b,b.color,3,50);b.life=0;break
    }
-   if(!b.friend&&this.intercept(b))return;
+   if(b.rime&&(b.furrow-=b.s*delta/n)<=0){b.furrow+=78;Drawshot.frost(this,b)}
+   if(!b.friend&&(this.buffs.fireline&&this.blockWire(b)||this.intercept(b)))return;
    if(b.friend){
     for(let e of this.enemies){
      if(e.hp<=0||e.shielded||b.ignore.includes(e)||dist(e,b)>b.r+e.r)continue;
@@ -447,7 +451,10 @@ class Run extends Constellation{
    }else if(dist(this.p,b)<this.p.r+b.r-2){this.hurt(b);b.life=0}
    if(b.life<=0)break
   }
-  if(b.life<=0)this.impact(b)
+  if(b.life<=0){
+   if(b.rime&&b.count===0)Drawshot.frost(this,b);
+   this.impact(b)
+  }
  }
  searchWall(b){
   let r=this.room;
@@ -464,11 +471,12 @@ class Run extends Constellation{
   const w=armOf(id,alt),k=this.perks,d=w.dmg*mult*(w.charge?.26+.74*power**1.42:1);
   if(id===13){const target=this.nearest(o,1300,null,true);if(target)a=angle(o,target)}
   if(!echo){if(w.mag)this.sound(w.kind);this.p.shake=.11;this.shake=Math.max(this.shake,[2,5,9,11,20,22,25,29,43,45,49,69].includes(id)?2.7:.85)}
-  if(!w.mag)this.slash(o,a,BLADES[id].reach*this.area,d,echo,false,id,third,crit);
-  if(id>=45&&id<=49)return this.shapeAttack(o,a,id,d,crit,echo,third,alt,power);
+  if(!w.mag)return Stances.fire(this,o,a,id,mult,crit,echo,third,power);
+  if(id===16||id===25||id===46)return Drawshot.launch(this,o,a,id,mult,crit,echo,power);
+  if(id>=47&&id<=49)return this.shapeAttack(o,a,id,d,crit,echo,alt,power);
   if(id>=30)return this.fireRelic(o,a,id,d,crit,echo,third,alt,power);
-  if(id>=15)return this.shootSpecial(o,a,id,d,crit,echo,third);
-  const n=w.kind==='blade'?id===6?2:1:w.count;
+  if(id>=15)return this.shootSpecial(o,a,id,d,crit,echo);
+  const n=w.count;
   let side=k.twin?1:0;
   for(let i=-side;i<n+side;i++){
    let dmg=d*((i<0||i>=n)?.33:1),ang=a+(i-(n-1)/2)*(n===1?.19:id===12?.34:n===2?.135:.111);
@@ -491,8 +499,8 @@ class Run extends Constellation{
     this.searchWall(end);continue
    }
    const speed=this.projectileSpeed(id);
-   const b=this.bullet(o,ang,speed,dmg*(w.mag?1:id===6?.46:.59),!w.mag?10:id===10?9:id===11?6:3.8,color,id,true,id===10?.66:id===1?.64:1.92);
-   b.echo=echo;b.crit=crit;if(id===9||!w.mag)b.pierce+=7;if(id===12)b.seek=true;
+   const b=this.bullet(o,ang,speed,dmg,id===10?9:id===11?6:3.8,color,id,true,id===10?.66:1.92);
+   b.echo=echo;b.crit=crit;if(id===9)b.pierce+=7;if(id===12)b.seek=true;
    if(w.mag&&!this.enemies.some(e=>dist(e,o)<e.r+20)&&this.sight(o,{x:o.x+Math.cos(ang)*18,y:o.y+Math.sin(ang)*18},b.r)){b.x+=Math.cos(ang)*18;b.y+=Math.sin(ang)*18}
   }
  }
@@ -516,7 +524,7 @@ class Run extends Constellation{
   }
   for(let b of this.bullets)if(!b.friend&&dist(b,p)<49){b.life=0;this.sparks(b,'#ffca83',4)}
  }
- attack(power=1){
+ attack(power=1,sites=null){
   let p=this.p,w=this.weapon,k=this.perks,g=this.held;
   if(p.wait>1e-6)return;
   this.buffer.fire=0;
@@ -533,6 +541,7 @@ class Run extends Constellation{
   let crit=w.id===0&&g.fired%6===0||p.evade>0||k.opening&&(w.mag?(g.fired===1||g.fired%6===0):third),a=p.a;
   p.wait=w.delay/(this.buffs.wind>0?1.4:1)/(k.haste?1.22:1)/(w.id===3?1+Math.min(.45,p.chain*.5):1);
   this.frame.shot={id:w.id,a,crit,third,alt:!!g.alt,power,double:p.double>0,assisted:this.frame.assisted};
+  if(sites)this.frame.shot.sites=sites;
   this.shoot(p,a,w.id,this.bonus,crit,false,third,!!g.alt,power);
   if([0,2,3,5,9].includes(w.id))this.effects.push({kind:'shell',x:p.x+Math.cos(a)*9,y:p.y-2,vx:-Math.sign(Math.cos(a))*49,vy:-109,life:.5,max:.5});
   if(p.double>0)this.shoot(p,a+(Math.random()-.5)*.12,w.id,this.bonus*.9,crit,true,third,!!g.alt,power);
@@ -729,9 +738,18 @@ class Run extends Constellation{
  }
  tickHazards(dt){
   if(this.hazards.length)this.relicFields(dt);
-  for(let o of this.hazards){
+  const hazards=this.hazards;
+  for(let o of hazards){
+   if(hazards!==this.hazards)break;
    o.life-=dt;
    if(o.kind==='beam'){if(o.life>0)this.beamContact(o)}else if(o.kind==='void'){
+    if(o.eclipse&&o.caught<4){
+     for(const shot of this.bullets){
+      if(shot.friend||shot.life<=0||dist(o,shot)>o.r+shot.r||!this.sight(o,shot))continue;
+      shot.life=0;this.link(shot,o,'#ffc971');this.sparks(shot,'#e5aeff',3);
+      if(++o.caught===4)break
+     }
+    }
     o.cd-=dt;
     for(let e of this.enemies)if(e.hp>0&&dist(o,e)<o.r+e.r){
      let a=angle(e,o);if(!e.boss&&!e.dummy)this.move(e,Math.cos(a)*dt*145,Math.sin(a)*dt*145);
@@ -764,7 +782,7 @@ class Run extends Constellation{
   // not buffer a stray shot after the user releases it.
   q.skill=input.skill?.16:Math.max(0,q.skill-dt);
   q.dash=input.dash?.14:Math.max(0,q.dash-dt);
-  q.fire=input.fire&&!q.held?.135:Math.max(0,q.fire-dt);
+  q.fire=input.fire&&input.heldFire!==false&&!q.held?.135:Math.max(0,q.fire-dt);
   q.held=!!input.fire;
   let amount=Math.min(1,Math.hypot(input.x,input.y)),moving=amount>.045,a=moving?Math.atan2(input.y,input.x):p.a;
   if(input.lockTarget&&(input.lockTarget.hp??1)>0&&!input.lockTarget.shielded)p.a=angle(p,input.lockTarget);
@@ -818,7 +836,7 @@ class Run extends Constellation{
   }
   if(this.exploring)input=this.steering(input,dt);
   this.playerTick(dt,input);
-  this.tickEchoes(dt);this.tickAbilities(dt);this.tickHazards(dt);
+  this.tickEchoes(dt);Stances.tick(this,dt);this.tickAbilities(dt);this.tickHazards(dt);
   if(!this.room.clear&&this.floor===1&&this.room.kind!=='boss'&&this.room.depth>=2&&this.step%363===0){
    const count=this.room.depth>=4?3:2;
    for(let i=0;i<count;i++)this.bomb(this.p.x+(i===0?0:(i===1?102:-102)),this.p.y,50,1.3+i*.17)

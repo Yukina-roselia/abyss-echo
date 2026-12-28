@@ -4,48 +4,57 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#050a1b">
-<meta name="description" content="在像素地牢中与几秒前的自己并肩战斗。选择八位英雄，组合武器和技能，穿过遗迹与矿洞，挑战星海圣殿。">
+<meta name="description" content="和三秒前的自己并肩作战。8 位英雄、70 把武器和 9 位首领，在像素地牢中蓄力、斩弹、打出回响合击。支持电脑和手机横屏游玩。">
 <title>深渊回响 · Echoes of the Abyss</title>
 <link rel="icon" type="image/svg+xml" href="wisp.svg">
 <link rel="preload" as="image" href="abyss.png">
-<link rel="stylesheet" href="style.css?v=2.3">
+<link rel="stylesheet" href="style.css?v=2.4">
 <link rel="preload" as="image" href="heroes.png" fetchpriority="low">
-<script defer src="content.js?v=2.3"></script>
-<script defer src="art.js?v=2.3"></script>
+<script defer src="content.js?v=2.4"></script>
+<script defer src="art.js?v=2.4"></script>
 <link rel="preload" as="image" href="wayfarers.png" fetchpriority="low">
-<script defer src="treasure.js?v=2.3"></script>
-<script defer src="travel.js?v=2.3"></script>
-<script defer src="arsenal.js?v=2.3"></script>
-<script defer src="battlecraft.js?v=2.3"></script>
-<script defer src="relics.js?v=2.3"></script>
-<script defer src="archive.js?v=2.3"></script>
-<script defer src="masterwork.js?v=2.3"></script>
-<script defer src="constellation.js?v=2.3"></script>
-<script defer src="game.js?v=2.3"></script>
-<script defer src="encounters.js?v=2.3"></script>
-<script defer src="field-art.js?v=2.3"></script>
-<script defer src="weapon-art.js?v=2.3"></script>
-<script defer src="inlay.js?v=2.3"></script>
-<script defer src="scenery.js?v=2.3"></script>
-<script defer src="battle-art.js?v=2.3"></script>
-<script defer src="render.js?v=2.3"></script>
-<link rel="stylesheet" href="touch.css?v=2.3">
-<link rel="stylesheet" href="replay-ui.css?v=2.3">
-<script defer src="replay-ui.js?v=2.3"></script>
-<script defer src="aim.js?v=2.3"></script>
-<link rel="stylesheet" href="expedition.css?v=2.3">
-<script defer src="lodge.js?v=2.3"></script>
-<link rel="stylesheet" href="treasure.css?v=2.3">
-<link rel="stylesheet" href="settings.css?v=2.3">
-<script defer src="settings.js?v=2.3"></script>
-<script defer src="resonance.js?v=2.3"></script>
-<script defer src="score-fx.js?v=2.3"></script>
-<script defer src="hall.js?v=2.3"></script>
-<script defer src="main.js?v=2.3"></script>
-<script defer src="touch.js?v=2.3"></script>
-<script defer src="landscape.js?v=2.3"></script>
-<link rel="stylesheet" href="polish.css?v=2.3">
-<link rel="stylesheet" href="crown.css?v=2.3">
+<script defer src="treasure.js?v=2.4"></script>
+<script defer src="travel.js?v=2.4"></script>
+<script defer src="arsenal.js?v=2.4"></script>
+<script defer src="battlecraft.js?v=2.4"></script>
+<script defer src="relics.js?v=2.4"></script>
+<script defer src="archive.js?v=2.4"></script>
+<script defer src="masterwork.js?v=2.4"></script>
+<script defer src="stances.js?v=2.4"></script>
+<script defer src="drawshot.js?v=2.4"></script>
+<script defer src="constellation.js?v=2.4"></script>
+<script defer src="game.js?v=2.4"></script>
+<script defer src="encounters.js?v=2.4"></script>
+<script defer src="tactics.js?v=2.4"></script>
+<script defer src="dominion.js?v=2.4"></script>
+<script defer src="field-art.js?v=2.4"></script>
+<script defer src="lords.js?v=2.4"></script>
+<script defer src="weapon-art.js?v=2.4"></script>
+<script defer src="inlay.js?v=2.4"></script>
+<script defer src="scenery.js?v=2.4"></script>
+<script defer src="battle-art.js?v=2.4"></script>
+<script defer src="kinetic.js?v=2.4"></script>
+<script defer src="bow-art.js?v=2.4"></script>
+<script defer src="render.js?v=2.4"></script>
+<link rel="stylesheet" href="touch.css?v=2.4">
+<link rel="stylesheet" href="replay-ui.css?v=2.4">
+<script defer src="replay-ui.js?v=2.4"></script>
+<script defer src="aim.js?v=2.4"></script>
+<link rel="stylesheet" href="expedition.css?v=2.4">
+<script defer src="lodge.js?v=2.4"></script>
+<link rel="stylesheet" href="treasure.css?v=2.4">
+<link rel="stylesheet" href="settings.css?v=2.4">
+<script defer src="settings.js?v=2.4"></script>
+<script defer src="resonance.js?v=2.4"></script>
+<script defer src="score-fx.js?v=2.4"></script>
+<script defer src="hall.js?v=2.4"></script>
+<script defer src="arena.js?v=2.4"></script>
+<script defer src="main.js?v=2.4"></script>
+<script defer src="touch.js?v=2.4"></script>
+<script defer src="landscape.js?v=2.4"></script>
+<link rel="stylesheet" href="polish.css?v=2.4">
+<link rel="stylesheet" href="crown.css?v=2.4">
+<link rel="stylesheet" href="arena.css?v=2.4">
 </head>
 <body>
 <main id="game">
@@ -57,11 +66,12 @@
       <div class="english"><i></i>ECHOES OF THE ABYSS<i></i></div>
       <nav id="menu">
         <button class="big gold" data-go="start"><i data-i="play"></i>开始游戏</button>
+        <button class="big" data-go="duel"><i data-i="crown"></i>首领演练</button>
         <button class="big" data-go="book"><i data-i="book"></i>地牢图鉴</button>
         <button class="big" data-go="guide"><i data-i="pad"></i>操作指南</button>
       </nav>
     </div>
-    <div id="version">v2.3</div>
+    <div id="version">v2.4</div>
   </section>
   <section id="hud" hidden>
     <div id="vitals">

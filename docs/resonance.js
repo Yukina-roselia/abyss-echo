@@ -41,6 +41,13 @@ const Sound=(()=>{
   foe:[['orb',1.76,.25]],dash:[['wind',.87,.72],['void',2.7,.21,.021,.24]],
   warn:[['charge',2.87,.26,0,.32],['orb',1.4,.39,.054]],beam:[['rift',.99,.37],['beam',2.12,.18,0,.29]],
   roar0:[['growl',.79,.63],['wood',.7,.33,.11]],roar1:[['boom',.71,.63],['growl',.66,.43,.21]],roar2:[['wisp',.8,.58],['void',.73,.46,.3]],
+  // Boss entrances also signal the return from their ward phase.
+  roar20:[['bells',1.76,.36,0,.63],['tear',.68,.53,.07],['growl',1.41,.4,.19]],
+  roar21:[['wind',.72,.68],['wisp',1.63,.49,.08],['blade',.77,.38,.32]],
+  roar22:[['lever',.67,.44],['lever',.81,.37,.14],['cannon',.65,.61,.28]],
+  roar23:[['sword',.51,.52],['nick',.73,.36,.09],['growl',.62,.55,.17]],
+  roar24:[['glass',.76,.55],['wisp',1.29,.46,.09],['glass',1.12,.36,.22]],
+  roar25:[['click',.81,.49],['click',1.21,.37,.15],['bells',.68,.52,.28,1.32],['rift',.71,.23,.31]],
   slam:[['thump',.73,.73],['boom',1.22,.45,.019]],phase:[['smash',.68,.55],['wisp',1.27,.39,.013]],
   ward:[['chest',.85,.64],['crystal',.62,.4,.065]],hurt:[['punch',.72,.67],['tear',.78,.59,.017]],
   shatter:[['glass',.68,.56],['drum',.83,.33,.049]],dead:[['cannon',.68,.48],['wisp',.66,.41,.16]],
@@ -54,6 +61,8 @@ const Sound=(()=>{
   depleted:[['click',.74,.5],['orb',.74,.37,.019]],spark:[['orb',1.87,.36]],
   step:[['nick',.74,.089,0,.063]],bridge:[['wood',1.67,.13,0,.089]],
   morph:[['lever',.83,.52],['click',1.6,.57,.085],['crystal',1.51,.26,.11]],
+  nock:[['click',1.32,.41],['crystal',1.65,.42,.014,.39]],trace:[['orb',1.85,.33],['lever',1.89,.19,.02,.21]],
+  meteorLand:[['smash',.81,.61],['great',1.4,.34,.042,.32]],
   windup:[['charge',1.22,.27,0,.63],['rift',2.13,.19,0,.48]],release:[['whip',.73,.52],['smash',1.18,.42,.032]],
   gauntlet:[['punch',.71,.67],['wind',.66,.55,.016]],icebow:[['whip',1.12,.5],['glass',.87,.51,.042]],
   heater:[['bang',1.55,.47],['wood',1.34,.32,.012,.13]],magma:[['thump',.63,.75],['boom',.83,.58,.052]],
@@ -107,7 +116,7 @@ const Sound=(()=>{
   if(loaded.has(k)||pending.has(k))return;
   if(!encoded[k]){
    const s=document.createElement('script');
-   pending.add(k);s.src='score-'+k+'.js?v=2.3';s.async=true;
+   pending.add(k);s.src='score-'+k+'.js?v=2.4';s.async=true;
    s.onerror=()=>fail(k);s.onload=()=>{pending.delete(k);if(encoded[k])decode(k);s.remove()};
    document.head.append(s);return
   }
@@ -193,7 +202,7 @@ const Sound=(()=>{
   if(played[name]!=null&&t-played[name]<limit)return;
   played[name]=t;
   const arr=voices[name];if(!arr)return;
-  const featured=name.startsWith('skill')||['hurt','phase','ascend','dead','roar0','roar1','roar2','warn','beam','deflect','riposte'].includes(name);
+  const featured=name.startsWith('skill')||name.startsWith('roar')||['hurt','phase','ascend','dead','warn','beam','deflect','riposte'].includes(name);
   if(featured){
    let n=music.gain,normal=levels.music*.009*(paused?.47:1);
    ramp(n,normal*.46,.045);n.linearRampToValueAtTime(normal,t+.55)

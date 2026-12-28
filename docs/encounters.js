@@ -1,31 +1,9 @@
 'use strict';
 
-// The codex and the encounter planner use the same monster IDs.
-[
- '绕到侧面扑击，落地后会喷吐三枚毒刺。留意地上的冲锋箭头。',
- '预判走位连射两箭，后撤时改射扇形箭。瞄准线亮起后反向走。',
- '穿过掩体俯冲，折返前甩出两枚翼刃。横移避开扑击。',
- '交错抛出两排孢子，再用三处毒蕈封路。先离开脚下的红圈。',
- '沿直线冲刺，在尾迹上留下延时熔火。冲刺后向侧面喷火。',
- '投掷成排炸药，或点燃三角雷区。沿红圈之间的空隙突围。',
- '交替释放环状火球和两排火扇。靠近时注意第二轮火球。',
- '沿直线击碎地面，靠近时重砸。蓄力正面减伤，绕到身后反击。',
- '精英 · 冲锋后留下棘刺，随后甩出荆棘或封锁脚下。贴近环形荆棘的内圈可躲避。',
- '精英 · 以连锁落雷逼迫走位，再闪现到侧面释放交错魔弹。金色光圈标出落点。',
- '精英 · 正面架盾，冲锋留下熔火。地裂后重锤震地，可趁失衡反击。',
- '红圈标记根刺，环形荆棘的内圈安全。半血先击破两名孢子法师，狂暴后会连续追踪落刺。',
- '长距离冲撞后会失衡。熔岩环内侧安全，火雨落点逐次锁定。半血击破两只熔岩精灵。',
- '穿过星环的宽缺口，避开交错光束和星陨。半血击破两盏星灯，狂暴后还会折跃连射。',
- '扇形星弹与旋转星环交替出现。沿第一轮空隙移动，别在原地停留。',
- '连续折返两次，近身再扫出晶刃。每次冲锋方向会重新锁定。',
- '先用光束狙击，再打出分叉激光。瞄准后横移，激光无法用近战消除。',
- '一边后撤一边放下星雷，随后成对投雷并喷射一圈小星弹。',
- '精英 · 轮流使用分叉光束、十字切割与星环。光束不能斩断，走到两束光之间。',
- '精英 · 以星陨封路、冲撞后再震地。躲进冲击环内部，在失衡时反攻。'
-].forEach((desc,i)=>{
- if([8,10,11,12,13,19].includes(i))desc+=' 逆潮下标有「重击」的招式造成 2 点伤害，护盾可挡住溢出伤害。';
- FOES[i].desc=desc
-});
+// Mark the encounters with heavy strikes in the in-game field guide.
+for(const i of [8,10,19,...BOSS_IDS]){
+ FOES[i].desc+=' 逆潮下标有「重击」的招式造成 2 点伤害，护盾可挡住溢出伤害。'
+}
 
 // A shuffled hand per wave avoids rooms filled entirely with snipers or miners.
 const PACKS=[
@@ -61,7 +39,7 @@ const arcAngles=(n,spread)=>Array.from({length:n},(_,i)=>(i-(n-1)*.5)*spread);
 const radialAngles=n=>Array.from({length:n},(_,i)=>TAU*i/n);
 const toward=(o,a,d)=>({x:o.x+Math.cos(a)*d,y:o.y+Math.sin(a)*d});
 const onFloor=(o,r)=>({x:clamp(o.x,L+r,R-r),y:clamp(o.y,T+r,B-r)});
-const flyingFoe=id=>id===2||id===6||id===14||id===17;
+const flyingFoe=id=>id===2||id===6||id===14||id===17||id===21||id===24||id===25;
 
 class EncounterRun extends Run{
  startWave(){
@@ -75,7 +53,7 @@ class EncounterRun extends Run{
  }
  createEnemy(s){
   super.createEnemy(s);
-  const e=this.enemies.at(-1),intro=this.index===0&&this.floor===0;
+  const e=this.enemies.at(-1),intro=this.room.kind==='fight'&&this.index===0&&this.floor===0;
   const hp=e.boss?[1.30,1.49,1.61][this.floor]:e.guard?1.32:e.elite?1.34:intro?1.1:1.23;
   e.max=e.hp=Math.round(e.max*hp);
   e.speed*=e.boss?1.54:e.elite?1.46:intro?1.25:1.39;
@@ -83,7 +61,7 @@ class EncounterRun extends Run{
   e.first=e.boss||e.guard||intro?0:Math.floor(Math.random()*2);
   e.orbit=Math.sin(e.phase)<0?-1:1;
   e.moveName='';e.stagger=e.backstep=e.sequence=0;
-  if(e.boss)this.sound('roar'+this.floor)
+  if(e.boss)this.sound('roar'+(e.id>=20?e.id:this.floor))
  }
  damage(e,d,crit=false,source=null,dot=false){
   if(e.hp<=0||e.shielded)return;
@@ -96,6 +74,15 @@ class EncounterRun extends Run{
    }
   }
   super.damage(e,d,crit,source,dot);
+  if(e.boss&&e.hp<=0&&this.room.kind==='boss'){
+   // End danger on the lethal hit, even inside a projectile or cast sweep.
+   // The summoned helpers fade without kill rewards.
+   for(const unit of this.enemies)if(unit.hp>0){
+    this.sparks(unit,'#ffd7a5',7);unit.hp=0
+   }
+   for(const b of this.bullets)if(!b.friend)b.life=0;
+   this.hazards=[];this.casts=[];this.pending=[]
+  }
   if(e.elite&&e.hp>0&&e.hp<=e.max*.5&&!e.countered){
    e.countered=true;
    const across=angle(e,this.p)+Math.PI*.5;
@@ -105,8 +92,12 @@ class EncounterRun extends Run{
   }
   if(e.shielded||e.hp<=0){
    e.moveName='';e.plan=null;e.stagger=0;
-   if(e.shielded){e.wardPulse=1.8;this.sound('phase')}
+   if(e.shielded){e.sequence++;e.rush=null;e.anchorUntil=0;e.wardPulse=1.8;this.sound('phase')}
   }
+ }
+ hurt(o){
+  if(this.room.kind==='boss'&&this.boss?.hp<=0)return;
+  super.hurt(o)
  }
  // Lead only the first portion of a steady walk. The target is immutable
  // once a warning appears, even if the player dashes or reverses.
@@ -118,10 +109,9 @@ class EncounterRun extends Run{
  }
  chooseMove(e,p,d,los){
   const n=e.pattern+e.first,odd=n%2,cycle=(...moves)=>moves[n%moves.length];
-  if(e.boss){
-   const set=ROUTINES[e.id-11][e.rage?1:0];
-   return set[e.pattern%set.length]
-  }
+  if(e.boss)return Dominion.choose(this,e,p,d,los);
+  const tactic=Tactics.choose(this,e,p,d,los);
+  if(tactic)return tactic;
   switch(e.id){
    case 0:return odd&&d<355&&los?'thorns':d<188&&los?'pounce':'';
    case 1:return los&&(d<750||e.guard)?(odd?'volley':'bow'):'';
@@ -220,6 +210,7 @@ class EncounterRun extends Run{
    case 'orbit':m.angles=radialAngles(24).filter((v,i)=>i%8<5);m.speed=187;break;
    case 'nova':zone(377,158);break
   }
+  (e.boss?Dominion:Tactics).prepare(this,e,m,a,d,p);
   if(this.hard&&(e.boss||e.elite)&&(m.radius||m.length)){
    m.heavy=true;e.moveName='重击 ×2 · '+name;
    e.wait=e.duration=seconds+.11;
@@ -318,6 +309,7 @@ class EncounterRun extends Run{
   if(m.angles)this.salvo(e,a,m.angles,m.speed);
   if(m.beams)for(const offset of m.beams)this.cut(e,a+offset,1,10,false,'#ff527d');
   if(m.radius)this.waveHit(e,m);
+  if((e.boss?Dominion:Tactics).fire(this,e,m))return;
   const next=(dt,offsets,velocity,turn=0)=>this.follow(e,dt,()=>this.salvo(e,a+turn,offsets,velocity));
   const fan=(dt,n,spacing,speed)=>next(dt,arcAngles(n,spacing),speed);
   const ring=(dt,n,speed,turn=0)=>next(dt,radialAngles(n),speed,turn);
@@ -399,6 +391,7 @@ class EncounterRun extends Run{
  endRush(e){
   const m=e.rush;
   e.burst=0;e.rush=null;e.backstep=.17;
+  if(e.boss&&Dominion.endRush(this,e,m))return;
   if(m.key==='lunge'&&!m.repeat){
    e.backstep=0;this.telegraph(e,'lunge',true);return
   }
@@ -416,8 +409,9 @@ class EncounterRun extends Run{
   }
  }
  reposition(e,p,d,los,t){
+  if(e.boss&&e.anchorUntil>this.time)return;
   const fly=flyingFoe(e.id),a=e.a=angle(e,p);
-  const spacing=[1,3,5,6,9,14,16,17,18].includes(e.id)?232:e.boss?181:0;
+  const spacing=[1,3,5,6,9,14,16,17,18].includes(e.id)?232:e.boss?Dominion.spacing(e):0;
   let dir=a,speed=e.speed;
   if(e.backstep>0){
    e.backstep-=t;dir+=Math.PI+e.orbit*.37;speed*=1.86
@@ -427,6 +421,7 @@ class EncounterRun extends Run{
    dir+=d<spacing*.59?Math.PI+e.orbit*.5:e.orbit*1.43;speed*=.83
   }else if(d>150&&e.id===0)dir+=e.orbit*.37;
   if(e.id===2||e.id===17)dir+=Math.sin(this.time*4+e.phase)*.68;
+  if(!e.boss)dir=Tactics.steer(this,e,p,d,los,dir,t);
   let vx=Math.cos(dir)*speed,vy=Math.sin(dir)*speed;
   for(const other of this.enemies)if(other!==e&&other.hp>0){
    const len=dist(other,e)||.1,push=other.r+e.r+6-len;
@@ -452,7 +447,7 @@ class EncounterRun extends Run{
    }
    e.shielded=false;e.cd=.21;e.rush=null;e.sequence++;e.backstep=0;
    this.sparks(e,'#ffe67e',28,145);this.message('护甲破碎 · 首领狂暴');this.p.skillCD=0;
-   this.sound('roar'+this.floor)
+   this.sound('roar'+(e.id>=20?e.id:this.floor))
   }
   const fly=flyingFoe(e.id);
   if(!e.wait&&!e.burst)this.move(e,e.kx*dt,e.ky*dt,fly);
@@ -531,6 +526,7 @@ function drawThreats(g,r,t,{circle,line,scene}){
    }
   }
   if(m.beams)for(const offset of m.beams)stripe(e,m.a+offset,Math.hypot(ROOM_W,ROOM_H),20,progress,'#ff517f');
+  if(m.echoes)Tactics.draw(g,m,progress,line,circle,stripe);
   if(m.angles){
    const len=m.key==='bow'?580:e.boss?127:e.elite?91:68;
    for(const offset of m.angles){
@@ -569,5 +565,6 @@ function drawThreats(g,r,t,{circle,line,scene}){
   if(m.heavy)scene.label(g,'重击 ×2',m.label.x,m.label.y+5,'#ffe9a4',17);
   else if(e.elite)scene.label(g,e.moveName,e.x,e.y+e.r+20,'#ffce8b',14)
  }
+ Dominion.draw(g,r,t,{circle,line,scene});
  g.restore()
 }
