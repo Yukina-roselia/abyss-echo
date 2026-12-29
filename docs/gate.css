@@ -130,3 +130,44 @@
  #game .gramophone .track{grid-template-columns:21px 1fr auto}
  #game .gramophone .track i{width:18px;height:18px}
 }
+
+/* The two records share the same controls. A tiny moving rule follows the real audio clock. */
+#game #panel.gramophone{width:min(792px,100%);overflow-y:auto}
+#panel.gramophone .songnav{display:flex;gap:5px;justify-content:center;margin:0 auto 13px}
+#panel.gramophone .songnav button{min-width:119px;border:1px solid #375579;background:#101f39;color:#a3c5e1;line-height:1.2;padding:6px 10px;font-size:16px;font-weight:750}
+#panel.gramophone .songnav [aria-pressed=true]{color:#fff7d4;border-color:#b08852;background:linear-gradient(180deg,#60452c,#392b2c);box-shadow:inset 0 -2px #211c2b}
+#game .gramophone .track{position:relative;isolation:isolate}
+#game .gramophone .track[aria-pressed=true]:after{content:"";position:absolute;inset:auto auto 0 0;width:var(--played,0);height:2px;background:#ffe780}
+#game .gramophone .crown-tracks{grid-template-columns:repeat(3,minmax(0,1fr))}
+#game .gramophone .crown-tracks .track{grid-template-columns:44px 1fr auto;grid-template-rows:1fr auto;gap:3px 7px;align-items:center;padding:9px 8px}
+#game .gramophone .crown-tracks .track canvas{grid-area:1/1/3;width:46px;height:46px;image-rendering:pixelated}
+#game .gramophone .crown-tracks .track b{grid-area:1/2;white-space:nowrap;font-size:16px}
+#game .gramophone .crown-tracks .track small{grid-area:2/2;font-size:13px;white-space:nowrap}
+#game .gramophone .crown-tracks .track span{grid-area:1/3/3;min-width:3em;font-size:12px}
+@media(max-height:570px),(max-width:790px){
+ #game #panel.gramophone{max-width:100%;padding-top:8px;padding-bottom:9px}
+ #game #panel.gramophone h2{font-size:19px;line-height:1.24;margin:0 0 6px}
+ #game .gramophone .songnav{margin-bottom:6px}
+ #game .gramophone .songnav button{font-size:14px;padding:3px 8px;min-width:103px}
+ #game .gramophone .crown-tracks .track{grid-template-columns:30px 1fr auto;gap:1px 4px;padding:4px;line-height:1.2}
+ #game .gramophone .crown-tracks .track canvas{width:31px;height:31px}
+ #game .gramophone .crown-tracks .track b{font-size:14px}
+ #game .gramophone .crown-tracks .track small,#game .gramophone .crown-tracks .track span{font-size:11px}
+}
+@media(max-height:365px){
+ #game #panel.gramophone h2{position:absolute;left:18px;top:11px;line-height:1.16;font-size:16px}
+ #game .gramophone .songnav{margin-bottom:5px}
+ #game .gramophone .songlist:not(.crown-tracks) .track{min-height:30px;padding-block:2px}
+ #game .gramophone .volume-strip{margin:4px 10px}
+}
+@media(max-width:610px){
+ #game .gramophone .crown-tracks .track{grid-template-columns:27px 1fr auto;gap:2px;padding:4px 3px}
+ #game .gramophone .crown-tracks .track b{font-size:13px}
+ #game .gramophone .crown-tracks .track canvas{width:27px;height:27px}
+ #game .gramophone .crown-tracks .track span{min-width:2em}
+}
+@media(max-width:520px){
+ #game .gramophone .crown-tracks{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #panel .guide-demos{gap:6px}
+ #panel .guide-demos .ef-access{padding:4px 6px}
+}

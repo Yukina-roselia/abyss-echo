@@ -383,7 +383,7 @@ class Workshop extends Masterwork{
   const scatter=(at,n,q,shift=0)=>{
    for(let i=0;i<n;i++){
     const f=this.shard(at,a+i*TAU/n+shift,d*q,c,b.echo,.54);
-    f.r=4;f.s=428;f.bounce=0;if(b.w===95)f.ignore=this.foes.filter(e=>dist(at,e)<=e.r+13)
+    f.tracer=b.w;f.alt=!!b.alt;f.r=4;f.s=428;f.bounce=0;if(b.w===95)f.ignore=this.foes.filter(e=>dist(at,e)<=e.r+13)
    }
   };
   const flash=(at,r,q)=>{
@@ -616,7 +616,7 @@ class Workshop extends Masterwork{
       const n=3+f.caught;this.ring(f,f.color,f.r,.28,'dreamBurst');
       for(let i=0;i<n;i++){
        const v=archivePoint(f,i*TAU/n,f.r*.58),e=this.nearest(v,580);
-       const s=this.shard(v,e?angle(v,e):i*TAU/n,f.dmg*.267,f.color,f.echo,.95);s.seek=s.hunt=true
+       const s=this.shard(v,e?angle(v,e):i*TAU/n,f.dmg*.267,f.color,f.echo,.95);s.tracer=112;s.seek=s.hunt=true
       }
      }break
     }

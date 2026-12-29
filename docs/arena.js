@@ -1,6 +1,6 @@
 'use strict';
 
-// A single-room run with campaign AI, mana, damage and guards. No checkpoint,
+// A single-room run with campaign AI, mana, damage and boss arenas. No checkpoint,
 // unlock, boss rotation or campaign settlement is written by a drill.
 class DuelRun extends EncounterRun{
  constructor(loadout,listener){
@@ -219,7 +219,7 @@ const Arena=(()=>{
   const seen=run.boss,hunt=run.squad,f=hunt||FOES[setup.bossId],paused=mode==='pause',win=mode==='win';
   const left=seen?Math.ceil(100*Math.max(0,seen.hp)/seen.max):100;
   modal(mode,paused?'演练暂停':win?'演练成功':'演练结束',`<div class="duel-summary" style="--glint:${f.aura}">${pic('mob',f.lead??f.id)}<div><b>${f.name}</b><small>${setup.hard?'逆潮':'标准'} · ${f.style}</small></div></div>
-   <p>${win?(hunt?'已清空全部敌群':'首领已击败'):seen?.shielded?'先击破两名护卫，再攻击首领。':f.hint}</p>
+   <p>${win?(hunt?'已清空全部敌群':'首领已击败'):!hunt&&seen?.hp>0?Sovereigns.cue(run,seen):f.hint}</p>
    <div class="stats"><div>用时<strong>${dur(run.time)}</strong></div><div>受击<strong>${run.hitsTaken}</strong></div><div>${hunt?'击败敌人':'首领生命'}<strong>${hunt?run.kills:left+'%'}</strong></div></div>
    <div class="stack">${paused?btn('back','继续演练','gold'):''}${btn('duelStart','重新挑战',paused?'':'gold')}${btn('duelList',hunt?'更换敌群与武器':'更换首领与武器')}</div>
    <div class="buttons">${paused?btn('settings',ico('settings')+' 设置'):''}${btn('duelExit',backRange?'返回试武场':backCatalog?'返回图鉴':'返回标题')}</div>`,'small',paused);
@@ -304,7 +304,7 @@ const Arena=(()=>{
   116:{gap:243,span:462,depth:211,pose:36,tail:78},
   117:{gap:250,span:490,depth:248,pose:25},
   118:{gap:201,span:474,depth:212,pose:37},
-  '118b':{gap:199,span:463,depth:266,pose:32},
+  '118b':{gap:199,span:539,depth:305,pose:34},
   119:{gap:194,span:528,depth:269,pose:18,tap:7,dx:72,dy:28},
   120:{gap:156,span:435,depth:216,pose:43,dx:75,dy:54,hold:118,wall:132},
   121:{gap:170,span:471,depth:226,pose:57,dx:41,dy:64,hold:92,wall:96}
@@ -312,24 +312,13 @@ const Arena=(()=>{
  let film=null;
  window.addEventListener('resize',()=>film?.resize());
  let slot='primary',rack=0,focusId=0,secondForm=false,light=false,paused=false;
- function animateArm(audition){
-  const c=$('#arm-demo');
-  // The opening pose may be dozens of simulation frames into a combo.
-  // Save one real release from that silent seek instead of playing all of
-  // them together. Only a requested audition can play the next cycle.
-  let seeking=true,opening=null,audible=0;
-  function listen(type,q){
-   if(seeking){
-    if(type==='shot'&&!q.draw&&q.id===focusId)opening=q;
-    return
-   }
-   if(!audible||paused||document.hidden||!c.isConnected||screen!=='duelArms')return;
-   if(type==='shot')Sound.shot(q,true);
-   else if(type==='ailment')Sound.ailment(q,true)
-  }
-  const r=new EncounterRun(setup.hero,null,listen,null,null,setup.variant,focusId);
+ // Both the single preview and the side-by-side range drive this same script.
+ // Capturing the weapon and hero once prevents changes in one preview from
+ // switching a different range mid-attack. No global run is touched here.
+ function rehearse(c,focusId,secondForm,light,listen,hero=1,variant=0,section=-1){
+  const r=new EncounterRun(hero,null,listen,null,null,variant,focusId);
   r.held.alt=secondForm;
-  const feature=rack===6&&!secondForm;
+  const feature=section===6&&!secondForm;
   const w=r.weapon,id=w.id,set=sets[secondForm?id+'b':id]||sets[id]||{};
   const gap=feature&&id===48?164:(light&&set.tapGap)||set.gap||w.gap||(w.mag?191:77);
   const many=set.dy||set.aim||w.crowd||[16,18,23,26,27,29,31,33,37,40,42,46,51,62,66,67,68,78].includes(id);
@@ -359,13 +348,13 @@ const Arena=(()=>{
    r.effects.length=0
   }
   reset();
-  let step=0,acc=0,prev=0;
+  let step=0;
   const draw=w.charge?(light?3:Math.ceil(w.charge*60)+7):0;
   const gapFrames=Math.ceil(w.delay*60-1e-6),release=13+draw;
   const stop=draw?release:(set.hold||Math.max(90,15+gapFrames*2));
   const end=stop+(set.tail||(id===49&&secondForm?110:55));
-  function tick(){
-   if(++step>end){step=0;reset()}
+  function tick(extend=false){
+   if(++step>end&&!extend){step=0;reset()}
    if(id===49&&secondForm&&!light&&step===stop+22){
     for(let j=0;j<4;j++)r.bullet({x:r.p.x+248,y:CY+(j-1.5)*32},Math.PI,146,1,5,'#ff5a77',-1,false,1.1)
    }
@@ -393,24 +382,45 @@ const Arena=(()=>{
    if(id===121)input.aim=(r.held.fired||0)===1?.32:(r.held.fired||0)>1?-.32:0;
    if(id===93)input.aim=(step-release)%gapFrames<15?-.23:.22;
    r.tick(1/60,input);
-   if(audible>0)audible--;
    if(caption){
     const title=r.weapon.mode||r.weapon.name;
     if(caption.textContent!==title)caption.textContent=title
    }
   }
-  // Start mid-action, then continue normally. A complete loop includes the
-  // grip, draw, release and recovery. Reduced motion freezes the opening pose.
-  const pose=feature&&id===47?64:feature&&id===48?31:feature&&id===4?47:(light&&set.tap)||set.pose||(id===49&&secondForm&&!light?38:id===13?2:draw?9:7);
-  const peak=Math.min(end,release+gapFrames*(set.beat||0)+pose);
-  while(step<peak)tick();
-  // A single tiny projectile in empty space disappears at phone scale.
-  // Follow it to the first real collision if no larger effect was staged.
-  if(w.mag&&(!set.pose||light||id===82)&&!r.rangeDmg){
-   while(!r.rangeDmg&&step<Math.min(end-3,peak+60))tick();
-   if(r.rangeDmg){tick();tick()}
+  function openingPose(){
+   // Start mid-action, then continue normally. A complete loop includes the
+   // grip, draw, release and recovery. Reduced motion freezes the opening pose.
+   const pose=feature&&id===47?64:feature&&id===48?31:feature&&id===4?47:(light&&set.tap)||set.pose||(id===49&&secondForm&&!light?38:id===13?2:draw?9:7);
+   const peak=Math.min(end,release+gapFrames*(set.beat||0)+pose);
+   while(step<peak)tick();
+   // A single tiny projectile in empty space disappears at phone scale.
+   // Follow it to the first real collision if no larger effect was staged.
+   if(w.mag&&(!set.pose||light||id===82)&&!r.rangeDmg){
+    while(!r.rangeDmg&&step<Math.min(end-3,peak+60))tick();
+    if(r.rangeDmg){tick();tick()}
+   }
+   r.stop=Math.max(.105,r.stop||0);
   }
-  r.stop=Math.max(.105,r.stop||0);
+  return {r,tick,end,openingPose,restart(){step=0;reset()}}
+ }
+ function animateArm(audition){
+  const c=$('#arm-demo');
+  // The opening pose may be dozens of simulation frames into a combo.
+  // Save one real release from that silent seek instead of playing all of
+  // them together. Only a requested audition can play the next cycle.
+  let seeking=true,opening=null,audible=0;
+  function listen(type,q){
+   if(seeking){
+    if(type==='shot'&&!q.draw&&q.id===focusId)opening=q;
+    return
+   }
+   if(!audible||paused||document.hidden||!c.isConnected||screen!=='duelArms')return;
+   if(type==='shot')Sound.shot(q,true);
+   else if(type==='ailment')Sound.ailment(q,true)
+  }
+  let acc=0,prev=0;
+  const {r,tick,end,openingPose}=rehearse(c,focusId,secondForm,light,listen,setup.hero,setup.variant,rack);
+  openingPose();
   seeking=false;
   if(audition&&!paused){
    audible=end;
@@ -432,7 +442,7 @@ const Arena=(()=>{
     r.stop=Math.max(0,(r.stop||0)-held);
     acc+=(dt-held)*60;
     if(acc>=1){
-     while(acc>=1){tick();acc--;if(r.stop>0&&!reduced)break}
+     while(acc>=1){tick();if(audible>0)audible--;acc--;if(r.stop>0&&!reduced)break}
      drawPreview()
     }
    }
@@ -453,6 +463,16 @@ const Arena=(()=>{
   };
   resize();
   if(!paused)raf=requestAnimationFrame(paint)
+ }
+
+ function fromPair(a,b){
+  if(screen!=='compare'||run)return;
+  backCatalog=backRange=null;
+  setup=hunting;manual=true;
+  // Both forms use a single slot. In this case the spare is a free revolver.
+  if(a.id===b.id)b=GUNS[0];
+  Object.assign(setup,{primary:a.id,primaryAlt:!!a.alt,secondary:b.id,secondaryAlt:!!b.alt});
+  show()
  }
  const otherSlot=()=>slot==='primary'?'secondary':'primary';
  function loadoutPreview(){
@@ -549,6 +569,6 @@ const Arena=(()=>{
   const n=Number(e.target.value);
   setup[k]=n;show();$('[data-duel="'+k+'"]')?.focus({preventScroll:true})
  });
- return {command,exit,leavePreview,show,stop}
+ return {command,exit,leavePreview,show,stop,rehearse,fromPair}
 
 })();

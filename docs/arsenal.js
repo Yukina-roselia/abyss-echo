@@ -22,7 +22,7 @@ class Arsenal extends Expedition{
   let sign={x:o.x,y:o.y,r,kind,color,life,max:life,...extra};
   this.hazards.push(sign);this.after(life,()=>fn(sign));return sign
  }
- cut(o,a,dmg,r,friend,color){
+ cut(o,a,dmg,r,friend,color,credit=null){
   const dx=Math.cos(a),dy=Math.sin(a);
   // Hostile beams are continuous volumes, never projectiles. Parry, the
   // sword orbit, erasers and the shield cannot destroy them.
@@ -35,7 +35,7 @@ class Arsenal extends Expedition{
   for(let t of friend?this.foes:[this.p]){
    const x=t.x-o.x,y=t.y-o.y;
    if(x*dx+y*dy>=-t.r&&Math.abs(x*dy-y*dx)<r+t.r){
-    if(friend)this.damage(t,dmg);else this.hurt(o)
+    if(friend)this.damage(t,dmg,false,null,false,credit);else this.hurt(o)
    }
   }
  }
@@ -46,7 +46,7 @@ class Arsenal extends Expedition{
  cross(o,a,dmg,friend,color){
   for(let i=0;i<2;i++){
    const t=a+i*Math.PI*.5,u=Math.cos(t)*1400,v=Math.sin(t)*1400;
-   this.cut({x:o.x-u,y:o.y-v},t,dmg,friend?16:10,friend,color)
+   this.cut({x:o.x-u,y:o.y-v},t,dmg,friend?16:10,friend,color,o)
   }
  }
  hostileCross(x,y,a,delay){
@@ -277,12 +277,12 @@ class Arsenal extends Expedition{
    const col=echo?'#7afffd':id===26?['#ff82d0','#b5b6ff','#67f0fc','#bbff89','#ffe778'][Math.floor(this.time*7)%5]:colors[id-15];
    const r=[3.6,4.1,9,6,5,5,5,14,4,4,7,6,10,7,5][id-15];
    const b=this.bullet(pos,ang,this.projectileSpeed(id),dmg,r,col,id,true,id===18?3.8:id===19?.69:id===28?.76:1.85);
-   b.crit=crit;b.echo=echo;
+   b.crit=crit;b.echo=echo;b.pellet=i-(n-1)*.5;
    if(id===18)b.bounce+=5;
    if(id===20){b.pierce+=12;b.start=pos}
    if(id===24){
     this.after(.23,()=>{
-     const f=this.bullet(pos,ang,630,dmg*.88,4,'#e7a6ff',-4,true,1.31);f.seek=f.fragment=true;
+     const f=this.bullet(pos,ang,630,dmg*.88,4,'#e7a6ff',-4,true,1.31);f.tracer=24;f.seek=f.fragment=true;
      this.ring(pos,'#d7a6ff',18,.17)
     })
    }
@@ -293,13 +293,13 @@ class Arsenal extends Expedition{
   const id=b.w;
   if(id===15){
    e.nails=(e.nails||0)+1;
-   if(e.nails>=4){e.nails=0;this.explode(e,b.dmg*1.65,67)}
+   if(e.nails>=4){e.nails=0;this.explode(e,b.dmg*1.65,67,true,b)}
   }else if(id===21){
-   this.chain(e,b.dmg);
+   this.chain(e,b.dmg,b);
    this.mark(e,'lightning',56*this.area,.23,'#76e8ff',o=>{
     this.boltLink({x:o.x+25,y:o.y-130},o);
     Conditions.burst(this,o,'shock');
-    for(let t of this.foes)if(dist(t,o)<o.r+t.r)this.damage(t,b.dmg*.82)
+    for(let t of this.foes)if(dist(t,o)<o.r+t.r)this.damage(t,b.dmg*.82,false,null,false,b)
    })
   }else if(id===23||id===26){
    if(id===23){
@@ -310,14 +310,14 @@ class Arsenal extends Expedition{
    const count=id===23?8:5;
    for(let i=0;i<count;i++){
     const f=this.bullet(e,b.a+TAU*i/count,324,b.dmg*(id===23?.65:.65),3.4,id===23?'#abff72':['#ff8594','#ffd952','#8bffce','#81d6ff','#f5a4ff'][i],-4,true,1.26);
-    f.seek=f.fragment=f.hunt=true;f.ignore=[e];this.after(.14,()=>{f.ignore=[]})
+    f.tracer=id;f.seek=f.fragment=f.hunt=true;f.ignore=[e];this.after(.14,()=>{f.ignore=[]})
    }
   }else if(id===29){
-   this.mark(e,'rift',14,.38,'#f29cff',o=>this.cross(o,0,b.dmg*.58,true,'#fb96ff'),{a:0})
+   this.mark(e,'rift',14,.38,'#f29cff',o=>this.cross(o,0,b.dmg*.58,true,'#fb96ff'),Ballistics.stamp({a:0},b))
   }
  }
  landSpecial(b){
-  if(b.w===19)this.mark(b,'kernel',53*this.area,.11+Math.random()*.21,'#ffd779',o=>this.explode(o,b.dmg*.85,53));
+  if(b.w===19)this.mark(b,'kernel',53*this.area,.11+Math.random()*.21,'#ffd779',o=>this.explode(o,b.dmg*.85,53),Ballistics.stamp({},b));
   if(b.w===20){
    const start=b.start,target={x:b.x,y:b.y};
    this.link(start,target,b.color,'laser');
@@ -326,7 +326,7 @@ class Arsenal extends Expedition{
     const t=angle(start,target),u=Math.cos(t),v=Math.sin(t),max=dist(start,target);
     for(let e of this.foes){
      const x=e.x-start.x,y=e.y-start.y,d=x*u+y*v;
-     if(d>=0&&d<=max+e.r&&Math.abs(x*v-y*u)<e.r+14)this.damage(e,b.dmg*.72)
+     if(d>=0&&d<=max+e.r&&Math.abs(x*v-y*u)<e.r+14)this.damage(e,b.dmg*.72,false,null,false,b)
     }
    })
   }

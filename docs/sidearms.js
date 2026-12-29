@@ -135,7 +135,7 @@ const Sidearms=(()=>{
   effect(r,'rainmark',o,.275,{echo:b.echo});
   r.after(.255,()=>{
    effect(r,'rainfall',o,.19,{echo:b.echo});
-   for(const f of r.foes)if(dist(o,f)<44+f.r&&r.sight(o,f))r.damage(f,d*.6,false,o);
+   for(const f of r.foes)if(dist(o,f)<44+f.r&&r.sight(o,f))r.damage(f,d*.6,false,o,false,b);
    if(!b.echo)r.sound('cloudburst')
   })
  }
@@ -162,14 +162,14 @@ const Sidearms=(()=>{
    const radius=72*r.area;
    effect(r,'shatterIce',e,.34,{r:radius});
    r.sound('hailstone');r.impactPause(.032);
-   for(const q of r.foes)if(dist(e,q)<radius+q.r&&r.sight(e,q))r.damage(q,d*1.38,false,e)
+   for(const q of r.foes)if(dist(e,q)<radius+q.r&&r.sight(e,q))r.damage(q,d*1.38,false,e,false,{w:4})
   }
  }
  function anchor(r,b){
   if(!b.fuse||r.room.clear)return;
   const o={x:clamp(b.x,L+2,R-2),y:clamp(b.y,T+2,B-2)};
   const old=r.buffs.bolt;
-  r.buffs.bolt={...o,end:r.time+2.1};
+  r.buffs.bolt=Ballistics.stamp({...o,end:r.time+2.1},b);
   if(!old||old.end<=r.time||dist(o,old)<27||dist(o,old)>528||!r.sight(old,o))return;
   const list=r.buffs.wicks??=[];
   // At most two overlapping lines. Each enemy can cross a line once.

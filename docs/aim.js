@@ -146,6 +146,10 @@ const Aim=(()=>{
   for(const h of r.hazards){
    if(h.blueFuse||h.trap)reveal(Paint.point(h.x,h.y),10,12,10)
   }
+  for(const h of r.buffs?.remains||[])if(h.fuse||h.kind==='gas'||h.kind==='wheel'){
+   if(h.cells)for(const c of h.cells)reveal(Paint.point(c.x,c.y),cam.s*16,cam.s*16,cam.s*16);
+   else reveal(Paint.point(h.x,h.y),12,12,12)
+  }
   for(const h of r.traps||[])if(h.phase===1||h.phase===2){
    for(const c of h.cells||[])reveal(Paint.point(c.x,c.y),cam.s*14,cam.s*14,cam.s*14)
   }

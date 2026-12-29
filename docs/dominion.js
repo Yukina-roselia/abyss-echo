@@ -12,29 +12,8 @@ const Dominion=(()=>{
   dialStop:['悬停星针',.69],dialRewind:['逆行足迹',.84],dialShift:['时隙跃迁',.89],dialHands:['分秒错位',.82]
  };
  Object.assign(MOVES,moves);
- const patterns={
-  20:[['silkLoom','pods','silkHatch','silkBell','silkShuttle','seed'],
-      ['silkShuttle','silkBell','briar','silkHatch','silkLoom','seed','pods']],
-  21:[['galeDive','galeFlock','wings','galeScythe','seed','galeWheel'],
-      ['galeScythe','galeWheel','galeDive','wings','galeFlock','seed']],
-  22:[['fortSalvo','fortGuns','fortSiege','cluster','fortVent','seed'],
-      ['fortSiege','fortVent','fortGuns','fortSalvo','seed','fortSiege','cinder']],
-  23:[['jailHook','jailAxe','rush','jailWalls','jailWheel','seed'],
-      ['jailWalls','jailWheel','jailAxe','jailHook','rush','seed','jailAxe']],
-  24:[['twinVolley','twinSwitch','twinCut','prism','twinShards','nova'],
-      ['twinShards','twinCut','nova','twinSwitch','twinVolley','seed','twinCut']],
-  25:[['dialStop','dialRewind','dialShift','prism','dialHands','nova'],
-      ['dialHands','dialShift','nova','dialStop','dialRewind','seed','dialHands']]
- };
- for(const [i,key] of ['crownBloom','slagPress','starKnot'].entries()){
-  patterns[11+i]=ROUTINES[i].map((routine,phase)=>{
-   const copy=routine.slice();copy.splice(phase?1:2,0,key);return copy
-  })
- }
- const choose=(run,e,p,d,los)=>{
-  const list=patterns[e.id][e.rage?1:0];
-  return list[e.pattern%list.length]
- };
+ const patterns={};
+ const choose=(...args)=>Sovereigns.choose(...args);
  const ranges={20:259,21:225,22:395,23:84,24:263,25:286};
  const spacing=e=>ranges[e.id]??181;
  const half=Math.PI*.5;
@@ -579,5 +558,5 @@ const Dominion=(()=>{
   }
   return true
  }
- return {choose,spacing,prepare,fire,endRush,draw,patterns,touches,effect}
+ return {choose,spacing,prepare,fire,endRush,draw,patterns,touches,effect,score,wall}
 })();

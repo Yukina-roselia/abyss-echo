@@ -107,7 +107,8 @@ const Drawshot=(()=>{
     r.link({x:p.x-54,y:p.y-192},p,'#ffd465','laser');
     r.ring(p,echo?'#64ffed':'#ffc66b',p.r,.31,'boom');
     r.sparks(p,'#ffda79',echo?3:10,176);
-    const hit={x:p.x,y:p.y,w:25,a,crit,echo,dmg:d,fragment:true};
+    const hit={x:p.x,y:p.y,w:25,a,crit,echo,dmg:d,fragment:true,charge:f};
+    if(r.boss?.hp>0)Sovereigns.of(r.boss).ray?.(r,p,p,{...hit,r:p.r});
     for(const e of r.foes)if(dist(e,p)<e.r+p.r)r.proc(e,hit);
     for(const b of r.blocks)if(b.hp>0&&b.box&&dist(b,p)<p.r+13)r.breakBox(b,d);
     r.searchWall(p);if(!echo){r.shake=Math.max(r.shake,2.8);r.sound('meteorLand')}

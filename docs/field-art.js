@@ -222,6 +222,8 @@ function fieldArt(kit){
      shard(g,c+'bc',-12,-d,0,-d+11,12,-d,0,-d+18)
     }
     g.translate(-75*q,-236*q);
+    g.save();g.rotate(Math.atan2(236,75));
+    ArmsFX.flight(g,{w:25,echo:ghost,color:hot,r:15},t);g.restore();
     glow(g,0,0,42,hot,.52);
     shard(g,hot+'a0',-16,7,-34,-72,-14,-47,-19,-76,13,-4);
     shard(g,rim+'ce',-7,7,-18,-49,10,-7);

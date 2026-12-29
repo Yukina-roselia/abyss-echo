@@ -58,11 +58,36 @@
 .duel-summary b,.duel-summary small{display:block;text-align:left}
 .duel-summary b{font-size:22px;color:var(--glint)}
 .duel-summary small{margin-top:4px;font-size:14px;color:#a5c6e2}
-#bossbar:not(.warded):not(.furious) .meter::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;background:#ffecad;box-shadow:1px 0 #692845,-1px 0 #692845}
-#hud #bossbar.warded .meter b{background:#67efff}
-#hud #bossbar.furious:not(.warded) .meter b{background:linear-gradient(90deg,#ff3b4e,#ff9955)}
-#hud #bossbar.staggered:not(.warded) strong{color:#ffdf74}
-#hud #bossbar.staggered:not(.warded) .meter b{background:#f8c85c}
+#bossbar:not(.furious) .meter::after{content:"";position:absolute;top:0;bottom:0;left:var(--turn-point);width:2px;background:#ffecad;box-shadow:1px 0 #692845,-1px 0 #692845}
+#hud #bossbar small{display:block;line-height:1.25;color:#ffebb9;font-size:clamp(12px,1.85vmin,15px);letter-spacing:0;margin-top:3px;white-space:normal;text-wrap:balance;text-shadow:1px 1px 2px #070b22,-1px 1px 2px #070b22}
+#hud #bossbar.staggered small{color:#a7ffcc}
+#hud #bossbar.furious .meter b{background:linear-gradient(90deg,#ff3b4e,#ff9955)}
+#hud #bossbar.staggered strong{color:#ffdf74}
+#hud #bossbar.staggered .meter b{background:#f8c85c}
+/* Fit the long hard-mode title and the move's counter on separate lines.
+   The narrow HUD stacks the replay meter underneath. Keep the same baseline
+   across attack wind-ups, stance changes and openings. */
+@media (min-aspect-ratio:9/10){
+ #hud #bossbar{width:min(520px,max(31vw,17em))}
+ #hud #bossbar strong{letter-spacing:0}
+}
+@media (min-aspect-ratio:9/10) and (max-width:940px){
+ #game:not(.touch) #hud #bossbar:not([hidden])~#memory-track{left:61%}
+}
+@media (min-aspect-ratio:9/10) and (max-width:712px),
+       (min-aspect-ratio:9/10) and (max-aspect-ratio:31/20) and (max-width:940px){
+ #hud #bossbar{width:clamp(182px,38vw,290px);padding:0 5px 1px;line-height:1.22}
+ #hud #bossbar strong{font-size:min(1em,19px)}
+ #hud #bossbar .meter,#hud #bossbar small{margin-top:2px}
+ #game #hud #bossbar:not([hidden])~#memory-track{top:calc(var(--top) + max(48px,30px + 4.2vmin));height:max(35px,6vmin)}
+ #game #hud #bossbar:not([hidden])~#memory-track .tape{padding-block:2px}
+ #game #hud #bossbar:not([hidden])~#memory-track #timeline{height:.92em;margin-top:2px}
+ #game #hud #bossbar:not([hidden])~#alerts{top:max(30%,var(--top) + 90px)}
+ #game:not(.touch) #hud #bossbar:not([hidden])~#memory-track{width:200px;left:50%;bottom:auto}
+}
+@media (max-width:1024px) and (min-aspect-ratio:9/10) and (max-aspect-ratio:6/5){
+ #hud:has(#bossbar:not([hidden])) #face{display:none}
+}
 @media (max-height:600px),(max-width:820px) {
  #panel[data-view=duel]{--title-size:20px;--title-space:9px;--space:9px;--gap:6px;--shell:13px;--row:clamp(52px,calc(32.2vh - 73px),108px)}
  .league{grid-template-columns:33px repeat(3,minmax(0,1fr))}

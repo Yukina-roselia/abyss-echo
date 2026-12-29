@@ -2349,7 +2349,7 @@ const WeaponArt=(()=>{
   },null)
  }
  function missile(g,b,t){
-  const id=b.starlet?8:b.bee?88:b.w;
+  const id=b.starlet?8:b.bee?88:b.tracer??b.w;
   if(!Number.isInteger(id)||id<0||id>=count)return false;
   const echo=!!b.echo,tint=!echo&&tinted.has(id)?b.color:null;
   // Shape and colour follow the shot that was fired, even after switching forms.

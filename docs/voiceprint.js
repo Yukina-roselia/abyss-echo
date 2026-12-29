@@ -16,7 +16,7 @@ const ShotVoices=(()=>{
   switch(id){
    case 6:return [hit('swish',.66,21,0,202),hit('nick',1.66,14,64,102)];
    case 16:return [hit('wood',1.36,16,0,166),hit('hiss',.83,14,28,225)];
-   case 22:return [hit('clank',.7,17,0,164),hit('splash',.76,12,51,213)];
+   case 22:return [hit('clank',.72,16,0,123),hit('splash',.8,10,41,146)];
    case 25:return [hit('crystal',1.67,20,0,230),hit('wisp',1.65,14,41,277)];
    case 45:return [hit('punch',.75,14,0,114),hit('coil',.75,19,26,333)];
    case 46:return [hit('frost',1.42,16,0,121),hit('twang',.62,19,54,205)];
@@ -51,7 +51,7 @@ const ShotVoices=(()=>{
     ?[hit('sword',.91,35,0,179),hit('swish',.8,37,14,181),hit('thump',1.27,19,73,119)]
     :[hit('blade',odd?1.57:1.23,41,0,164),hit(odd?'whip':'hiss',1.65,23,38,93)];
    case 2:return [hit('crack',.88,41,0,245),hit('thump',.77,42,4,205),hit('pump',1.14,40,195,187),hit('clank',1.61,18,361,103)];
-   case 3:return [hit('bark',1.85,30,0,65),hit(third?'drum':'click',third?1.91:1.49,third?17:25,13,51)];
+   case 3:return [hit('bark',odd?1.81:1.9,29,0,62),hit(third?'drum':'click',third?1.91:1.49,third?17:22,12,46)];
    case 4:return [hit('frost',1.48,33,0,139),hit('glass',1.08,27,42,155),hit('peal',1.91,25,105,180)];
    case 5:return [hit('zip',.93,38,0,166),hit('rift',1.74,23,49,133),hit('zip',1.46,25,102,142),hit('pulsejet',1.03,24,151,191)];
    case 6:{ // 月牙. One audible pass per revolution, including half draw.
@@ -79,8 +79,8 @@ const ShotVoices=(()=>{
    case 20:return [hit('pulsejet',.83,39,0,204),hit('crack',1.33,35,11,245),hit('beam',.91,23,37,289),hit('hiss',1.34,19,264,183)];
    case 21:return [hit('rift',1.5,30,0,149),hit('whip',1.22,27,29,140),hit('drum',1.1,21,107,140)];
    case 22:return full
-    ?[hit('clank',.65,31,0,167),hit('thump',.63,40,24,221),hit('splash',.72,34,194,268),hit('pulsejet',.9,21,241,185)]
-    :[hit('clank',1.16-.26*p,27,0,139),hit('drum',1.08,21+9*p,28,132),hit('splash',1.52,17,194,116)];
+    ?[hit('clank',third?.6:odd?.71:.65,30,0,132),hit('thump',third?.58:.63,third?43:40,19,196),hit('splash',odd?.88:.78,29,155,177),hit('pulsejet',.94,18,205,106)]
+    :[hit('clank',(odd?1.1:1.16)-.26*p,27,0,115),hit('drum',third?.97:1.08,21+9*p,24,124),hit('splash',1.52,15,151,94)];
    case 23:return [hit('tear',1.77,31,0,111),hit('flap',2.01,26,18,105),hit('wood',1.96,14,66,101)];
    case 24:return [hit('drum',1.76,28,0,108),hit('flap',1.42,24,16,113),hit('drum',1.82,17,141,91)];
    case 25:{ // 天陨星图. The actual impacts have their own sound in Drawshot.

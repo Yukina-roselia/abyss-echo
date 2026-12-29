@@ -47,7 +47,7 @@ class Archive extends Relics{
   const prior=this.hazards.filter(f=>f.life>0&&f.kind===kind);
   if(prior.length>=limit)prior[0].life=0;
   const field={x:p.x,y:p.y,kind,r,life,max:life,cd:0,color:b.color,dmg:b.dmg,...extra};
-  this.hazards.push(field);return field
+  this.hazards.push(Ballistics.stamp(field,b));return field
  }
  fireRelic(o,a,id,dmg,crit,echo,third,alt=false,power=0){
   if(id<50)return super.fireRelic(o,a,id,dmg,crit,echo,third,alt,power);
@@ -200,7 +200,7 @@ class Archive extends Relics{
      case 0:
       for(const j of [-1,1]){
        const bud=this.shard(e,b.a+j*.92,d*.28,c,b.echo,1.3);
-       bud.ignore.push(e);bud.seek=bud.hunt=true
+       bud.tracer=65;bud.season=0;bud.ignore.push(e);bud.seek=bud.hunt=true
       }
       this.damage(e,d*.21,false,b);break;
      case 1:e.fire=2.1;e.fireD=Math.max(e.fireD||0,d*.13);break;
@@ -241,7 +241,7 @@ class Archive extends Relics{
  relicEnd(b){
   if(b.w<50)return super.relicEnd(b);
   if(this.room.clear)return;
-  const pos={x:clamp(b.x,L+7,R-7),y:clamp(b.y,T+7,B-7)},d=b.dmg,c=b.color;
+  const pos=Ballistics.stamp({x:clamp(b.x,L+7,R-7),y:clamp(b.y,T+7,B-7)},b),d=b.dmg,c=b.color;
   switch(b.w){
    case 52:{
     const r=(36+b.r*3)*this.area;
@@ -258,16 +258,16 @@ class Archive extends Relics{
    case 56:
     for(const j of [-1,1,0]){
      const p=archivePoint(pos,b.a+Math.PI/2,j*52),r=j?50:85;
-     this.mark(p,'pinecone',r*this.area,j<0?.09:j>0?.22:.35,c,q=>this.explode(q,d*(j?.39:.67),r))
+     this.mark(p,'pinecone',r*this.area,j<0?.09:j>0?.22:.35,c,q=>this.explode(q,d*(j?.39:.67),r),Ballistics.stamp({},b))
     }
     break;
    case 59:{
     this.explode(pos,d*.62,79);
     for(let j=0;j<8;j++){
      const f=this.shard(pos,b.a+j*TAU/8,d*.31,j%2?'#ffd775':c,b.echo,.48);
-     f.ignore=b.ignore.slice()
+     f.tracer=59;f.ignore=b.ignore.slice()
     }
-    if(b.third)this.mark(pos,'blossom',99*this.area,.26,c,q=>this.explode(q,d*.82,99));
+    if(b.third)this.mark(pos,'blossom',99*this.area,.26,c,q=>this.explode(q,d*.82,99),Ballistics.stamp({},b));
     break
    }
    case 63:this.archiveField(pos,'duststorm',107*this.area,2,b,3);break;
@@ -322,9 +322,9 @@ class Archive extends Relics{
       const a=angle(e,f.start);this.move(e,Math.cos(a)*dt*365,Math.sin(a)*dt*365)
      }
 
-     if(f.life<=dt){this.ring(e,f.color,46,.18);this.damage(e,f.dmg*.68,false,f.start)}
+     if(f.life<=dt){this.ring(e,f.color,46,.18);this.damage(e,f.dmg*.68,false,f.start,false,f)}
     }else if((f.cd-=dt)<=0){
-     f.cd=.31;this.sparks(e,f.color,2);this.damage(e,f.dmg*.13*f.doses,false,null,true)
+     f.cd=.31;this.sparks(e,f.color,2);this.damage(e,f.dmg*.13*f.doses,false,null,true,f)
     }
    }else if(f.kind==='duststorm'){
     const hit=(f.cd-=dt)<=0;
@@ -334,7 +334,7 @@ class Archive extends Relics{
      if(!e.boss&&!e.elite&&!e.dummy&&dist(e,f)>23){
       const a=angle(e,f)+.85;this.move(e,Math.cos(a)*dt*152,Math.sin(a)*dt*152)
      }
-     if(hit)this.damage(e,f.dmg*.197,false,null,true)
+     if(hit)this.damage(e,f.dmg*.197,false,null,true,f)
     }
    }else if(f.kind==='seal'&&(f.cd-=dt)<=0){
     f.cd=.36;
@@ -347,7 +347,7 @@ class Archive extends Relics{
      if(z===1&&!e.boss&&!e.elite)e.ice=Math.max(e.ice,.22);
      if(z===2)e.slow=Math.max(e.slow,.76);
      if(z===3){e.fire=1.23;e.fireD=Math.max(e.fireD||0,f.dmg*.081)}
-     this.damage(e,f.dmg*(z===0?.253:.178),false,null,true)
+     this.damage(e,f.dmg*(z===0?.253:.178),false,null,true,f)
     }
    }
   }

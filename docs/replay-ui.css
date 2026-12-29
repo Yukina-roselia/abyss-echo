@@ -161,9 +161,6 @@
 }
 
 #atlas .here>small{text-shadow:none}
-#bossbar.warded strong{color:#8ef7ff;white-space:nowrap}
-#bossbar.warded .meter{background:repeating-linear-gradient(-45deg,#164462 0 8px,#195376 8px 16px);border-color:#67e0fb}
-#bossbar.warded .meter b{background:#72efff}
 #panel .card[data-branch="0"]{--sigil:#ffc875}
 #panel .card[data-branch="1"]{--sigil:#81efc6}
 #panel .card[data-branch="2"]{--sigil:#86dbff}

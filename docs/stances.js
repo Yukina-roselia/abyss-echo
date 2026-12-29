@@ -445,20 +445,20 @@ const Stances=(()=>{
  function poison(r,s,e){
   if(e.hp<=0||e.shielded)return;
   let mark=r.hazards.find(h=>h.kind==='venom'&&h.target===e&&h.life>0);
-  if(!mark)mark=r.archiveField(e,'venom',e.r+4,2,{dmg:s.damage*.64,color:s.color},16,{target:e,doses:0});
+  if(!mark)mark=r.archiveField(e,'venom',e.r+4,2,{w:s.id,blade:true,echo:s.echo,dmg:s.damage*.64,color:s.color},16,{target:e,doses:0});
   mark.life=mark.max;Conditions.burst(r,e,'poison',.55);
   e.venomUntil=r.time+mark.max;e.venomDoses=++mark.doses;
   if(mark.doses>=3){
    e.venomUntil=0;
    mark.life=0;Conditions.burst(r,e,'poison',3);
-   for(const q of r.enemies)if(q.hp>0&&dist(q,e)<74+q.r)r.damage(q,mark.dmg,false,e)
+   for(const q of r.enemies)if(q.hp>0&&dist(q,e)<74+q.r)r.damage(q,mark.dmg,false,e,false,mark)
   }
  }
  function strike(r,s,e,part){
   const d=s.damage*part.scale,origin=part.from||s.origin;
   const dir=angle(origin,e);
   const b={x:origin.x,y:origin.y,a:dir,dmg:d,w:s.id,echo:s.echo,crit:s.crit,
-   color:s.color,stance:true,fragment:true,blade:true};
+   color:s.color,stance:true,fragment:true,blade:true,third:s.third,power:s.power,stage:s.stage};
   r.proc(e,b);
   const heavy=s.third||s.id===22||s.id===45||s.id===75||s.id===79;
   if(!s.echo&&!s.contact){
@@ -483,7 +483,7 @@ const Stances=(()=>{
    case 'pulse':
     if(s.third&&!s.lightning){
      s.lightning=true;r.boltLink({x:e.x+17,y:e.y-142},e,0,s.color);
-     r.damage(e,s.damage*.42,false,b);r.chain(e,s.damage*.5)
+     r.damage(e,s.damage*.42,false,b);r.chain(e,s.damage*.5,b)
     }
     break;
    case 'lid':push=346;break;
@@ -557,7 +557,7 @@ const Stances=(()=>{
    if(!box.box||box.hp<=0||s.hits.has(box))continue;
    for(const part of s.parts)if(part.scale&&covers(part,box,14)&&visible(r,s,box,part)){
     s.hits.set(box,1);r.breakBox(box,s.id===50?box.hp:s.damage*part.scale);
-    if(s.id===50)for(const side of [-1,0,1])r.shard(box,s.a+side*.47,s.damage*.67,s.color,s.echo);
+    if(s.id===50)for(const side of [-1,0,1])r.shard(box,s.a+side*.47,s.damage*.67,s.color,s.echo).tracer=50;
     break
    }
   }

@@ -154,7 +154,7 @@ class Relics extends Battlecraft{
    b.geyser=.173;
    this.mark(b,'surf',69*this.area,.17,b.color,q=>{
     this.ring(q,b.color,q.r,.36,'whaleBreak');
-    for(let e of this.foes)if(dist(e,q)<q.r+e.r)this.damage(e,b.dmg*.43,false,q);
+    for(let e of this.foes)if(dist(e,q)<q.r+e.r)this.damage(e,b.dmg*.43,false,q,false,b);
     this.sparks(q,'#a7fbff',12,158)
    })
   }
@@ -180,7 +180,7 @@ class Relics extends Battlecraft{
       let count=0;
       for(const q of shots){
        if(q.friend||q.life<=0||!this.bullets.includes(q))continue;
-       Object.assign(q,{friend:true,w:-4,dmg:b.dmg*.55,r:5,fragment:true,life:1.3,still:0,
+       Object.assign(q,{friend:true,w:-4,tracer:35,stopper:true,dmg:b.dmg*.55,r:5,fragment:true,life:1.3,still:0,
         a:q.a+Math.PI,s:492,color:'#ffe593',ignore:[],bounce:0,pierce:0,seek:false});
        this.link(f,q,b.color);this.sparks(q,b.color,4);count++
       }
@@ -198,12 +198,11 @@ class Relics extends Battlecraft{
    for(let other of this.foes)if(dist(other,e)<102+other.r)this.damage(other,b.dmg*.68,false,b)
   }
   if(k===44){
-   this.pop({x:b.x,y:b.y-24},'⚄ '+b.face,'#fff4ae',16);
    if(b.face%2){
-    this.chain(e,b.dmg);this.boltLink({x:e.x+32,y:T},e,0,'#fe7eff');this.damage(e,b.dmg*.31)
-   }else this.explode(e,b.dmg*.53,83);
+    this.chain(e,b.dmg,b);this.boltLink({x:e.x+32,y:T},e,0,'#fe7eff');this.damage(e,b.dmg*.31,false,null,false,b)
+   }else this.explode(e,b.dmg*.53,83,true,b);
    if(b.face===6&&!b.repeat){
-    const v=this.bullet(b,b.a+.45,638,b.dmg*.81,7,'#ffe26e',44,true,1.27);v.seek=v.hunt=v.repeat=true;v.face=1+Math.floor(Math.random()*6)
+    const v=this.bullet(b,b.a+.45,638,b.dmg*.81,7,'#ffe26e',44,true,1.27);v.echo=b.echo;v.seek=v.hunt=v.repeat=true;v.face=1+Math.floor(Math.random()*6)
    }
   }
  }
@@ -236,7 +235,7 @@ class Relics extends Battlecraft{
     const e=this.nearest(f,680,null,true);
     if(!e)continue;
     const b=this.bullet(f,angle(f,e),547,f.dmg*.38*this.allyPower,4,'#ffd369',-5,true,1.5);
-    b.fragment=b.hunt=b.seek=true;this.sparks(f,'#ffe4a0',2)
+    b.tracer=38;b.fragment=b.hunt=b.seek=true;this.sparks(f,'#ffe4a0',2)
    }
   }
  }

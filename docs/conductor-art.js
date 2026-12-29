@@ -12,6 +12,7 @@ const ConductorArt=(()=>{
   const x=Math.min(stop,24),len=stop-x;
   g.save();g.globalAlpha*=l.echo?.36:u*.91;g.translate(origin.x,origin.y);g.rotate(a);g.translate(x,0);
   const col=l.echo?'#ae8eff':'#4bffef';
+  ArmsFX.flight(g,{w:120,ray:true,echo:l.echo,color:col,length:len},t);
   const ray=[[0,0],[len,0]];
   path(g,'#087bab70',16,ray);path(g,col,6.1,ray);path(g,'#efffff',2.6,ray);
   for(const m of [-1,1]){

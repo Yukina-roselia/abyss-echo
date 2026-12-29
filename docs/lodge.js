@@ -29,7 +29,7 @@ function difficulties(){
  const card=(hard,key,icon,name,desc,unlock,win,time)=>`<button class="mission" data-go="mode/${key}" aria-pressed="${hardMode===hard}">${ico(icon)}<div><b>${name}</b><small>${desc}</small><span>${unlock}</span><small>${win?'通关 '+win+' 次'+(time?'　最快 '+dur(time):''):'尚未通关'}</small></div></button>`;
  modal('difficulty','选择难度',`<div class="modes">
  ${card(false,0,'shield','标准冒险','清场后护盾回满。探索三层九关、六种地形，熟悉武器、技能和回响合击。','首次通关解锁副武器 · 贯日轨炮',record.win-(record.hardWins||0),record.fast)}
- ${card(true,1,'trial','逆潮挑战','敌人行动更快。带红色印记的敌人死亡时反击，首领战追加交错光束。普通清场只恢复 1 格护盾。','通关额外解锁副武器 · 复写机',record.hardWins,record.fastHard)}
+ ${card(true,1,'trial','逆潮挑战','敌人行动更快。带红色印记的敌人死亡时反击，首领出招更快，重击伤害加倍。普通清场只恢复 1 格护盾。','通关额外解锁副武器 · 复写机',record.hardWins,record.fastHard)}
  </div><div class="buttons">${btn('back','返回选角')}</div>`,'modes-panel')
 }
 function rangeKit(){

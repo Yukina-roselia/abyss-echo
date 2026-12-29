@@ -166,6 +166,7 @@ function workshopArt({rect,line,glow,circle,milk,ink,calm}){
    case 'Focus':case 'Music':{
     const music=f.work==='Music',n=f.spread,len=r*(music?.28+.7*z:1);
     g.rotate(f.a);
+    ArmsFX.flight(g,f,t);
     g.globalAlpha*=Math.max(.22,1-z);
     g.beginPath();g.moveTo(0,0);g.arc(0,0,len,-n,n);g.closePath();g.fillStyle=c+'35';g.fill();
     arc(len,-n,n,c,music?6:3);

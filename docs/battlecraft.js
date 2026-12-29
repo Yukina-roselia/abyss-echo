@@ -143,17 +143,19 @@ class Battlecraft extends Arsenal{
   this.mana(4);
   const near=this.nearest(p,68,null,true);if(near)this.bash()
  }
- noteHit(e,d,crit,source,killed){
+ noteHit(e,d,crit,source,killed,credit=source){
   const p=this.p;
   const a=source?.a??angle(p,e),heavy=crit||!!source?.blade||d>=70;
   this.streak++;this.streakTime=1.34;this.bestChain=Math.max(this.bestChain||0,this.streak);
   e.kickA=a;e.recoil=heavy?1:.65;
-  const f=this.effects,w=source?.w??this.held.id,alt=!!(source?.alt??(source?.w==null&&this.held.alt));
-  const echo=!!source?.echo,blade=!!source?.blade,ice=e.ice>0;
-  if(!(e.nextSpark>this.time)||killed){
+  const f=this.effects,w=(credit&&Ballistics.idOf(credit))??this.held.id,alt=!!(credit?.alt??(credit?.w==null&&this.held.alt));
+  const echo=!!credit?.echo,blade=!!credit?.blade,ice=e.ice>0;
+  if(!(e.nextSpark>this.time)||killed||e.sparkId!==w||e.sparkAlt!==alt){
+   e.sparkId=w;e.sparkAlt=alt;
    e.nextSpark=this.time+.054;
    f.push({kind:'strike',x:e.x-Math.cos(a)*e.r*.6,y:e.y-Math.sin(a)*e.r*.6,a,
-    color:crit?'#ffc04b':echo?'#6ffff8':source?.color||'#fff3c0',w,alt,echo,blade,ice,heavy,crit,life:heavy?.175:.121,max:heavy?.175:.121})
+    color:crit?'#ffc04b':echo?'#6ffff8':source?.color||'#fff3c0',w,alt,echo,blade,ice,heavy,crit,life:heavy?.175:.121,max:heavy?.175:.121});
+   Ballistics.strike(f.at(-1),credit,e)
   }
   if(!source?.echo&&!source?.blade&&(crit||killed))this.impactPause(killed&&e.boss?.092:crit?.024:.017);
   if(killed){

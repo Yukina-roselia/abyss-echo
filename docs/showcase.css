@@ -86,3 +86,17 @@
  #panel .item:has(.try-entry) em{font-size:12px;letter-spacing:0;margin-left:5px}
  #panel .item .try-entry{padding-inline:4px}
 }
+
+#panel .guide-demos{display:flex;justify-content:center;align-items:center;gap:12px}
+#panel .guide-demos .ef-access{margin-inline:0}
+#panel .item .compare-entry{
+ float:right;margin:0 0 2px 4px;font-size:13px;min-height:28px;padding:3px 7px;
+ color:#ffe8a7;line-height:1;border:1px solid #856448;font-weight:700;
+ background:#3b2f35;box-shadow:inset 0 -2px #301e26
+}
+#panel .item .compare-entry:is(:hover,:focus-visible){border-color:#ffdc8a;background:#584339}
+@media(max-height:500px),(max-width:650px){
+ #panel .item .compare-entry{min-height:23px;padding:2px 5px;font-size:12px}
+}
+
+#panel .item:has(.compare-entry) em{display:inline-block;white-space:nowrap}

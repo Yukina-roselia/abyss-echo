@@ -11,12 +11,6 @@ const PACKS=[
  [[4,5,6,7,29,4],[4,5,6,7,29,30]],
  [[14,15,16,17,32,15],[14,15,16,17,32,33]]
 ];
-const ROUTINES=[
- // The two halves open differently. Heavy attacks end in an opening.
- [['briar','thicket','pods','roots','seed','vines'],['snare','vines','seed','briar','thicket','roots','pods']],
- [['stampede','cinder','quakes','furnace','seed','eruption'],['eruption','furnace','seed','stampede','quakes','cinder']],
- [['orbit','prism','fold','nova','seed','eclipse','comets'],['eclipse','comets','nova','seed','prism','orbit','fold']]
-];
 const MOVES={
  pounce:['跳扑',.42], thorns:['毒刺',.38], bow:['追风连矢',.47], volley:['散射',.42],
  swoop:['俯冲',.37], wings:['翼刃',.33], spores:['毒孢',.43], sporeshell:['毒蕈',.29],
@@ -30,7 +24,7 @@ const MOVES={
  trident:['三棱辉光',.78], lattice:['棱镜切割',.34], sweep:['镜面星轮',.45],
  tackle:['陨星冲撞',.55], impact:['陨星坠地',.64], rain:['碎星落',.37],
  briar:['万棘齐发',.53], thicket:['荆棘牢笼',.87], pods:['爆裂孢子',.52], roots:['裂土长藤',.36],
- seed:['召唤守卫',.59], vines:['蔓生地刺',.39], snare:['猎食之根',.4],
+ vines:['蔓生地刺',.39], snare:['猎食之根',.4],
  stampede:['熔炉冲撞',.68], cinder:['飞火流星',.51], quakes:['地裂连击',.4], furnace:['炉心震荡',.88],
  eruption:['熔岩喷发',.35], orbit:['星轨回旋',.52], prism:['三重折射',.83], eclipse:['日蚀裁决',.35],
  fold:['虚空折跃',.61], nova:['超新星',.9], comets:['群星坠落',.42]
@@ -67,10 +61,18 @@ class EncounterRun extends Run{
   e.first=e.boss||e.guard||intro?0:Math.floor(Math.random()*2);
   e.orbit=Math.sin(e.phase)<0?-1:1;
   e.moveName='';e.stagger=e.backstep=e.sequence=0;
-  if(e.boss)this.sound('roar'+(e.id>=20?e.id:this.floor))
+  Aftermath.init(this,e,s);
+  if(!e.boss&&!e.guard&&!e.dummy&&!this.practice&&!s.hatch){
+   e.formation=true;Formation.init?.(this,e,s)
+  }
+  if(e.boss){
+   Sovereigns.of(e).init?.(this,e);
+   this.sound('roar'+(e.id>=20?e.id:this.floor))
+  }
  }
- damage(e,d,crit=false,source=null,dot=false){
+ damage(e,d,crit=false,source=null,dot=false,credit=source){
   if(e.hp<=0||e.shielded)return;
+  if(e.boss)d=Sovereigns.of(e).modify?.(this,e,d,crit,source,dot)??d;
   if(e.stagger>0)d*=1.3;
   if(Counterplay.active(this,e))d*=Counterplay.hit(this,e,source,crit,dot);
   if(e.plan?.guard&&e.wait>0&&source&&!dot&&Math.cos(angle(e,source)-e.aim)>.2){
@@ -81,11 +83,13 @@ class EncounterRun extends Run{
    }
   }
   const health=e.hp;
-  super.damage(e,d,crit,source,dot);
+  super.damage(e,d,crit,source,dot,credit);
+  if(e.formation&&e.hp>0)Formation.hit?.(this,e,health-e.hp,source,dot);
+  if(e.boss&&e.hp>0)Sovereigns.struck(this,e,health-e.hp,source,dot);
   if(e.id>=26&&e.hp>0)Bestiary.hit(this,e,health-e.hp,dot);
   if(e.boss&&e.hp<=0&&this.room.kind==='boss'){
    // End danger on the lethal hit, even inside a projectile or cast sweep.
-   // The summoned helpers fade without kill rewards.
+   // A secondary body is part of its owner's fight, never extra loot.
    for(const unit of this.enemies)if(unit.hp>0){
     this.sparks(unit,'#ffd7a5',7);unit.hp=0
    }
@@ -99,9 +103,9 @@ class EncounterRun extends Run{
    else if(e.id===9||e.id===18)this.hostileCross(this.p.x,this.p.y,across,1);
    else this.pursuit(e,3,59,.33,.83)
   }
-  if(e.shielded||e.hp<=0){
-   e.moveName='';e.plan=null;e.stagger=0;
-   if(e.shielded){e.sequence++;e.rush=null;e.anchorUntil=0;e.wardPulse=1.8;this.sound('phase')}
+  if(e.hp<=0){
+   if(e.afterlife)Aftermath.die(this,e);
+   e.sequence++;e.moveName=e.act='';e.plan=e.rush=null;e.stagger=e.wait=e.burst=e.anchorUntil=0
   }
  }
  hurt(o){
@@ -124,6 +128,7 @@ class EncounterRun extends Run{
  chooseMove(e,p,d,los){
   const n=e.pattern+e.first,odd=n%2,cycle=(...moves)=>moves[n%moves.length];
   if(e.boss)return Dominion.choose(this,e,p,d,los);
+  if(e.formation){const choice=Formation.choose?.(this,e,p,d,los);if(choice)return choice}
   if(e.id>=26)return Bestiary.choose(this,e,p,d,los);
   const tactic=Counterplay.choose(this,e,d,los)||Tactics.choose(this,e,p,d,los);
   if(tactic)return tactic;
@@ -227,7 +232,6 @@ class EncounterRun extends Run{
    case 'briar':fan(e.rage?11:9,.17,249);break;
    case 'thicket':zone(e.elite?205:285,e.elite?88:123);break;
    case 'pods':ring(16,176);break;
-   case 'seed':ring(11,166);break;
    case 'stampede':rush(609,729);break;
    case 'cinder':fan(9,.209,259);break;
    case 'furnace':zone(326,134);break;
@@ -235,6 +239,8 @@ class EncounterRun extends Run{
    case 'nova':zone(377,158);break
   }
   (e.boss?Dominion:e.id>=26?Bestiary:Tactics).prepare(this,e,m,a,d,p);
+  if(e.formation)Formation.start?.(this,e,key);
+  if(e.boss)Sovereigns.of(e).prepare?.(this,e,m,a,d,p);
   // Crown seeds and ore splinters leave the central dodge lane empty.
   if(d>182&&(key==='thornCrown'||key==='oreDump')&&this.sight(e,goal,7)){
    m.angles=key==='thornCrown'?[-.57,.57]:[-.42,.42];m.speed=key==='thornCrown'?169:212
@@ -271,7 +277,7 @@ class EncounterRun extends Run{
  }
  opening(e,seconds,voice='ward'){
   e.sequence++;e.stagger=seconds;e.cd=.14;e.moveName='失衡';
-  this.ring(e,'#ffe072',e.boss?119:e.elite?80:54,.36,'stagger');this.sound(voice)
+  this.ring(e,'#ffe072',e.boss?119:e.elite?80:54,.36,'stagger');this.sound(e.boss?'yield'+e.id:voice)
  }
  // Spaced, time-offset marks are dodgeable by walking. Follow-up marks lock
  // a fresh position only when their own visible countdown begins.
@@ -338,6 +344,7 @@ class EncounterRun extends Run{
    if(this.index!==0&&this.time>=this.nextTide)this.tide(e);
    else if(this.hazards.filter(o=>o.kind==='bomb').length<5)this.fall(this.enemyGoal(e),56,.99)
   }
+  if(e.formation)Formation.fired?.(this,e,m);
   if(m.length!=null){
    e.burst=m.length/m.speed;e.v=m.speed;e.rush=m;
    if(e.burst<=0)this.endRush(e);
@@ -346,6 +353,7 @@ class EncounterRun extends Run{
   if(m.angles)this.salvo(e,a,m.angles,m.speed);
   if(m.beams)for(const offset of m.beams)Counterplay.beam(this,e,m,e,a+offset);
   if(m.radius)this.waveHit(e,m);
+  if(e.boss&&Sovereigns.of(e).fire?.(this,e,m))return;
   if(Counterplay.release(this,e,m))return;
   if((e.boss?Dominion:e.id>=26?Bestiary:Tactics).fire(this,e,m))return;
   const next=(dt,offsets,velocity,turn=0)=>this.follow(e,dt,()=>this.salvo(e,a+turn,offsets,velocity,key));
@@ -394,11 +402,6 @@ class EncounterRun extends Run{
    case 'roots':this.lineFall(goal,a,3,102,54,.74,.13);fan(.3,5,.32,218);break;
    case 'vines':this.lineFall(goal,across,3,113,57,.81,.08);if(hot)this.pursuit(e,2,56,.47,.91);break;
    case 'snare':this.pursuit(e,5,63,.35,.74);e.cd=1.3;break;
-   case 'seed':
-    if(this.enemies.length+this.pending.length<4){
-     const pair=[[0,3],[4,6],[15,14]][this.floor];this.spawn(pair[0],.72);this.spawn(pair[1],1.04)
-    }
-    break;
    case 'cinder':
     fan(.25,8,.209,241);fan(.49,9,.209,228);
     if(hot)this.pursuit(e,2,58,.51,.79);
@@ -430,7 +433,7 @@ class EncounterRun extends Run{
   const m=e.rush;
   e.burst=0;e.rush=null;e.backstep=.17;
   if(m.retreat){e.backstep=0;return}
-  if(e.boss&&Dominion.endRush(this,e,m))return;
+  if(e.boss&&(Sovereigns.of(e).endRush?.(this,e,m)||Dominion.endRush(this,e,m)))return;
   if(e.id>=26&&Bestiary.endRush(this,e,m))return;
   const wall=m.crash;
   if(wall&&dist(e,wall)<22&&(wall.x<L+e.r||wall.x>R-e.r||wall.y<T+e.r||wall.y>B-e.r||this.collision(wall.x,wall.y,e.r))){
@@ -456,7 +459,8 @@ class EncounterRun extends Run{
   }
  }
  reposition(e,p,d,los,t){
-  if(e.boss&&e.anchorUntil>this.time)return;
+  if(e.formation&&Formation.walk?.(this,e,p,d,los,t))return;
+  if(e.boss&&(e.anchorUntil>this.time||Sovereigns.of(e).walk?.(this,e,p,d,los,t)))return;
   const fly=flyingFoe(e.id),a=e.a=angle(e,p);
   const spacing=e.id>=26?Bestiary.spacing(e):[1,3,5,6,9,14,16,17,18].includes(e.id)?232:e.boss?Dominion.spacing(e):0;
   let dir=a,speed=e.speed;
@@ -483,19 +487,8 @@ class EncounterRun extends Run{
   e.hit-=dt;e.ice-=dt;e.slow-=dt;e.fire-=dt;if(e.fire<=0)e.fireD=0;e.volt-=dt;
   if(e.fire>0&&this.step%24===0)this.damage(e,e.fireD,false,null,true);
   if(e.hp<=0||e.dummy)return;
-  if(e.shielded){
-   if(this.pending.some(o=>o.guard)||this.enemies.some(o=>o.guard&&o.hp>0)){
-    if((e.wardPulse-=dt)<=0){
-     e.wardPulse=this.hard?2.4:3.15;
-     if(this.floor===2)this.hostileCross(this.p.x,this.p.y,e.phase,1.15);
-     else this.lineFall(this.p,angle(e,this.p),this.floor+1,112,48,.94)
-    }
-    return
-   }
-   e.shielded=false;e.cd=.21;e.rush=null;e.sequence++;e.backstep=0;
-   this.sparks(e,'#ffe67e',28,145);this.message('护甲破碎 · 首领狂暴');this.p.skillCD=0;
-   this.sound('roar'+(e.id>=20?e.id:this.floor))
-  }
+  if(e.hatch)return Aftermath.junior(this,e,dt);
+  if(e.boss&&Sovereigns.of(e).tick?.(this,e,dt))return;
   const fly=flyingFoe(e.id);
   if(!e.wait&&!e.burst)this.move(e,e.kx*dt,e.ky*dt,fly);
   e.kx*=.83;e.ky*=.83;
@@ -620,5 +613,6 @@ function drawThreats(g,r,t,{circle,line,scene}){
   else if(e.elite)scene.label(g,e.moveName,e.x,e.y+e.r+20,'#ffce8b',14)
  }
  Dominion.draw(g,r,t,{circle,line,scene});
+ Sovereigns.paint('draw',g,r,t,{circle,line,scene});
  g.restore()
 }

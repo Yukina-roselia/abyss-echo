@@ -29,7 +29,7 @@ const Ordnance=(()=>{
   ['pod',6.1,.94,1.06,.1,'poison'],      // alternate bosses
   ['feather',4.9,1.03,.97,-.08,'bleed'],
   ['shell',6.9,.91,1.04,.12],
-  ['hook',6.2,1.04,1.08,-.2,'bleed'],
+  ['hook',6.2,1.04,1.08,-.2],
   ['crystal',5.8,.93,1.02,.18,'frost'],
   ['hand',5.5,.73,1.01,.61,'shock'],
   ['thorn',5.3,1.08,.88,-.1],           // local species
@@ -79,8 +79,7 @@ const Ordnance=(()=>{
    case 18:load=k==='mirrorLane'&&n===1;break;
    case 19:load=k==='impact'&&i===0;break;
    case 20:load=k==='silkHatch'&&i===0;break;
-   case 21:load=k==='wings'&&i===1;break;
-   case 23:load=k==='rush'&&i===3;break;
+   case 21:load=k==='galePinions'&&i===1;break;
    case 24:load=k==='twinVolley'&&i===2;break;
    case 25:load=k==='dialStop'&&o.chargedHand;break;
    case 27:load=k==='podBeat'&&o.speed===260;break;

@@ -36,6 +36,7 @@ const Conductors=(()=>{
   Object.assign(light,{a,end,root:{x:o.x,y:o.y},until:r.time+.132});
   if(!old)rays.push(light);
   const b={x:o.x,y:o.y,w:120,a,crit,echo,color:settings.color,dmg:d,stance:true};
+  if(r.boss?.hp>0)Sovereigns.of(r.boss).ray?.(r,o,end,b);
   let raised=false;
   for(const e of r.enemies){
    if(e.hp<=0||e.shielded)continue;
@@ -76,6 +77,7 @@ const Conductors=(()=>{
    if(!r.sight(b,{x,y},2)){b.life=0;return}
   }
   b.a=Math.atan2(y-b.y,x-b.x);b.x=x;b.y=y;
+  if(r.boss?.hp>0&&Sovereigns.of(r.boss).intercept?.(r,b))return;
   if(f>=1||f>.66&&dist(b,v)<v.r+b.r){
    b.life=0;v.slow=Math.max(.85,v.slow);r.proc(v,b);Conditions.burst(r,v,'frost')
   }
@@ -137,6 +139,7 @@ const Conductors=(()=>{
      b.pin=true;r.sparks(b,'#cc99ff',6,90);r.notify('ailment','starPin');break
     }
     b.x=x;b.y=y;
+    if(r.boss?.hp>0&&Sovereigns.of(r.boss).intercept?.(r,b))return;
     for(const e of r.enemies){
      if(e.hp<=0||e.shielded||b.ignore.includes(e)||dist(e,b)>e.r+b.r)continue;
      b.ignore.push(e);r.proc(e,{...b,dmg:b.dmg*(b.back?.61:1),fragment:b.back})

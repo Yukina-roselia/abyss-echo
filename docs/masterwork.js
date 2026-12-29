@@ -183,7 +183,7 @@ class Masterwork extends Archive{
    }
   }
   for(const e of this.foes)if(touches(e)){
-   this.damage(e,b.dmg*.55,false,start);e.fire=1.76;e.fireD=Math.max(e.fireD||0,10)
+   this.damage(e,b.dmg*.55,false,start,false,b);e.fire=1.76;e.fireD=Math.max(e.fireD||0,10)
   }
  }
  shapeEnd(b){
@@ -194,7 +194,7 @@ class Masterwork extends Archive{
    const a={x:b.x,y:b.y};
    this.mark(a,'slag',89*this.area,.89,'#f97a34',()=>this.ring(a,'#ff5825',72,.24,'steam'));
    for(let i=1;i<=4;i++)this.after(i*.22,()=>{
-    for(let e of this.foes)if(dist(e,a)<89*this.area+e.r)this.damage(e,b.dmg*.11,false,null,true)
+    for(let e of this.foes)if(dist(e,a)<89*this.area+e.r)this.damage(e,b.dmg*.11,false,null,true,b)
    })
   }
   if(b.w===49&&b.alt){
@@ -202,7 +202,7 @@ class Masterwork extends Archive{
    // Only a real, fully drawn moon captures shots. Copies keep the vortex
    // and explosion but cannot compound the interception or shard budget.
    const well={x:b.x,y:b.y,r:rad,life:1.04,max:1.04,kind:'void',dmg:b.dmg*.31,cd:0,eclipse:!b.echo&&b.charge>=.99,caught:0};
-   this.hazards.push(well);
+   this.hazards.push(Ballistics.stamp(well,b));
    this.after(1.04,()=>{
     this.explode(well,b.dmg*.48,rad/this.area);
     if(!well.caught||!this.hazards.includes(well)||!this.foes.length)return;
@@ -214,7 +214,7 @@ class Masterwork extends Archive{
      let pos=archivePoint(well,side,Math.min(well.r*.64,105));
      if(pos.x<L+5||pos.x>R-5||pos.y<T+5||pos.y>B-5||!this.sight(well,pos,4))pos=well;
      const f=this.shard(pos,angle(pos,target),b.dmg*.15,'#ffe08b',false,1.65);
-     f.seek=f.hunt=true;f.bounce=f.pierce=0
+     f.tracer=49;f.alt=true;f.seek=f.hunt=true;f.bounce=f.pierce=0
     }
     this.sound('release')
    })

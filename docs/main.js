@@ -55,7 +55,7 @@ function focusPanel(on){for(let el of [hud,$('#tools'),$('#title')])el.inert=on}
 function home(){
  screen='home';run=null;waitingCamp=null;plannedRooms=null;activePlay(false);veil.hidden=true;focusPanel(false);side=-1;clearInput();
  $('#menu .gold').innerHTML=ico('play')+(saved?'继续游戏':'开始游戏');Art.icons($('#menu'));
- $('#version').textContent='v2.7'+(record.win?'　通关 × '+record.win:'')
+ $('#version').textContent='v2.8'+(record.win?'　通关 × '+record.win:'')
 }
 function modal(type,title,html,style='',close=true){
  screen=type;veil.hidden=false;focusPanel(true);clearInput();
@@ -72,23 +72,23 @@ function start(){
 }
 function guide(){
  let keys=touch?[['移动摇杆','移动'],['按住射击摇杆','自动瞄准并射击'],['拖动射击摇杆','手动瞄准'],['点副武器','切换武器'],['双箭头','闪避'],['技能键','技能与回响'],['点小地图','选路 / 传送'],['点主武器','主动回魔'],['点「自动」','切换自动开火'],['点互动键','开箱 / 拾取'],['点「强化」','领取强化'],['暂停 · 设置','编辑布局 / 调整视野']]:Controls.guideRows();
- modal('guide','操作指南',`<button class="ef-access" data-go="effects">查看动态特效与解法</button><div class="controls">${keys.map(([k,a])=>`<div><kbd>${k}</kbd><span>${a}</span></div>`).join('')}</div>
+ modal('guide','操作指南',`<div class="guide-demos"><button class="ef-access" data-go="effects">特效与解法</button><button class="ef-access" data-go="compare">武器对照</button><button class="ef-access" data-go="jukebox">原声试听</button></div><div class="controls">${keys.map(([k,a])=>`<div><kbd>${k}</kbd><span>${a}</span></div>`).join('')}</div>
  <p class="info"><b>开箱换枪</b>　营地有一个免费武器箱。靠近宝箱${touch?'点互动键':'按 '+Controls.label('use')}，武器落地后再操作一次，换下当前手持武器。想保留手里的枪就先切到另一把。旧枪留在原地，地图上金色标记表示还有未领的宝物。未交换的新武器可回收，需二次确认。</p>
  <p class="info"><b>穿越星门</b>　每层有三个小关，越深处通常房间越多。击败守门精英或首领后，前往单向星门。点门或门牌，或靠近后${touch?'点互动键':'按 '+Controls.label('use')}，确认传送。同层首次传送回复 25% 魔力。首次跨层恢复 3 点生命，补满护盾和魔力。星门通往下一关的安全驿站，离开后不能返回。同一关内可用地图回到清过的房间拿宝箱。</p>
  <p class="info"><b>出发准备</b>　直接点营地摆设就会走过去。帐篷换英雄，武器架试用全部 ${GUNS.length} 把武器，餐桌选一次补给。点书台查看图鉴，点留声机听原声。</p>
  <p class="info"><b>蓄力与变形</b>　按住攻击蓄力，松手出招。拉满后还能移动和瞄准，开启自动开火则会蓄满即放。手持双形态武器时，战斗中${touch?'点「切换」':('按 '+Controls.label('use'))}变形。试武场里也能练习。</p>
- <p class="info"><b>实战演练</b>　从标题或试武场进入。点主、副武器可预览招式。「敌群演练」有九组对手，按每波提示练习反击。点「跟随推荐」可以锁定配装。切到「首领演练」可单独挑战九位首领。演练不影响冒险存档。</p>
+ <p class="info"><b>实战演练</b>　从标题或试武场进入。点主、副武器可预览招式。「敌群演练」有九组对手，按每波提示练习反击。点「跟随推荐」可以锁定配装。切到「首领演练」可单独挑战九位首领。血条的金色刻度标记变招时机，按提示反制，趁首领失衡追击可多造成 30% 伤害。演练不影响冒险存档。</p>
  <p class="info"><b>灵敏度与视野</b>　暂停后打开设置。在「触控布局」中拖动按键，单独调整大小和不透明度。移动和射击摇杆可分别选择固定或浮动中心，灵敏度也可单独设置。鼠标准星在 100% 时跟随指针。探索视野可调至 300%，战斗视野可调至 250%。手机建议先用默认值。</p>
  <p class="info"><b>战斗技巧</b>　开启自动开火后，遇到可攻击的敌人就会开火。近战的攻击部位可以打碎敌弹。用锤头迎击，或让飞剑拦住弹路。激光只能靠走位或闪避。标准模式连续 5 秒无伤开始回盾。</p>
  <p class="info"><b>解除异常</b>　中毒时${touch?'点主武器':'按 '+Controls.label('reload')}解毒，回魔冷却中也有效。灼烧时闪避灭火。流血时停步半秒止血。霜缚会减速，感电会扣 8 魔力并暂时停止自然回魔。清房解除全部异常。</p>
- <p class="info"><b>共享魔力</b>　两把武器共用魔力。击杀、斩弹、停火都会回魔，${touch?'点主武器':'按 '+Controls.label('reload')}可立刻补充。近战、左轮和铁豆吹管无消耗。魔力不足时会射出弱一些的应急弹。</p>
+ <p class="info"><b>共享魔力</b>　两把武器共用魔力。击杀、斩弹、停火都会回魔，${touch?'点主武器':'按 '+Controls.label('reload')}可立刻补充。近战、老式左轮、发条弹弓和铁豆吹管不耗魔。魔力不足时会射出弱一些的应急弹。</p>
  <p class="info"><b>回响分身</b>　先边走边打，再用技能。分身会重演你前 3 秒的动作，造成 65% 伤害。锁定射击会小幅修正方向，手动自由瞄准会保留原方向。没有攻击记录时，分身会自行开火。</p>
  <p class="info"><b>回响合击</b>　青色虚线是走过的路线，金色刻度是出手时机。你和分身在 0.7 秒内击中同一目标，额外造成 22 点基础伤害。每个目标每 0.9 秒可触发一次。</p>
  <p class="info"><b>穿过地牢</b>　标准模式清房后护盾回满，沿石桥穿过房门，镜头在战斗时固定。靠近或攻击紫色裂痕能发现密室，每层都有一只伙伴等你招募。点路牌可以自动步行，点小地图能选路或回到清过的房间。每层有三位候选首领。击败 3-3 的首领，启动归营星门结算。</p>
  <p class="info"><b>地形与机关</b>　实墙能挡弹，坑洞需要绕路，子弹和飞行怪可以越过。地刺、毒气等机关按地砖判定，箭槽沿直线发射飞镖。离开标记或迎着攻击闪避，也可以把追兵引进陷阱。星门预览和小地图会提示当前区域的机关。</p>
  <p class="info"><b>强力武器</b>　锻炉旁摆着三个传说宝箱，靠近查看武器，花 38 金币开启其中一个。商店旁的武器箱需要 26 金币。试炼房有两波敌人，成功至少获得史诗武器。标准难度二、三层和逆潮全层，无伤试炼必得红色神话武器。图鉴可筛选装备并查阅掉落规则。</p>
- <p class="info"><b>强化与首领</b>　本层的第 1、3、6 个战斗或精英房，以及前两层首领会给强化。看到金色提示后，${touch?'点「强化」':'按 '+Controls.label('gain')}领取。也可存到后面的安全房间。优先从火力、战术和回响中各抽一项。首领半血时会召出两名护卫，消灭它们才能破盾，破盾时你的技能立即就绪。</p>
- <p class="info"><b>逆潮挑战</b>　在选角左上方切换难度。红色印记的敌人倒下时会发射弹幕，充能怪和首领还会放激光。标有「重击 ×2」的冲撞、震地扣两格，有护盾时伤害不溢出。普通房只补 1 格护盾，无伤 7 秒开始回盾，通关后解锁新副武器。</p>
+ <p class="info"><b>强化与首领</b>　本层的第 1、3、6 个战斗或精英房，以及前两层首领会给强化。看到金色提示后，${touch?'点「强化」':'按 '+Controls.label('gain')}领取。也可存到后面的安全房间。优先从火力、战术和回响中各抽一项。首领血条上的金刻度预告招式变化，伤害可直接打过刻度。看血条下的提示寻找破绽，失衡时追击可多打 30% 伤害。</p>
+ <p class="info"><b>逆潮挑战</b>　在选角左上方切换难度。红色印记的敌人倒下时会发射弹幕，充能怪还会召来落雷，首领出招间隔更短。标有「重击 ×2」的冲撞、震地扣两格，有护盾时伤害不溢出。普通房只补 1 格护盾，无伤 7 秒开始回盾，通关后解锁新副武器。</p>
  <p class="info"><b>存档</b>　自动记录到当前浏览器。中途离开可从房间入口继续，阵亡后本局结束。${touch?'请横屏游玩，旋转到竖屏会自动暂停。':''}</p>
  <div class="buttons">${btn('back','知道了','gold')}</div>`)
 }
@@ -140,7 +140,7 @@ function tryEntry(o){
  // The title catalog can open practice runs. Keep a live camp intact.
  if(run||bookTab!==0&&bookTab!==2)return '';
  const arm=bookTab===0,label=arm?'试招':'演练';
- return `<button class="try-entry" data-go="${arm?'tryArm':'tryMob'}/${o.id}" aria-label="${o.name}${label}">${label}</button>`
+ return (arm?`<button class="compare-entry" title="并排试射" data-go="compare/${o.id}" aria-label="对照${o.name}">对照</button>`:'')+`<button class="try-entry" data-go="${arm?'tryArm':'tryMob'}/${o.id}" aria-label="${o.name}${label}">${label}</button>`
 }
 function book(){
  let arr=[GUNS,TALENTS,FOES,COMPANIONS][bookTab];
@@ -241,6 +241,8 @@ function displayMode(m){
  }else if(m==='map'){mapFloor=sector(run.room);atlas()}
 }
 function back(){
+ if(screen==='music'&&run?.mode!=='music')return closeAlbum();
+ if(screen==='compare')return Compare.close();
  if(screen==='effects')return EffectDeck.close();
  if(screen==='duelArms')return Arena.leavePreview();
  if(screen==='duel')return Arena.exit();
@@ -261,7 +263,7 @@ function back(){
 function action(a){
  let [cmd,val,extra]=a.split('/'),i=Number(val);
  if(screen==='warp'){if(cmd==='skipWarp')run.skipWarp();return}
- if(Arena.command(cmd,i))return;
+ if(Compare.command(cmd,i)||Arena.command(cmd,i))return;
  if(campAction(cmd,val)||Controls.process(cmd,val,extra))return;
  switch(cmd){
   case 'sound':audioOn=!audioOn;storage.set('sound',audioOn);Sound.init();Sound.mix();updateTools();if(audioOn)Sound.fx('coin');if(screen==='pause')displayMode('pause');break;
@@ -286,6 +288,8 @@ function action(a){
   case 'tab':bookTab=i;book();break;
   case 'guide':guideBack=screen;guide();break;
   case 'effects':EffectDeck.show();break;
+  case 'jukebox':openAlbum('guide');break;
+  case 'effectPage':EffectDeck.page(i);break;
   case 'effectReplay':EffectDeck.replay(i);break;
   case 'effectMono':EffectDeck.toggle();break;
   case 'back':back();break;
@@ -458,7 +462,7 @@ document.addEventListener('pointercancel',mouseCancel);
 field.addEventListener('lostpointercapture',mouseCancel);
 field.addEventListener('contextmenu',e=>e.preventDefault());
 field.addEventListener('auxclick',e=>e.preventDefault());
-const togglesSound=b=>b&&['sound','listen','musicMute'].includes(b.dataset.go);
+const togglesSound=b=>b&&('silent' in b.dataset||['sound','listen','musicMute'].includes(b.dataset.go));
 document.addEventListener('click',e=>{
  let button=e.target.closest('button[data-go]');if(!button||button.disabled)return;
  if(e.detail&&instant.includes(button.dataset.go))return;
@@ -471,7 +475,7 @@ document.addEventListener('click',e=>{
 });
 window.addEventListener('keyup',e=>release(e.code),true);
 document.addEventListener('keydown',e=>{
- if(root.inert||e.target.matches?.('select[data-duel]')&&e.code!=='Escape')return;
+ if(root.inert||e.target.matches?.('select[data-duel],select[data-compare]')&&e.code!=='Escape')return;
  if(Controls.key(e)||e.metaKey||e.altKey||e.ctrlKey&&!e.code.startsWith('Control'))return;
  const a=Controls.actionOf(e.code);
  if(screen==='settings'||screen==='layout'){
@@ -646,9 +650,9 @@ function showConditions(){
 }
 function updateHUD(){
  const p=run.p,w=run.weapon,g=run.held,r=run.room;
- const guards=run.boss?.shielded?run.pending.filter(o=>o.guard).length+run.enemies.filter(e=>e.guard&&e.hp>0).length:0;
+ const bossCue=Sovereigns.cue(run,run.boss);
  const o=run.target,b=o?.box;
- const current=[Conditions.key(run),run.readyUps,!!g.alt,!!b?.ground?.alt,p.morph>0,run.cutChain,run.streak>4?run.streak:0,run.canReach(o),b?.gun,b?.open,b?.ground?.id,b?.swapped,run.interactWait,run.confirmSell>run.time,run.slot,run.rangeDmg,run.index,run.inPassage,!!run.route,run.practice,run.variant,run.trialHit,guards,p.hp,p.max,p.shield,p.cap,run.gold,Math.floor(run.time),run.wave,g.id,Math.floor(p.mana)<w.mana,Math.ceil(p.skillCD*10),Math.ceil(p.dashCD*10),Math.ceil(p.double*10),run.boss?.hp,run.boss?.rage,run.boss?.shielded,run.boss?.moveName,run.boss?.stagger>0,Math.floor(p.mana),Math.ceil(p.focusCD),run.gainTime>0,run.noteTime>0?run.note:'',run.interaction,run.onDoor,r.clear,run.clearDelay>0,run.elapsed<6,run.elapsed<12,run.inPassage>=0?Math.floor(run.time*12):0,run.echoes.length,touch].join('/');
+ const current=[Conditions.key(run),run.readyUps,!!g.alt,!!b?.ground?.alt,p.morph>0,run.cutChain,run.streak>4?run.streak:0,run.canReach(o),b?.gun,b?.open,b?.ground?.id,b?.swapped,run.interactWait,run.confirmSell>run.time,run.slot,run.rangeDmg,run.index,run.inPassage,!!run.route,run.practice,run.variant,run.trialHit,bossCue,p.hp,p.max,p.shield,p.cap,run.gold,Math.floor(run.time),run.wave,g.id,Math.floor(p.mana)<w.mana,Math.ceil(p.skillCD*10),Math.ceil(p.dashCD*10),Math.ceil(p.double*10),run.boss?.hp,run.boss?.rage,run.boss?.moveName,run.boss?.stagger>0,Math.floor(p.mana),Math.ceil(p.focusCD),run.gainTime>0,run.noteTime>0?run.note:'',run.interaction,run.onDoor,r.clear,run.clearDelay>0,run.elapsed<6,run.elapsed<12,run.inPassage>=0?Math.floor(run.time*12):0,run.echoes.length,touch].join('/');
  if(!needsHUD&&lastHud===current)return;lastHud=current;
  if(needsHUD){
   $('#face').className=portraitClass(run.hero);
@@ -678,10 +682,13 @@ function updateHUD(){
  $('#bossbar').hidden=!boss;$('#roomtitle').hidden=!!boss;
  if(boss){
   const e=run.boss;
-  $('#bossbar').classList.toggle('warded',!!e.shielded);
+  const f=FOES[e.id],mark=Math.round(100*f.at)+'%';
+  $('#bossbar').style.setProperty('--turn-point',mark);
+  setText('#bossbar small',bossCue);
   $('#bossbar').classList.toggle('furious',!!e.rage);
   $('#bossbar').classList.toggle('staggered',e.stagger>0);
-  setText('#bossbar strong',e.shielded?'击破护卫 × '+guards:(innerWidth<660&&e.moveName&&!e.stagger?e.moveName:FOES[e.id].name+(e.stagger>0?' · 破绽':e.moveName?' · '+e.moveName:e.rage?' · 狂暴':'')));
+  const title=e.stagger>0?'破绽':e.moveName||(e.rage?f.phase:f.style);
+  setText('#bossbar strong',innerWidth<680&&title.length>6?title:f.name+(title?' · '+title:''));
   $('#bossbar b').style.width=Math.max(0,e.hp/e.max*100)+'%'
  }
  else if(run.duel){
@@ -702,7 +709,12 @@ function updateHUD(){
  $('#vitals').classList.toggle('dry',p.mana<run.maxMana*.2);
  let cd=v=>v>0?(v>1?Math.ceil(v):v.toFixed(1)):'';
  setText('[data-go=dash] em',cd(p.dashCD));setText('[data-go=skill] em',cd(p.skillCD));
- setText('#alerts',run.note||'');$('#alerts').style.opacity=run.noteTime>0&&!(run.gainTime>0&&run.note==='强化就绪')?1:0;
+ // Hand the opening title directly to the health bar. An opacity fade
+ // alone leaves a second, legible title over the boss's first movement.
+ const duplicate=boss&&run.note===FOES[run.boss.id].name+' · '+FOES[run.boss.id].style;
+ const alert=$('#alerts');
+ alert.hidden=!!duplicate;setText('#alerts',duplicate?'':run.note||'');
+ alert.style.opacity=run.noteTime>0&&!duplicate&&!(run.gainTime>0&&run.note==='强化就绪')?1:0;
  const key=Controls.label;
  let tip=fieldActions()||'';
  showConditions();
@@ -728,6 +740,7 @@ function paintWarp(){
 }
 function loop(now){
  Sound.sync();
+ if(screen==='music')updateAlbum(now);
  const dt=Math.min(.09,(now-rafTime)/1000);rafTime=now;
  if(run&&screen==='warp'){
   // The encounter clock and input stay frozen until the exit aperture closes.
@@ -748,6 +761,8 @@ function loop(now){
 }
 // Shared links open only a safe preview. Never abandon a live run on a hash change.
 function openPreviewLink(){
+ if(screen==='home'&&location.hash==='#music')return openAlbum('home');
+ if(screen==='home'&&location.hash==='#compare')return Compare.open();
  if(screen==='home'&&location.hash==='#effects')return EffectDeck.show();
  if(screen!=='home'||!['#duel','#weapons','#new','#hunt','#arms','#spark','#ray'].includes(location.hash))return;
  Arena.command(['#hunt','#arms'].includes(location.hash)?'hunt':'duel');

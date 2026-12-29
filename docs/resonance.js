@@ -2,9 +2,14 @@
 // A single mix bus handles loop crossfades and choking of repeated effects.
 // Encoded audio arrives as static scripts so the offline file:// build also works.
 const Sound=(()=>{
- let audition='',ctx,music,fxBus,master,limiter,bank,impactBank,want='',active=null,paused=false,low=false;
+ let audition='',ctx,music,fxBus,master,limiter,bank,impactBank,responseBank,want='',active=null,paused=false,low=false;
  const pending=new Set(),meta={},encoded={},played={},loaded=new Map(),errors=[];
- const soundtrack={camp:'炉边晚风',moss:'苔庭来信',marsh:'浮萤夜话',forge:'铜心沸点',foundry:'发条纪元',astral:'群星航线',mirror:'镜中余月',boss:'裂隙之王'};
+ const soundtrack={camp:'炉边晚风',moss:'苔庭来信',marsh:'浮萤夜话',forge:'铜心沸点',foundry:'发条纪元',astral:'群星航线',mirror:'镜中余月',boss:'裂隙之王',
+  lord11:'棘冠之下',lord20:'悬丝夜曲',lord21:'逆风断羽',
+  lord12:'熔脊奔袭',lord22:'黄铜围城',lord23:'铁索逆拍',
+  lord13:'群星失序',lord24:'镜面赋格',lord25:'零点回旋'};
+ const trim={camp:.90,moss:.91,marsh:.90,forge:1.01,foundry:1.095,astral:.97,mirror:1.13,boss:.96};
+ const crown=room=>'lord'+bossFor(room);
  const fieldTunes=['moss','marsh','forge','foundry','astral','mirror'];
  const levels={music:42,fx:76};
  const voices={
@@ -37,7 +42,7 @@ const Sound=(()=>{
   moon:[['blade',1.24,.52],['whip',1.31,.28,.088]],scythe:[['whip',.67,.52],['sword',.71,.22,.047]],
   dawn:[['blade',.84,.55],['wood',1.57,.38,.068]],hammer:[['wind',.58,.39],['smash',.69,.53,.08],['drum',.65,.58,.095]],
   orbitals:[['blade',1.74,.38],['blade',1.16,.31,.083]],edge:[['tear',1.56,.29,0,.127],['nick',1.22,.31]],
-  cleave:[['tear',1.01,.42],['bang',.79,.45]],deflect:[['sword',1.59,.46],['glass',1.73,.2]],
+  cleave:[['tear',1.01,.38,0,.136],['bang',.79,.41,0,.178]],deflect:[['sword',1.59,.46],['glass',1.73,.2]],
   riposte:[['sword',1.13,.53],['crystal',1.75,.42,.024]],rapier:[['whip',1.63,.52],['click',1.42,.34]],
   trident:[['blade',.83,.51],['glass',1.27,.35]],parasol:[['wind',1.17,.54],['coins',1.79,.22,.05,.22]],
   bugs:[['orb',1.24,.53],['crystal',2.14,.23,.078]],bellows:[['wood',.76,.49],['wind',.69,.61,.032]],
@@ -61,14 +66,14 @@ const Sound=(()=>{
   tellTrap:[['laser',2.14,.21,0,.092],['crystal',.86,.29,.068,.15]],
   warn:[['charge',2.87,.26,0,.32],['orb',1.4,.39,.054]],beam:[['rift',.99,.37],['beam',2.12,.18,0,.29]],
   roar0:[['growl',.79,.63],['wood',.7,.33,.11]],roar1:[['boom',.71,.63],['growl',.66,.43,.21]],roar2:[['wisp',.8,.58],['void',.73,.46,.3]],
-  // Boss entrances also signal the return from their ward phase.
+  // Entrance layers are reused in the nine separate arrival mixes.
   roar20:[['bells',1.76,.36,0,.63],['tear',.68,.53,.07],['growl',1.41,.4,.19]],
   roar21:[['wind',.72,.68],['wisp',1.63,.49,.08],['blade',.77,.38,.32]],
   roar22:[['lever',.67,.44],['lever',.81,.37,.14],['cannon',.65,.61,.28]],
   roar23:[['sword',.51,.52],['nick',.73,.36,.09],['growl',.62,.55,.17]],
   roar24:[['glass',.76,.55],['wisp',1.29,.46,.09],['glass',1.12,.36,.22]],
   roar25:[['click',.81,.49],['click',1.21,.37,.15],['bells',.68,.52,.28,1.32],['rift',.71,.23,.31]],
-  slam:[['thump',.73,.73],['boom',1.22,.45,.019]],phase:[['smash',.68,.55],['wisp',1.27,.39,.013]],
+  slam:[['thump',.73,.69,0,.241],['boom',1.22,.41,.019,.271]],phase:[['smash',.68,.55],['wisp',1.27,.39,.013]],
   ward:[['chest',.85,.64],['crystal',.62,.4,.065]],hurt:[['punch',.72,.67],['tear',.78,.59,.017]],
   shatter:[['glass',.68,.56],['drum',.83,.33,.049]],dead:[['cannon',.68,.48],['wisp',.66,.41,.16]],
   click:[['click',1.39,.28]],swap:[['lever',1.73,.38,0,.19]],reload:[['lever',1.34,.47]],
@@ -218,7 +223,7 @@ const Sound=(()=>{
   petalPop:[['flap',1.72,.17,0,.096],['spark',1.89,.14,.043,.089]],
   rail:[['clank',1.36,.22,0,.124],['whirr',1.84,.2,.043,.136]],
   meteorLand:[['thud',.8,.22,0,.142],['shard',1.34,.16,.024,.11]],
-  tidalBreak:[['splash',1.13,.21,0,.167],['woodchip',1.23,.15,.025,.114]],
+  tidalBreak:[['splash',1.13,.19,0,.118],['woodchip',1.23,.15,.012,.086]],
   fistRock:[['heavy',.93,.23,0,.149],['drybone',1.34,.17,.046,.097]],
   drillArc:[['buzz',1.45,.15,0,.124],['spark',1.58,.18,.033,.087]],
   anchorLand:[['tin',.82,.2,0,.143],['thud',.83,.19,.029,.136]],
@@ -229,6 +234,77 @@ const Sound=(()=>{
  };
  for(const [cue,parts] of Object.entries(friendlyFX)){
   voices[cue]=parts.map(([sample,...row])=>[ImpactVoices.fallback[sample]||sample,...row])
+ }
+ // Three sound families for each guardian. A first-hit articulation, a
+ // longer second movement and a falling answer for a successful counter.
+ // Sample names are local to the lazy response bank. Every layer keeps a
+ // fallback in the starter bank for slow or unavailable audio downloads.
+ const rescue={
+  branch:'growl',gale:'wind',feather:'whip',auger:'lever',trapdoor:'smash',drive:'charge',
+  escapement:'click',weight:'drum',rushup:'tear',maul:'boom',shear:'sword',rattle:'coins',ironstop:'wood',
+  smallbud:'orb',largeBud:'wisp',sizzle:'wind',flareUp:'tear',lowPop:'punch',seedPop:'orb',
+  seismic:'cannon',crinkle:'break',drift:'void',reed:'laser',snip:'nick',latch:'lever',flicker:'rift',pocket:'click'
+ };
+ const cues={
+  budSplit:[['largeBud',1,.4,0,.24],['smallbud',1.2,.38,.089,.19]],
+  budStop:[['crinkle',1.58,.35,0,.15],['frost',1.72,.14,.04,.14]],
+  sapWing:[['flap',1.46,.19,0,.14],['reed',.81,.24,.055,.21]],
+  sapCatch:[['pocket',1.31,.31,0,.11],['crystal',1.18,.24,.039,.21]],
+  sapHeal:[['largeBud',.86,.31],['motes',1.34,.15,.07,.28]],
+  lastFuse:[['latch',1.03,.57,0,.14],['sizzle',1.01,.44,.09,.78]],
+  lastEdge:[['shear',1.23,.38,0,.32],['swish',.83,.25,.08,.21]],
+  lastForge:[['trapdoor',1.44,.42,0,.23],['auger',1.28,.34,.052,.72],['latch',1.65,.36,.67,.14]],
+  lastHeat:[['flareUp',.77,.46,0,.28],['sizzle',1.45,.31,.22,.43]],
+  lastSlice:[['feather',1.23,.15,0,.23],['snip',1.24,.48,.044,.1]],
+  deathBlast:[['seismic',1.07,.53,0,.63],['lowPop',.76,.46,.019,.26]],
+  shieldDrop:[['weight',.74,.52,0,.44],['tin',.72,.18,.08,.24]],
+  shieldTap:[['ironstop',1.52,.41,0,.103],['shell',1.64,.17,.016,.115]],
+  wickDrop:[['flicker',1.24,.24,0,.18],['crystal',1.72,.17,.075,.24]],
+  jellyFuse:[['smallbud',.74,.4,0,.19],['drive',1.23,.36,.081,.61]],
+  jellyPop:[['seedPop',.91,.51],['drift',1.42,.14,.04,.28]],
+  podFall:[['largeBud',1.42,.34,0,.12],['seedPop',1.24,.26,.106,.17]],
+  podCrush:[['crinkle',1.16,.39,0,.13],['ooze',1.37,.19,.024,.118]],
+  podGas:[['sizzle',.72,.26,0,.44],['largeBud',1.41,.19,.02,.12]],
+  looseGear:[['latch',.8,.35],['rattle',1.44,.22,.043,.43]],
+  gearParry:[['ironstop',1.02,.52,0,.23],['clank',1.41,.23,.031,.19]],
+  gearHit:[['weight',1.39,.37,0,.27],['trapdoor',.78,.23,.048,.23]],
+  foxTrail:[['reed',1.3,.23,0,.153],['drift',1.43,.22,.057,.51]],
+  foxPass:[['swish',1.57,.2,0,.147],['flicker',1.26,.25,.058,.23]],
+  snipFuse:[['snip',1.11,.65],['flicker',1.58,.3,.049,.16]],
+  young:[['smallbud',1.54,.44],['ooze',1.77,.14,.035,.137]],
+  // Trunks, silk and the two beats of a wing.
+  danger11:[['branch',1.29,.38,0,.39],['wood',.74,.26,.032,.22]],
+  danger20:[['snip',1.36,.39],['lash',.87,.26,.044,.17],['snip',1.79,.31,.15]],
+  danger21:[['gale',.72,.26,0,.31],['flap',1.46,.29,.026,.13]],
+  // A rising drill, a primed breech, sliding chain.
+  danger12:[['auger',1.58,.46,0,.34],['weight',1.07,.36,.056,.18]],
+  danger22:[['trapdoor',.97,.48,0,.2],['latch',1.23,.38,.14,.12]],
+  danger23:[['rattle',1.13,.58,0,.44],['swish',.78,.24,.064,.18]],
+  // Organ-like resonance, split glass, escapement.
+  danger13:[['drive',1.57,.34,0,.39],['bells',1.12,.29,.025,.44]],
+  danger24:[['shear',1.06,.33,0,.28],['shard',1.4,.21,.074,.14]],
+  danger25:[['escapement',1.12,.53,0,.32],['weight',1.36,.37,.182,.21]],
+  yield11:[['crinkle',.73,.49],['woodchip',.67,.27,.056,.31]],
+  yield20:[['snip',.94,.63],['reed',1.25,.35,.041,.21]],
+  yield21:[['feather',.8,.29,0,.38],['maul',1.33,.46,.085,.23]],
+  yield12:[['seismic',.77,.52,0,.54],['grit',1.17,.25,.065,.16]],
+  yield22:[['flareUp',1.13,.5],['sizzle',1.63,.34,.036,.4],['ironstop',.85,.42,.15]],
+  yield23:[['ironstop',1.21,.49],['rattle',1.86,.31,.046,.39]],
+  yield13:[['reed',.93,.37],['peal',1.22,.34,.071,.38]],
+  yield24:[['crinkle',1.37,.56],['glassfall',1.2,.25,.04,.41]],
+  yield25:[['pocket',.9,.46],['escapement',1.8,.38,.055,.18],['drift',.87,.28,.22,.5]]
+ };
+ const palette={
+  11:['branch',.86,'crinkle'],20:['snip',.73,'rattle'],21:['feather',.84,'gale'],
+  12:['auger',.87,'seismic'],22:['trapdoor',.7,'flareUp'],23:['rattle',.77,'ironstop'],
+  13:['drive',.91,'drift'],24:['shear',.71,'flicker'],25:['escapement',.82,'weight']
+ };
+ for(const [k,[name,speed,tail]] of Object.entries(palette)){
+  cues['turn'+k]=[[name,speed,.43,0,.8],[tail,speed*1.31,.32,.143,.48],['drum',.83,.27,.038,.28]];
+  cues['arrival'+k]=[[name,speed*1.24,.33,0,.42],...voices['roar'+(k<20?k-11:k)]]
+ }
+ for(const [name,parts] of Object.entries(cues)){
+  voices[name]=parts.map(([sample,...rest])=>[rescue[sample]||ImpactVoices.fallback[sample]||sample,...rest])
  }
  // Keep retries bounded. One failed optional sound shouldn't block a run or
  // cause a request every frame. Coming back online re-arms the current mix.
@@ -245,12 +321,12 @@ const Sound=(()=>{
   if(ctx)decode(k)
  }
  function decode(k){
-  if(loaded.has(k)||pending.has(k)||(k==='fx'&&bank)||(k==='impact'&&impactBank))return;
+  if(loaded.has(k)||pending.has(k)||(k==='fx'&&bank)||(k==='impact'&&impactBank)||(k==='response'&&responseBank))return;
   const retry=retries.get(k);
   if(retry&&retry.at>Date.now())return;
   if(!encoded[k]){
    const s=document.createElement('script');
-   pending.add(k);s.src='score-'+k+'.js?v='+(k==='impact'?'2.7':'2.6');s.async=true;
+   pending.add(k);s.src='score-'+k+'.js?v='+(k==='response'||k.startsWith('lord')?'2.8':k==='impact'?'2.7':'2.6');s.async=true;
    s.fetchPriority=k==='fx'||k==='impact'?'high':'low';
    s.onerror=()=>{s.remove();fail(k)};
    s.onload=()=>{s.remove();pending.delete(k);if(encoded[k])decode(k);else fail(k)};
@@ -264,8 +340,15 @@ const Sound=(()=>{
    const index=errors.indexOf(k);if(index>=0)errors.splice(index,1);
    if(k==='fx'){bank=b;return}
    if(k==='impact'){impactBank=b;return}
+   if(k==='response'){responseBank=b;return}
    loaded.set(k,b);
-   if(loaded.size>2)for(const old of loaded.keys())if(old!==k&&old!==want&&old!==active?.name){loaded.delete(old);break}
+   // Keep the current cue and one adjacent cue; very fast jukebox
+   // switches may also finish decoding an already discarded request.
+   while(loaded.size>2){
+    const old=[...loaded.keys()].find(id=>id!==want&&id!==active?.name);
+    if(!old)break;
+    loaded.delete(old)
+   }
    if(want===k)change(k)
   },()=>fail(k))
  }
@@ -275,46 +358,65 @@ const Sound=(()=>{
  function ramp(param,goal,s=.04,when=ctx.currentTime){
   param.cancelScheduledValues(when);param.setValueAtTime(param.value,when);param.linearRampToValueAtTime(goal,when+s)
  }
+ let intensity='quiet',mask=null,duckUntil=0;
+ const musicLevel=()=>levels.music*.009*(paused?.445:intensity==='battle'?.948:intensity==='climax'?1.055:1);
  function mix(){
   if(!ctx)return;
   ramp(master.gain,audioOn&&!document.hidden?.78:0,.04);
-  ramp(music.gain,levels.music*.009*(paused?.47:1),.23);ramp(fxBus.gain,levels.fx*.011)
+  ramp(music.gain,musicLevel(),.23);ramp(fxBus.gain,levels.fx*.011);
+  if(mask)ramp(mask.gain,intensity==='quiet'?-.8:intensity==='climax'?-1.9:-2.45,.44)
  }
  function zone(){
   if(run?.warp)return run.rooms[run.warp.id]?.kind==='camp'?'camp':fieldTunes[run.warp.biome??run.warp.to*2];
-  if(run?.mode==='music'&&soundtrack[audition])return audition;
+  if(typeof screen!=='undefined'&&screen==='music'&&soundtrack[audition])return audition;
   if(!run||run.room.kind==='camp'||run.practice||screen==='home'||screen==='win'||screen==='dead')return 'camp';
   const p=run.inPassage;
   if(p>=0){
    const [x,y]=DOORS[p],next=run.rooms[run.room.links[p]];
    if(dist(run.p,{x,y})>BRIDGE*.48){
-    if(next.kind==='boss'&&!next.clear)return 'boss';
+    if(next.kind==='boss'&&!next.clear)return crown(next);
     if(next.kind==='camp')return 'camp';
     return fieldTunes[terrain(next)]
    }
   }
-  return run.room.kind==='boss'&&!run.room.clear?'boss':fieldTunes[terrain(run.room)]
+  return run.room.kind==='boss'&&!run.room.clear?crown(run.room):fieldTunes[terrain(run.room)]
  }
  function change(name){
   if(!ctx||!audioOn||document.hidden||active?.name===name||!levels.music)return;
   if(!loaded.has(name)){decode(name);return}
-  const now=ctx.currentTime,source=ctx.createBufferSource(),gain=bus(music,0),time=name==='boss'?.63:1.1;
-  source.buffer=loaded.get(name);source.connect(gain);source.loop=true;source.start(now);
-  gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(1,now+time);
+  const now=ctx.currentTime,source=ctx.createBufferSource(),gain=bus(music,0),time=name.startsWith('lord')?.48:screen==='music'?.36:.92;
+  const info=meta[name],level=trim[name]||1;
+  source.buffer=loaded.get(name);source.connect(gain);source.loop=true;
+  if(info.loopEnd){
+   source.loopStart=info.loopStart;source.loopEnd=info.loopEnd;
+   source.start(now,info.loopStart)
+  }else source.start(now);
+  gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(.707*level,now+time*.5);gain.gain.linearRampToValueAtTime(level,now+time);
   if(active){
-   let o=active;ramp(o.gain.gain,0,time);o.source.stop(now+time+.035);
+   let o=active;const v=o.gain.gain;ramp(v,v.value*.707,time*.5);v.linearRampToValueAtTime(0,now+time);o.source.stop(now+time+.035);
    o.source.onended=()=>{o.gain.disconnect();o.source.disconnect()}
   }
-  active={source,gain,name}
+  active={source,gain,name,started:now,duration:info.loopEnd?info.loopEnd-info.loopStart:source.buffer.duration}
  }
  let lastStep=0,check=0;
  function sync(force=false){
   if(!ctx||!audioOn)return;
   if(!force&&ctx.currentTime<check)return;
   check=ctx.currentTime+.065;
-  const quiet=run&&run.busy&&screen!=='heroes'&&run.mode!=='music';if(!!quiet!==paused){paused=!!quiet;mix()}
+  const quiet=run&&run.busy&&screen!=='heroes'&&screen!=='music';
+  const next=run&&!run.practice&&!run.room.clear&&run.room.kind!=='camp'&&screen!=='music'&&screen!=='home'?(run.boss?.rage?'climax':'battle'):'quiet';
+  if(!!quiet!==paused||next!==intensity){paused=!!quiet;intensity=next;mix()}
   if(levels.fx&&!document.hidden){if(!bank)decode('fx');if(!impactBank)decode('impact')}
+  if(levels.fx&&run&&!run.practice&&!document.hidden&&!responseBank)decode('response');
   want=zone();if(active?.name!==want)change(want);
+  // The final approach is a good time to prefetch just this guardian.
+  // A muted or data-saver session never downloads speculative music.
+  if(levels.music&&!document.hidden&&run?.exploring&&screen==='play'&&!navigator.connection?.saveData){
+   for(const i of Object.values(run.room.links)){
+    const q=run.rooms[i];
+    if(q?.kind==='boss'&&!q.clear&&active?.name===want)decode(crown(q))
+   }
+  }
   if(run&&screen==='play'&&run.exploring&&run.p.walk>0&&ctx.currentTime>=lastStep){
    fx(run.inPassage>=0?'bridge':'step');lastStep=ctx.currentTime+.248
   }
@@ -326,7 +428,11 @@ const Sound=(()=>{
     ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
     limiter=ctx.createDynamicsCompressor();
     limiter.threshold.value=-10;limiter.knee.value=8;limiter.ratio.value=8;limiter.attack.value=.002;limiter.release.value=.15;
-    limiter.connect(ctx.destination);master=bus(limiter,.75);music=bus(master,0);fxBus=bus(master,.6);
+    limiter.connect(ctx.destination);master=bus(limiter,.75);
+    if(ctx.createBiquadFilter){
+     mask=ctx.createBiquadFilter();mask.type='peaking';mask.frequency.value=2230;mask.Q.value=.91;mask.connect(master)
+    }
+    music=bus(mask||master,0);fxBus=bus(master,.6);
     mix()
    }
    if(ctx.state!=='running')ctx.resume().catch(()=>{});
@@ -356,15 +462,24 @@ const Sound=(()=>{
   if(!previewBus)return;
   ramp(previewBus.gain,0,.015);previewBus=null
  }
- function fx(name,layers=null,preview=false){
+ function fx(name,layers=null,preview=false,side=0){
   if(!ctx||!audioOn||document.hidden||!levels.fx)return;
+  const boss=run?.boss;
+  if(boss&&boss.hp>0){
+   if(name==='warn')name='danger'+boss.id;
+   if(name==='phase')name='turn'+boss.id;
+   if(name.startsWith('roar'))name='arrival'+boss.id
+  }
+  const danger=name.startsWith('danger')||['lastForge','lastFuse','lastHeat','lastEdge','jellyFuse'].includes(name);
+  const showpiece=/^(turn|arrival|yield)\d+$/.test(name);
+  if(!layers&&responseBank)layers=cues[name];
   if(!layers&&impactBank)layers=friendlyFX[name];
   if(!bank&&!layers){if(name==='click')menuClick();return}
-  if(!bank&&!impactBank)return;
+  if(!bank&&!impactBank&&!responseBank)return;
   const t=ctx.currentTime;
   if(name==='gateOut')name+=run?.floor??0;
   const tell=name.startsWith('tell');
-  const limit=name==='hitBody'?.048:name==='defeat'?.075:name.startsWith('shot:')?.025:tell?.44:({confirm:.07,foe:.104,kill:.068,boom:.104,edge:.081,warn:.16,beam:.122,slam:.13,combo:.35,mote:.17,critical:.091,box:.1,trapWarn:.31,arcRelay:.158})[name]||(name.startsWith('trap')?.14:.043);
+  const limit=danger?.178:name==='hitBody'?.052:name==='defeat'?.075:name.startsWith('shot:')?.025:tell?.44:({confirm:.07,foe:.104,kill:.068,boom:.104,edge:.081,warn:.16,beam:.122,slam:.13,combo:.35,mote:.17,critical:.091,box:.1,trapWarn:.31,arcRelay:.158})[name]||(name.startsWith('trap')?.14:.043);
   if(played[name]!=null&&t-played[name]<limit)return;
   // Only one tell at a time. A major warning always wins, including when
   // a smaller enemy planned its move earlier in the very same frame.
@@ -373,35 +488,43 @@ const Sound=(()=>{
    nextTell=t+.22;
    tellBus??=bus(fxBus);
    tellBus.gain.setValueAtTime(1,t)
-  }else if(name==='warn'||name==='beam'||name==='slam'||name==='trapWarn'||name.startsWith('roar')){
+  }else if(showpiece||danger||name==='warn'||name==='beam'||name==='slam'||name==='trapWarn'||name.startsWith('roar')){
    nextTell=t+.32;
    if(tellBus)ramp(tellBus.gain,0,.012)
   }
   played[name]=t;
   const arr=layers||voices[name];if(!arr?.length)return;
-  const featured=name.startsWith('skill')||name.startsWith('roar')||['hurt','phase','ascend','dead','warn','beam','deflect','riposte'].includes(name);
+  const featured=danger||showpiece||name==='defeatBoss'||name.startsWith('skill')||name.startsWith('roar')||['hurt','phase','ascend','dead','warn','beam','deflect','riposte'].includes(name);
   if(featured){
-   let n=music.gain,normal=levels.music*.009*(paused?.47:1);
-   ramp(n,normal*.46,.045);n.linearRampToValueAtTime(normal,t+.55)
+   let n=music.gain,normal=musicLevel();
+   duckUntil=t+(danger?.19:.13);
+   ramp(n,normal*(danger?.67:.54),.036);n.linearRampToValueAtTime(normal,t+(danger?.39:.47))
   }
   if(activeCount>32&&!featured&&name!=='trapWarn')return;
   // Tells neither draw a random number nor take a slot from ordinary FX.
-  const rand=tell?1:.969+Math.random()*.061;
+  const rand=tell||danger||showpiece||name.startsWith('defeat')?1:.975+Math.random()*.05;
+  const crowd=featured?1:(t<duckUntil?.76:1)*(activeCount>19?.68:activeCount>12?.83:1);
+  const place=side&&!preview&&ctx.createStereoPanner&&Math.abs(side)>.065&&activeCount<23;
+  const pan=place?ctx.createStereoPanner():null;
+  let spatialCount=0;
+  if(pan){pan.pan.value=clamp(side,-1,1)*.52;pan.connect(fxBus)}
   if(preview)previewBus??=bus(fxBus,.74);
   for(const [k,rate,level,at=0,dur=5] of arr){
-   const fresh=impactBank&&meta.impact[k];
-   const clip=fresh||bank&&meta.fx[ImpactVoices.fallback[k]||k];
+   const response=responseBank&&meta.response[k],fresh=impactBank&&meta.impact[k];
+   const clip=response||fresh||bank&&meta.fx[rescue[k]||ImpactVoices.fallback[k]||k];
    if(!clip)continue;
-   const amp=level*(['release','cleave','edge'].includes(name)?.54:1);
-   const [pos,len]=clip,s=ctx.createBufferSource(),g=bus(preview?previewBus:tell?tellBus:fxBus,amp);
-   s.buffer=fresh?impactBank:bank;const speed=rate*rand;
+   const amp=level*crowd*(['release','cleave','edge'].includes(name)?.54:1);
+   const [pos,len]=clip,s=ctx.createBufferSource(),g=bus(pan||(preview?previewBus:tell?tellBus:fxBus),amp);
+   if(pan)spatialCount++;
+   s.buffer=response?responseBank:fresh?impactBank:bank;const speed=rate*rand;
    s.playbackRate.value=speed;s.connect(g);
    const from=t+at,play=Math.min(len/speed,dur);
    g.gain.setValueAtTime(amp,from+play*.68);g.gain.linearRampToValueAtTime(0,from+play);
    if(tell)tellCount++;else activeCount++;
-   s.onended=()=>{if(tell)tellCount--;else activeCount--;s.disconnect();g.disconnect()};
+   s.onended=()=>{if(tell)tellCount--;else activeCount--;s.disconnect();g.disconnect();if(pan&&!--spatialCount)pan.disconnect()};
    s.start(from,pos);s.stop(from+play+.001)
   }
+  if(pan&&!spatialCount)pan.disconnect()
  }
  function load(){
   const old=storage.read('levels');
@@ -423,5 +546,15 @@ const Sound=(()=>{
  });
  document.addEventListener('change',e=>{if(e.target.dataset.mix==='fx')fx('sabre')});
  document.addEventListener('visibilitychange',()=>{mix();if(ctx&&document.hidden)ctx.suspend().catch(()=>{});else if(ctx)init()});
- return {init,fx,sync,ingest,shot(q,preview=false){fx((q.draw?'draw:':'shot:')+q.id+(q.alt?'b':''),q.draw?ShotVoices.windup(q.id,q.alt):ShotVoices.get(q.id,q.alt,q.step,q.power),preview)},contact(q){fx(q.death?BOSS_IDS.includes(q.id)?'defeatBoss':'defeat':q.crit?'critical':'hitBody',ImpactVoices.contact(q,!!impactBank))},ailment(k,preview=false){if(Object.hasOwn(weaponFeedback,k))fx(k,null,preview);else if(!preview)fx('state:'+k,ImpactVoices.state(k))},stopPreview,mix,pane,volume,load,levels,soundtrack,zone,audition(k){audition=k;init();sync(true)},reset(){volume('music',42);volume('fx',76)},get info(){return {key:active?.name,target:want,status:ctx?.state,voices:activeCount+tellCount,cues:Object.keys(voices).length,recent:Object.keys(played),missing:Object.keys(played).filter(k=>!voices[k]&&!/^(shot:|draw:|state:|hitBody$|defeat)/.test(k)),invalid:meta.fx?Object.values(voices).flat().filter(x=>!meta.fx[x[0]]).map(x=>x[0]):[],bank:!!bank,impact:!!impactBank,samples:Object.keys(meta.impact||{}).length,errors:[...errors],gain:master?.gain.value,bgm:music?.gain.value}}}
+ return {init,fx,sync,ingest,shot(q,preview=false){fx((q.draw?'draw:':'shot:')+q.id+(q.alt?'b':''),q.draw?ShotVoices.windup(q.id,q.alt):ShotVoices.get(q.id,q.alt,q.step,q.power),preview)},contact(q){
+   if(q.hatch&&q.death)return fx('young',null,false,q.side);
+   fx(q.death?BOSS_IDS.includes(q.id)?'defeatBoss':'defeat':q.crit?'critical':'hitBody',ImpactVoices.contact(q,!!impactBank),false,q.side)
+  },ailment(k,preview=false){if(Object.hasOwn(weaponFeedback,k))fx(k,null,preview);else if(!preview)fx('state:'+k,ImpactVoices.state(k))},stopPreview,mix,pane,volume,load,levels,soundtrack,zone,audition(k){
+   if(k&&errors.includes(k))retries.delete(k);
+   audition=k;init();sync(true)
+  },progress(key){
+   if(!audioOn||!levels.music||!ctx)return ['试听',0];
+   if(active?.name!==key)return [errors.includes(key)?'重试':'载入中',0];
+   return ['播放中',((ctx.currentTime-active.started)/active.duration)%1]
+  },reset(){volume('music',42);volume('fx',76)},get info(){return {key:active?.name,target:want,status:ctx?.state,voices:activeCount+tellCount,cues:Object.keys(voices).length,recent:Object.keys(played),missing:Object.keys(played).filter(k=>!voices[k]&&!/^(shot:|draw:|state:|hitBody$|defeat)/.test(k)),invalid:meta.fx?Object.values(voices).flat().filter(x=>!meta.fx[x[0]]).map(x=>x[0]):[],bank:!!bank,impact:!!impactBank,response:!!responseBank,custom:Object.keys(meta.response||{}).length,loaded:[...loaded.keys()],intensity,samples:Object.keys(meta.impact||{}).length,errors:[...errors],gain:master?.gain.value,bgm:music?.gain.value}}}
 })();
