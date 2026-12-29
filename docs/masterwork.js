@@ -2,8 +2,8 @@
 // Attack data is kept on the base weapon. Holding accumulates power in seconds.
 for(const [id,seconds] of [[6,.52],[16,.54],[22,.65],[25,.78],[45,1.05],[46,.8]])GUNS[id].charge=seconds;
 const FORMS={
- 47:{...GUNS[47],mode:'重炮',kind:'magma',dmg:94,delay:.72,mana:10,speed:494,alt:true,desc:'炮弹炸开，留下持续灼烧的熔岩。'},
- 48:{...GUNS[48],mode:'画卷',kind:'scroll',dmg:25,count:3,delay:.46,mana:5,speed:583,mag:true,alt:true,desc:'画卷射出三只墨燕，飞行中追踪目标。'},
+ 47:{...GUNS[47],mode:'重炮',kind:'magma',dmg:94,delay:.72,mana:10,speed:494,alt:true,desc:'炮弹炸开留下熔岩。速射命中五枪后，首炮追加一道贯穿消弹的熔流。'},
+ 48:{...GUNS[48],mode:'画卷',kind:'scroll',dmg:25,count:3,delay:.46,mana:5,speed:583,mag:true,alt:true,desc:'射出三只追踪墨燕。趁刀痕未散切到画卷，首轮再从刀痕飞出两只。'},
  49:{...GUNS[49],mode:'月蚀',kind:'eclipse',dmg:188,delay:.32,mana:16,speed:602,charge:.94,alt:true,color:'#c797ff',desc:'牵引敌群再引爆。本体满蓄能吸收至多 4 发敌弹，坍缩时化为追踪星反击。'}
 };
 GUNS[47].mode='速射';GUNS[48].mode='笔刃';GUNS[49].mode='日轮';
@@ -37,12 +37,26 @@ class Masterwork extends Archive{
  }
  switchForm(){
   if(!FORMS[this.held.id]||this.room.clear||this.busy||this.p.morph>0)return;
+  if(this.held.id===48&&!this.held.alt){
+   const stroke=this.blades.slice().reverse().find(s=>s.id===48&&!s.echo&&!s.dried&&s.end>this.time);
+   if(stroke){
+    // Fold the *actual* brushstroke once. The birds keep their perch when
+    // the wielder moves. No invisible bird can start behind a solid wall.
+    stroke.dried=true;
+    const perches=[1,5].map(i=>{
+     const q=stroke.parts[i],v={x:q.x2,y:q.y2};
+     return v.x>L+5&&v.x<R-5&&v.y>T+5&&v.y<B-5&&this.sight(stroke.base,v,5)?v:stroke.base
+    });
+    this.archiveField(stroke.base,'inkFold',8,2.5,{color:stroke.color,dmg:stroke.damage},1,{perches});
+    for(const v of perches)this.ring(v,stroke.color,26,.24)
+   }
+  }
   this.windup=null;this.held.alt=!this.held.alt;this.p.swing=null;
   this.p.morph=.24;this.p.wait=Math.max(this.p.wait,.096);this.p.chain=0;
   this.buffer.fire=0;
   this.ring(this.p,this.held.alt?'#cf8bff':'#ffcf70',59,.22);
   this.message(this.weapon.name+' · '+this.weapon.mode,.87);this.sound('morph');
-  this.notify('room')
+  this.notify('form')
  }
  chargeInput(input,dt){
   const w=this.weapon,p=this.p;
@@ -75,10 +89,10 @@ class Masterwork extends Archive{
   return true
  }
  shapeAttack(o,a,id,dmg,crit,echo,alt,amount){
-  const w=armOf(id,alt);
-  const fire=(angle,scale=1,r=5,life=2)=>{
-   const b=this.bullet(o,angle,w.speed,dmg*scale,r,echo?'#7afffd':alt?'#bb8cff':w.color,id,true,life);
-   Object.assign(b,{alt,echo,crit,charge:amount,origin:{x:o.x,y:o.y}});
+  const w=armOf(id,alt),shot=echo==='replay'?o.rec?.[o.idx]?.shot:this.frame?.shot;
+  const fire=(angle,scale=1,r=5,life=2,from=o)=>{
+   const b=this.bullet(from,angle,w.speed,dmg*scale,r,echo?'#7afffd':alt?'#bb8cff':w.color,id,true,life);
+   Object.assign(b,{alt,echo,crit,charge:amount,origin:{x:from.x,y:from.y}});
    return b
   };
   const full=!!w.charge&&amount>=.99;
@@ -89,10 +103,37 @@ class Masterwork extends Archive{
   let b;
   switch(id){
    case 47:
-    b=fire(a,1,alt?9:4,alt?1.16:1.57);if(alt)b.bounce=b.pierce=0;break;
-   case 48:
-    for(let i=-1;i<2;i++){b=fire(a+i*.47,1,5);b.seek=b.hunt=true}
+    b=fire(a,1,alt?9:4,alt?1.16:1.57);
+    if(alt){
+     b.bounce=b.pierce=0;
+     if(echo?shot?.id===47&&shot.vent:this.buffs.heat===5){
+      b.vent=true;b.color=echo?'#7afffd':'#ffda64';b.s*=1.18;
+      if(!echo){
+       this.buffs.heat=0;
+       if(shot?.id===47)shot.vent=true;
+       this.ring(o,b.color,73,.28);this.sound('release')
+      }
+     }
+    }
     break;
+   case 48:{
+    for(let i=-1;i<2;i++){b=fire(a+i*.47,1,5);b.seek=b.hunt=true}
+    const fold=!echo&&this.hazards.find(f=>f.kind==='inkFold'&&f.life>0);
+    let perches;
+    if(fold){
+     fold.life=0;perches=fold.perches;
+     if(shot?.id===48)shot.perches=perches.map(v=>({x:v.x-o.x,y:v.y-o.y}))
+    }else if(echo&&shot?.id===48&&shot.perches){
+     perches=shot.perches.map(v=>({x:o.x+v.x,y:o.y+v.y}))
+    }
+    for(const p of perches||[]){
+     const v=p.x>L+5&&p.x<R-5&&p.y>T+5&&p.y<B-5&&!this.collision(p.x,p.y,5)?p:o;
+     const target=this.nearest(v,880,null,true);
+     b=fire(target?angle(v,target):a,.72,5,1.7,v);
+     b.seek=b.hunt=b.foldedInk=true;b.color='#74faef';this.ring(v,b.color,29,.21)
+    }
+    break
+   }
    case 49:
     b=fire(a,1,alt?8+amount*6:5,alt?.93:1.52);
     if(alt)b.bounce=b.pierce=0;
@@ -105,12 +146,50 @@ class Masterwork extends Archive{
  }
  shapeHit(e,b){
   if(b.w===46){if(b.charge>=.99)this.freeze(e);else e.slow=1}
-  else if(b.w===47){e.fire=1.76;e.fireD=Math.max(e.fireD||0,b.alt?10:4)}
+  else if(b.w===47){
+   e.fire=1.76;e.fireD=Math.max(e.fireD||0,b.alt?10:4);
+   if(!b.alt&&!b.echo&&!b.stoked&&!this.room.clear){
+    b.stoked=true;
+    if(this.buffs.heat===5)return;
+    this.buffs.heat=(this.buffs.heat||0)+1;
+    if(this.buffs.heat===5){
+     this.ring(this.p,'#ffd966',46,.22);this.sound('nock');this.pop(this.p,'重炮就绪','#ffe482',15)
+    }
+   }
+  }
   else if(b.w===49&&!b.alt)this.link(b.origin,b,'#ffca46','laser')
+ }
+ moltenJet(b){
+  // The jet reaches past the impact in the shot's original direction.
+  // Stop at solid cover. Its flash and damage use exactly the same line.
+  const start=b.origin,dx=Math.cos(b.a),dy=Math.sin(b.a),range=dist(start,b)+369;
+  let length=0;
+  for(let j=6;j<=range;j+=6){
+   const x=start.x+dx*j,y=start.y+dy*j;
+   if(x<L||x>R||y<T||y>B||this.collision(x,y,5))break;
+   length=j
+  }
+  const end=archivePoint(start,b.a,length),r=21*this.area;
+  const touches=o=>{
+   const x=o.x-start.x,y=o.y-start.y,u=x*dx+y*dy;
+   return u>=-o.r&&u<=length+o.r&&Math.abs(x*dy-y*dx)<o.r+r&&this.sight(start,o,1)
+  };
+  this.archiveField(start,'moltenJet',r,.31,b,6,{a:b.a,length});
+  this.link(start,end,b.color,'laser');
+  if(!b.echo){
+   this.sound('burn');
+   for(const q of this.bullets)if(!q.friend&&q.life>0&&touches(q)){
+    q.life=0;this.sparks(q,b.color,4)
+   }
+  }
+  for(const e of this.foes)if(touches(e)){
+   this.damage(e,b.dmg*.55,false,start);e.fire=1.76;e.fireD=Math.max(e.fireD||0,10)
+  }
  }
  shapeEnd(b){
   if(this.room.clear)return;
   if(b.w===47&&b.alt){
+   if(b.vent)this.moltenJet(b);
    this.explode(b,b.dmg*.67,86);
    const a={x:b.x,y:b.y};
    this.mark(a,'slag',89*this.area,.89,'#f97a34',()=>this.ring(a,'#ff5825',72,.24));

@@ -55,7 +55,7 @@ function focusPanel(on){for(let el of [hud,$('#tools'),$('#title')])el.inert=on}
 function home(){
  screen='home';run=null;waitingCamp=null;plannedRooms=null;activePlay(false);veil.hidden=true;focusPanel(false);side=-1;clearInput();
  $('#menu .gold').innerHTML=ico('play')+(saved?'继续游戏':'开始游戏');Art.icons($('#menu'));
- $('#version').textContent='v2.5'+(record.win?'　通关 × '+record.win:'')
+ $('#version').textContent='v2.6'+(record.win?'　通关 × '+record.win:'')
 }
 function modal(type,title,html,style='',close=true){
  screen=type;veil.hidden=false;focusPanel(true);clearInput();
@@ -77,7 +77,7 @@ function guide(){
  <p class="info"><b>穿越星门</b>　每层有三个小关。清理两间战斗房，再击败守门精英或首领，出口处的星门就会亮起。点门或门牌，或靠近后${touch?'点互动键':'按 '+Controls.label('use')}，确认传送。同层首次传送回复 25% 魔力。首次跨层恢复 3 点生命，补满护盾和魔力。清场后可回到上一关，遗漏的宝箱还在原地。</p>
  <p class="info"><b>出发准备</b>　直接点营地摆设就会走过去。帐篷换英雄，武器架试用全部 ${GUNS.length} 把武器，餐桌选一次补给。点书台查看图鉴，点留声机听原声。</p>
  <p class="info"><b>蓄力与变形</b>　按住攻击蓄力，松手出招。拉满后还能移动和瞄准，开启自动开火则会蓄满即放。手持双形态武器时，战斗中${touch?'点「切换」':('按 '+Controls.label('use'))}变形。试武场里也能练习。</p>
- <p class="info"><b>首领演练</b>　从标题或试武场进入。点主、副武器可以预览招式，试试轻点、满蓄和切换形态。自由搭配英雄和技能，挑战九位首领。演练不影响冒险存档。</p>
+ <p class="info"><b>实战演练</b>　从标题或试武场进入。点主、副武器可预览招式。「敌群演练」有九组对手，按每波提示练习反击。点「跟随推荐」可以锁定配装。切到「首领演练」可单独挑战九位首领。演练不影响冒险存档。</p>
  <p class="info"><b>灵敏度与视野</b>　暂停后打开设置。在「触控布局」中拖动按键，单独调整大小和不透明度。移动和射击摇杆可分别选择固定或浮动中心，灵敏度也可单独设置。鼠标准星在 100% 时跟随指针。探索视野可调至 300%，战斗视野可调至 250%。手机建议先用默认值。</p>
  <p class="info"><b>战斗技巧</b>　开启自动开火后，遇到可攻击的敌人就会开火。近战的攻击部位可以打碎敌弹。用锤头迎击，或让飞剑拦住弹路。激光只能靠走位或闪避。标准模式连续 5 秒无伤开始回盾。</p>
  <p class="info"><b>共享魔力</b>　两把武器共用魔力。击杀、斩弹、停火都会回魔，${touch?'点主武器':'按 '+Controls.label('reload')}可立刻补充。近战、左轮和铁豆吹管无消耗。魔力不足时会射出弱一些的应急弹。</p>
@@ -94,6 +94,7 @@ function guide(){
 
 let volumeFilter='all',bookModes=new Set();
 function byType(w){
+ if(volumeFilter==='reworked')return REWORKED.includes(w.id);
  if(volumeFilter==='new')return w.id>=70;
  if(volumeFilter==='free')return !w.mana;
  if(volumeFilter==='blade')return !w.mag;
@@ -102,7 +103,7 @@ function byType(w){
  return volumeFilter==='all'||w.q===Number(volumeFilter)
 }
 function filterBar(arr){
- const entries=[['all','全部武器'],['new','本次新增 · 50'],...RARITY.map((v,i)=>[String(i),v]),['blade','近战斩弹'],['draw','蓄力武器'],['pair','双形态'],['free','零消耗']];
+ const entries=[['all','全部武器'],['reworked','招式改造 · '+REWORKED.length],['new','星门武器 · 50'],...RARITY.map((v,i)=>[String(i),v]),['blade','近战斩弹'],['draw','蓄力武器'],['pair','双形态'],['free','零消耗']];
  const menu=entries.map(([v,txt])=>`<option value="${v}" ${v===volumeFilter?'selected':''}>${txt}</option>`).join('');
  return `<div class="catalog-bar"><label><select aria-label="筛选武器" id="weapons-filter" style="color:${COLORS[volumeFilter]||'#b7f5ff'}">${menu}</select><small>${arr.length} 把</small></label>${btn('lootRules','掉落规则')}${btn('back','返回')}</div>`
 }
@@ -133,12 +134,18 @@ function armStats(w){
 function gearText(w){
  return '<b style="color:'+COLORS[w.q]+'">'+w.name+'</b><em>'+RARITY[w.q]+(w.mode?' · '+w.mode:'')+'</em><small>'+armStats(w)+'</small><span>'+w.desc+'</span>'
 }
+function tryEntry(o){
+ // The title catalog can open practice runs. Keep a live camp intact.
+ if(run||bookTab!==0&&bookTab!==2)return '';
+ const arm=bookTab===0,label=arm?'试招':'演练';
+ return `<button class="try-entry" data-go="${arm?'tryArm':'tryMob'}/${o.id}" aria-label="${o.name}${label}">${label}</button>`
+}
 function book(){
  let arr=[GUNS,TALENTS,FOES,COMPANIONS][bookTab];
  if(bookTab===2)arr=[...FOES.filter(f=>!ELITE_IDS.includes(f.id)&&!BOSS_IDS.includes(f.id)),...[...ELITE_IDS,...BOSS_IDS].map(i=>FOES[i])];
  if(bookTab===0)arr=arr.filter(byType).map(w=>armOf(w.id,bookModes.has(w.id)));
  modal('book','地牢图鉴',`<div class="tabs">${['武器 · '+GUNS.length,'强化 · '+TALENTS.length,'敌人 · '+FOES.length,'伙伴 · '+COMPANIONS.length].map((a,i)=>`<button class="${i===bookTab?'active':''}" data-go="tab/${i}">${a}</button>`).join('')}</div>
- ${bookTab===3?'<p class="minitext">靠近或攻击墙上发紫光的裂缝，进入密室。伙伴会跟随你直至本局结束。</p>':''}<div class="gallery">${arr.map(o=>`<div class="item">${bookTab===0?entryArt(o):bookTab===1?ico(o.icon):pic(bookTab===3?'pal':'mob',o.id)}<div>${bookTab===0?gearText(o):`<b style="color:${bookTab===2&&(ELITE_IDS.includes(o.id)||BOSS_IDS.includes(o.id))?'#ffba71':'#e7f8ff'}">${o.name}</b><small>${bookTab===3?THEMES[o.id]+' · ':bookTab===2&&o.style?THEMES[o.floor]+'首领 · '+o.style+'　':''}${o.desc}</small>`}</div></div>`).join('')}</div>
+ ${bookTab===3?'<p class="minitext">靠近或攻击墙上发紫光的裂缝，进入密室。伙伴会跟随你直至本局结束。</p>':''}<div class="gallery">${arr.map(o=>`<div class="item">${bookTab===0?entryArt(o):bookTab===1?ico(o.icon):pic(bookTab===3?'pal':'mob',o.id)}<div>${tryEntry(o)}${bookTab===0?gearText(o):`<b style="color:${bookTab===2&&(ELITE_IDS.includes(o.id)||BOSS_IDS.includes(o.id))?'#ffba71':'#e7f8ff'}">${o.name}</b><small>${bookTab===3?THEMES[o.id]+' · ':bookTab===2&&o.style?THEMES[o.floor]+'首领 · '+o.style+'　':''}${o.desc}</small>`}</div></div>`).join('')}</div>
  ${bookTab===0?filterBar(arr):'<div class="buttons">'+btn('back','返回')+'</div>'}`,'wide')
 }
 function notify(type,v){
@@ -146,6 +153,7 @@ function notify(type,v){
  if(type==='sound'){Sound.fx(v);return}
  if(type==='save'){saved=JSON.parse(v);storage.set('save',saved);return}
  if(type==='room'){Aim.reset();needsHUD=true;return}
+ if(type==='form'){needsHUD=true;return}
  if(type==='boss'){
   const f=FOES[v],history=record.hunts??={};
   history[f.floor]=[...(history[f.floor]||[]).filter(i=>i!==v),v].slice(-2);
@@ -228,7 +236,7 @@ function displayMode(m){
  }else if(m==='map'){mapFloor=sector(run.room);atlas()}
 }
 function back(){
- if(screen==='duelArms')return Arena.show();
+ if(screen==='duelArms')return Arena.leavePreview();
  if(screen==='duel')return Arena.exit();
  if(run?.duel&&['win','dead'].includes(screen))return Arena.show();
  if(screen==='settings')return Controls.backTo();
@@ -335,6 +343,7 @@ function clearInput(){
  for(let k in sticks){
   const el=$('#'+k),id=sticks[k].id;
   sticks[k]={};el.classList.remove('active','manual');el.querySelector('i').style.transform='';
+  el.style.removeProperty('--tx');el.style.removeProperty('--ty');
   if(id!=null&&el.hasPointerCapture(id))el.releasePointerCapture(id)
  }
 }
@@ -628,7 +637,7 @@ function updateHUD(){
   $('#bossbar b').style.width=Math.max(0,e.hp/e.max*100)+'%'
  }
  else if(run.duel){
-  $('#roomtitle').innerHTML='首领演练 · '+(run.hard?'逆潮':'标准')+'<small>'+FOES[r.bossId].name+'</small>'
+  $('#roomtitle').innerHTML=run.squad?run.squad.name+(run.hard?' · 逆潮':'')+'　'+run.wave+'/'+run.waves+'<small>'+run.squad.tips[run.wave-1]+'</small>':'首领演练 · '+(run.hard?'逆潮':'标准')+'<small>'+FOES[r.bossId].name+'</small>'
  }
  else if(run.practice){
   const span=run.rangeTime?Math.max(1,run.lastRange-run.rangeTime):1;
@@ -655,7 +664,7 @@ function updateHUD(){
   else if(!run.duel&&run.index===0&&!run.floor&&run.elapsed<6)tip=touch?'摇杆移动与射击　·　点「自动」连射':Controls.movement()+' 移动　·　'+key('fire')+' 射击　·　'+key('auto')+' 自动开火';
   else if(!run.duel&&run.index===0&&!run.floor&&run.elapsed<12)tip=touch?'按技能重演攻击，和分身打出合击':key('skill')+' 重演金色刻度上的攻击　·　'+key('dash')+' 闪避　·　'+key('swap')+' 换枪';
   else if(p.mana<w.mana)tip=p.focusCD<=0?(touch?'点主武器回魔':key('reload')+' 回魔'):'停火恢复魔力　·　近战和左轮无消耗';
-  else if(!w.mag&&run.elapsed<6)tip='近战可截弹　·　激光须闪避';
+  else if(!run.squad&&!w.mag&&run.elapsed<6)tip='近战可截弹　·　激光须闪避';
  }
  setText('#tip',tip);TouchLayout.fitHUD()
 }
@@ -690,8 +699,9 @@ function loop(now){
 }
 // Shared links open only a safe preview. Never abandon a live run on a hash change.
 function openPreviewLink(){
- if(screen!=='home'||!['#duel','#weapons','#new'].includes(location.hash))return;
- Arena.command('duel');
+ if(screen!=='home'||!['#duel','#weapons','#new','#hunt','#arms'].includes(location.hash))return;
+ Arena.command(['#hunt','#arms'].includes(location.hash)?'hunt':'duel');
+ if(location.hash==='#arms')Arena.command('fieldArms');
  if(location.hash==='#new')Arena.command('newArms');
  if(location.hash==='#weapons')Arena.command('duelArms',0)
 }

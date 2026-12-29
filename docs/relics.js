@@ -5,27 +5,28 @@ const RELICS=[
  ['钟摆刺剑',1,29,.24,0,'blade',1,783,'向前快速直刺。第三剑伸得更远，随后补刺一次。','#ffda73'],
  ['萤火瓶',1,11,.39,3,'bugs',3,469,'释放三只萤火虫，散开后追向目标。','#ecfd71'],
  ['风箱铳',1,16,.59,5,'bellows',5,574,'扇形风弹击退近敌，擦过的敌弹也会偏转。','#ffa358'],
- ['纸鸢扇',1,18,.46,4,'paper',3,471,'放出三只纸鹤。掠过目标后回转再击。','#ff9c9c'],
+ ['纸鸢扇',1,18,.46,4,'paper',3,521,'三只纸鹤来回都能伤敌，松手提前召回。返程各挡一发敌弹。','#ff9c9c'],
  ['极光线轴',2,51,.49,5,'pin',1,854,'锚钉在落点拉出电网，截断身后的追兵。','#54f2d5'],
- ['停时怀表',2,26,.33,4,'clock',1,704,'每第三针定住周围敌弹，再引爆所有时针。','#ffe593'],
+ ['停时怀表',2,26,.33,4,'clock',1,704,'第三针命中引爆时针，定住附近敌弹，最多让四发原路倒飞。','#ffe593'],
  ['暴食魔典',2,39,.42,4,'tome',1,633,'吞掉前方最多三发敌弹，每发变成一枚追踪咒文。','#d37aff'],
  ['冻海三叉戟',2,80,.49,0,'blade',1,525,'沿三路同时前刺。首次减速，短时间内再次刺中会冻结。','#7deaff'],
  ['蜂巢工坊',3,51,.79,9,'hive',1,557,'落地部署蜂巢，自动发射追踪蜂刺。最多两座。','#ffb434'],
  ['脉冲唱片',3,27,.58,7,'disc',1,492,'黑胶唱片来回弹射，每次命中激起环形音浪。','#fc74e5'],
- ['镜湖双铳',3,19,.24,3,'mirror',1,798,'两个镜像同时开火，光弹在目标处汇合。','#89eeff'],
+ ['镜湖双铳',3,19,.24,3,'mirror',1,798,'开火留下一面镜子。绕到侧翼，镜中的枪会从原位与你夹击。','#89eeff'],
  ['绯莲伞',3,53,.46,0,'blade',1,537,'开伞弹反，随后收伞前刺。挡到敌弹会强化这次反击。','#ff6786'],
  ['观星仪',4,28,.39,6,'stars',3,628,'召出三颗卫星，绕身一周后自动追敌。','#ffe898'],
  ['山海鲸炮',5,136,1.04,14,'whale',1,537,'鲸灵贯穿敌群，沿途依次喷出高压水柱。','#67e5ff'],
  ['万象骰子',4,70,.52,8,'dice',1,737,'奇数引雷，偶数爆炸，六点再掷。','#ff8adf'],
  ['断岳拳套',5,337,.32,0,'blade',1,680,'蓄力冲拳，沿途击退敌人。满蓄时拳锋爆发碎岩冲击。','#ff7443'],
  ['霜昼长弓',3,163,.19,9,'icebow',1,940,'轻射减速，满弦贯穿并冻结。沿箭路长出冰棱，稍后炸开。','#84eaff'],
- ['焰脊机铳',4,25,.116,2,'heater',1,804,'切换形态。在点燃敌人的速射与熔岩重炮间变形。','#ff8651'],
- ['墨潮笔刃',3,64,.48,0,'blade',1,748,'笔刃划出墨痕，原地再伤敌两次。可切换画卷追踪射击。','#76ffe2'],
+ ['焰脊机铳',4,25,.116,2,'heater',1,804,'速射点燃敌人。命中五枪预热，切到重炮，下一炮喷出贯穿熔流。','#ff8651'],
+ ['墨潮笔刃',3,64,.48,0,'blade',1,748,'笔刃在原地追击两次。趁墨痕未散切到画卷，首轮多飞两只墨燕。','#76ffe2'],
  ['日蚀天秤',5,51,.19,3,'sunshot',1,1004,'切换形态。日轮射线贯穿目标，月蚀蓄力牵引敌群。','#ffd14b']
 ];
 for(const [name,q,dmg,delay,mana,kind,count,speed,desc,color] of RELICS){
  const id=GUNS.length;GUNS.push({name,id,q,dmg,delay,mana,kind,count,speed,desc,color,mag:kind!=='blade'})
 }
+GUNS[33].power='27+9×2';
 Object.assign(BLADES,{
  30:{reach:111,half:1.25,hold:.112,color:'#ffda73',voice:'rapier'},
  37:{reach:121,half:1.38,hold:.163,color:'#75f7ff',voice:'trident'},
@@ -52,7 +53,13 @@ class Relics extends Battlecraft{
     }break;
    case 33:
     for(let j=-1;j<=1;j++){
-     b=fire(a+j*.21,.82,7);b.pierce+=8;b.returning=true;b.timeOut=.78
+     b=fire(a+j*.19,j?.5:1.5,7,2.1);b.pierce+=8;b.returning=true;b.timeOut=1.05;
+     // Follow the moving hand, not a copy of its launch point. A recorded
+     // fan listens to its recorded trigger and never to the player's input.
+     b.origin=o;b.wing=j;
+     const shot=echo==='replay'?o.rec?.[o.idx]?.shot:this.frame?.shot;
+     if(shot?.id===33)b.fanShot=shot;
+     b.manualRecall=!echo&&!!this.buffer.held
     }break;
    case 34:b=fire(a,1,6,.67);b.bounce=b.pierce=0;break;
    case 35:
@@ -72,14 +79,34 @@ class Relics extends Battlecraft{
    case 38:b=fire(a,1,7,.73);b.bounce=b.pierce=0;break;
    case 39:b=fire(a,1.44,9,2.35);b.bounce+=3;b.pierce+=8;b.record=true;break;
    case 40:{
-    const target=this.nearest(pos,969,null,true);
-    const len=target?dist(pos,target):264;
-    const v={x:pos.x+Math.cos(a)*len,y:pos.y+Math.sin(a)*len};
-    for(const j of [-1,1]){
-     let p={x:pos.x-j*Math.sin(a)*34,y:pos.y+j*Math.cos(a)*34};
-     if(p.x<=L||p.y<=T||p.x>=R||p.y>=B||!this.sight(o,p,6))p=pos;
-     this.ring(p,color,23,.17);b=fire(angle(p,v),1.04,5,1.7,p);b.mirror=j;b.pierce++
-    }break
+    // Each wielder has one stationary second barrel, including each echo.
+    // Walking to the other side of cover opens a second line of fire.
+    let lake=this.hazards.find(f=>f.kind==='lakeMirror'&&f.life>0&&f.owner===o);
+    if(!lake){
+     let slot=pos;
+     for(const side of [1,-1]){
+      const p=archivePoint(o,a+side*Math.PI/2,47);
+      if(p.x<=L+7||p.y<=T+7||p.x>=R-7||p.y>=B-7||!this.sight(o,p,6))continue;
+      slot=p;break
+     }
+     lake={...slot,kind:'lakeMirror',life:1.52,max:1.52,color,owner:o,echo:!!echo};
+     this.hazards.push(lake);this.ring(slot,color,33,.23)
+    }
+    let reach=Infinity;
+    // A nearer foe at the player's back must not pull the convergence
+    // point away from the aimed target.
+    const dx=Math.cos(a),dy=Math.sin(a);
+    for(const e of this.enemies){
+     if(e.hp<=0||e.shielded)continue;
+     const x=e.x-pos.x,y=e.y-pos.y,d=x*dx+y*dy;
+     if(d>0&&d<reach&&Math.abs(x*dy-y*dx)<e.r+8&&this.sight(pos,e,5))reach=d
+    }
+    let aim=archivePoint(pos,a,Math.min(969,reach===Infinity?330:reach));
+    if(!this.sight(lake,aim,5))aim=this.nearest(lake,969,null,true)||aim;
+    lake.a=dist(lake,aim)>4?angle(lake,aim):a;lake.last=this.time;
+    b=fire(a,1.04,5,1.7);b.mirror=-1;b.pierce++;
+    b=fire(lake.a,1.04,5,1.7,lake);b.mirror=1;b.pierce++;
+    break
    }
    case 42:
     for(let i=0;i<3;i++){
@@ -105,6 +132,23 @@ class Relics extends Battlecraft{
  relicTick(b,dt){
   b.t=(b.t||0)+dt;
   if(b.w===31&&b.t<.42)b.a+=dt*Math.cos(b.t*29)*2.3*b.turn;
+  if(b.w===33){
+   if(!b.back){
+    // A tiny minimum flight keeps a tap useful at point-blank range.
+    if(!b.echo&&this.buffer.held&&this.held.id===33)b.manualRecall=true;
+    if(!b.echo&&(this.held.id!==33||b.manualRecall&&!this.buffer.held))b.recalled=true;
+    if(b.t>=.15&&(b.recalled||b.fanShot?.recall<=b.t)){
+     b.timeOut=0;
+     if(b.recalled&&b.fanShot)b.fanShot.recall=b.t
+    }
+   }else if(!b.echo&&!b.folded){
+    for(const q of this.bullets){
+     if(q.friend||q.life<=0||dist(b,q)>18+q.r||!this.sight(b,q))continue;
+     q.life=0;b.folded=true;this.ring(b,'#ffb6b6',32,.18);this.sparks(b,b.color,5);
+     this.sound('edge');break
+    }
+   }
+  }
   if(b.w===39&&b.record&&b.t>.25){b.t=0;b.ignore=[]}
   if(b.w===43&&(b.geyser-=dt)<=0){
    b.geyser=.173;
@@ -122,7 +166,27 @@ class Relics extends Battlecraft{
   if(k===35){
    e.needles=Math.min(5,(e.needles||0)+1);
    if(b.stopper){
-    for(let q of this.bullets)if(!q.friend&&dist(q,e)<207)q.still=.84;
+    b.stopper=false;
+    const shots=[];
+    if(!b.echo){
+     for(const q of this.bullets){
+      if(q.friend||q.life<=0||q.still>0||dist(q,e)>=194||!this.sight(e,q))continue;
+      q.still=.84;
+      if(shots.length<4)shots.push(q)
+     }
+     // If a sword, skill or trap consumed a frozen shot in the meantime,
+     // it must never be resurrected by the clock.
+     this.mark(e,'rewind',194,.54,b.color,f=>{
+      let count=0;
+      for(const q of shots){
+       if(q.friend||q.life<=0||!this.bullets.includes(q))continue;
+       Object.assign(q,{friend:true,w:-4,dmg:b.dmg*.55,r:5,fragment:true,life:1.3,still:0,
+        a:q.a+Math.PI,s:492,color:'#ffe593',ignore:[],bounce:0,pierce:0,seek:false});
+       this.link(f,q,b.color);this.sparks(q,b.color,4);count++
+      }
+      if(count)this.sound('riposte')
+     },{shots})
+    }
     this.ring(e,'#ffe5ac',194,.38);
     for(let q of this.foes)if(q.needles){
      this.damage(q,q.needles*b.dmg*.81,false,b);q.needles=0;this.sparks(q,b.color)

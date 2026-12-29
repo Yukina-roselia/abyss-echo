@@ -13,19 +13,19 @@ const Bestiary=(()=>{
   ['盘根鹿灵',406,42,25,'精英 · 根须成对升起，留出中间的走道。离开花冠的落点，震地时可躲进内圈。',[
    ['rootAisle','根须夹道',.81],['thornCrown','棘冠绽放',.88],['oakPeal','林钟震荡',.84]
   ]],
-  ['铜甲轨车',107,58,19,'架起车铲时正面减伤。离开车轨，趁它刹车时打后背。卸矿时先避开两侧。',[
+  ['铜甲轨车',107,58,19,'架起车铲时正面减伤，挥刀或背射可破挡。避开轨道，卸矿时先离开两侧。',[
    ['oreCart','重载冲轨',.75],['oreDump','侧翻卸矿',.69]
   ]],
-  ['鼓风炉',91,44,19,'金弧护住炉门。绕到侧后躲开火扇，排气环的内圈安全。泄压后炉心暴露。',[
+  ['鼓风炉',91,44,19,'蓄力喷火时可用近战或背射破开炉门。排气环内圈安全，泄压后炉心暴露。',[
    ['stokeFire','鼓风喷焰',.63],['flueVent','高压排气',.78]
   ]],
-  ['碎岩机甲',588,48,28,'精英 · 双臂夹击时从两侧撤出。绕开钻头冲锋和延迟落石，趁重锤卡住时攻击。',[
+  ['碎岩机甲',588,48,28,'精英 · 举盾时近战或背射两次能破甲。双臂夹击时从侧面撤出，避开钻头冲锋后的落石。',[
    ['crusherBore','钻头碾压',.82],['viceGrip','碎岩钳击',.86],['pileDriver','打桩重锤',.83]
   ]],
   ['跃界狐',120,82,16,'金色落点亮起时移形，从新旧两处交叉射击。朝外侧移动，别追着残影跑。',[
    ['phaseFox','移形换位',.73],['tailDarts','星尾飞针',.58]
   ]],
-  ['缄星咏者',138,47,18,'蓝环亮起时集中攻击可打断吟唱。横移躲开光束，离开四枚星印的交点。',[
+  ['缄星咏者',138,47,18,'蓝环亮起四枚菱形时，集火可打断吟唱。横移躲开光束，离开四枚星印的交点。',[
    ['starChant','缄星咒',.96],['astralSeal','四曜刻印',.9]
   ]],
   ['星轨裁决者',1010,55,26,'精英 · 可击破蓝环打断星阵。换位后留意两处星弹，星环爆发后会失衡。',[
@@ -281,5 +281,19 @@ const Bestiary=(()=>{
    g.restore()
   }
  }
- return {moves,choose,spacing,steer,prepare,fire,endRush,hit,draw,touches}
+ // Mark the caster above the sprite. Unlike the eight dots of a safe
+ // pocket, these four tapered facets point inward at a breakable cast.
+ function facets(g,e,z){
+  g.save();g.translate(e.x,e.y);g.rotate(Math.PI/4);
+  g.lineJoin='round';
+  for(let i=0;i<4;i++){
+   g.rotate(half);g.save();g.translate(e.r+16,0);g.scale(z,z);
+   g.beginPath();g.moveTo(-6,0);g.lineTo(1,-5);g.lineTo(9,0);g.lineTo(1,5);g.closePath();
+   g.strokeStyle='#071b42';g.lineWidth=4;g.stroke();g.fillStyle='#53e7ff';g.fill();
+   g.beginPath();g.moveTo(-4,0);g.lineTo(1,-3);g.lineTo(6,0);g.lineTo(1,2);g.closePath();
+   g.fillStyle='#f0ffff';g.fill();g.restore()
+  }
+  g.restore()
+ }
+ return {moves,choose,spacing,steer,prepare,fire,endRush,hit,draw,touches,facets}
 })();

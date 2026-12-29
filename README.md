@@ -1,14 +1,52 @@
 # 深渊回响 · Echoes of the Abyss
 
-**[直接游玩](https://yukina-roselia.github.io/abyss-echo/?v=2.5)**　·　[手机扫码](media/play.png)　·　[下载离线版](https://github.com/Yukina-roselia/abyss-echo/archive/refs/heads/main.zip)
+**[直接游玩](https://yukina-roselia.github.io/abyss-echo/?v=2.6)**　·　[手机扫码](media/play.png)　·　[下载离线版](https://github.com/Yukina-roselia/abyss-echo/archive/refs/heads/main.zip)
 
 一款可以和三秒前的自己并肩战斗的像素地牢游戏。进入余火营地，挑选英雄，带上两把武器，沿石桥深入地牢。无需登录，电脑和手机都能打开。手机请横屏游玩。
 
-[![深渊回响标题画面](media/title.png)](https://yukina-roselia.github.io/abyss-echo/?v=2.5)
+[![深渊回响标题画面](media/title.png)](https://yukina-roselia.github.io/abyss-echo/?v=2.6)
+
+## v2.6　拆招与反击
+
+**[练习对付九组敌群](https://yukina-roselia.github.io/abyss-echo/?v=2.6#hunt)**　·　**[试用 18 把改造武器](https://yukina-roselia.github.io/abyss-echo/?v=2.6#arms)**
+
+[![九组敌群演练与推荐配装](media/hunt.png)](https://yukina-roselia.github.io/abyss-echo/?v=2.6#hunt)
+
+先试「雷火矿道」。等掘金者把蓝芯炸药扔到脚边，朝它挥动墨潮笔刃，炸药就会飞回敌群。趁墨痕还在，按 **F** 或点 **切换**，画卷的第一击会多飞出两只墨燕。
+
+| 演练 | 看哪里 | 试试这样反击 |
+|---|---|---|
+| 苔团伏击 | 苔团伏低身子 | 迎着跳扑挥刀，把它打回怪群。逐风刃截住箭后，下一刀能刺得更远。 |
+| 菌林护卫 | 法师牵出的青藤 | 近战斩断藤蔓，或用赤火弩点燃任意一端。 |
+| 棘冠围猎 | 领主的冲锋线 | 靠墙等它冲来，再横移，让它撞墙失衡。 |
+| 雷火矿道 | 炸药的蓝芯 | 近战把炸药打向敌人，留意背后的冲锋。 |
+| 铸城铁壁 | 敌人身前的金色盾弧 | 用锤头砸开防线，或绕到身后开火。 |
+| 熔炉重装 | 熔火骑士的重盾 | 连续两次近战或背射破盾。下一波留意钻头和落石。 |
+| 引光入阵 | 夜巡者的瞄准线 | 把追兵引到射线上再横移。激光能伤到敌人，刀挡不住。 |
+| 镜海伏雷 | 水母留下的紫色星雷 | 踩亮后闪开，把追兵留在圈里。 |
+| 群星审判 | 带四枚菱形的蓝环 | 集火打断吟唱，实心砸地区域要撤出。 |
+
+[![墨潮笔刃挥刀反投蓝芯炸药](media/counter.png)](https://yukina-roselia.github.io/abyss-echo/?v=2.6#hunt)
+
+从标题页的「实战演练」进入，每组有 2 或 3 波，覆盖全部 26 种普通和精英敌人。每波的应对提示在房间名下方。「跟随推荐」会随敌群更换两把武器，点一下就能固定配装。选错武器可以再换，重试和退出都不改冒险进度。
+
+标题页「地牢图鉴」收录 35 种敌人、120 把武器。点「演练」能找到相应对手，点「试招」能直接看武器出手。用「招式改造」筛选这次更新的 18 把武器。正式冒险中仍需开宝箱拾取武器。
+
+- **纸鸢扇**松手收回三只纸鹤，返程各挡一发敌弹。自动开火时也能手动召回。
+- **停时怀表**第三针命中会定住附近敌弹，最多让四发倒飞。
+- **冰封权杖**用两道冰锥夹击，冻住敌人后迅速换武器追击，碎冰会伤到附近敌人。
+- **焰脊机铳**先速射命中五枪，切重炮，下一炮追加一道能消弹的熔流。
+- **末星列车**穿过敌人后最多变轨两次，三节车厢沿轨追击，车尾喷汽清弹。
+
+重绘了 12 种小怪、5 种精英和 3 位首领。留意起手动作和 8 组新预警音。状态栏或摇杆挡住敌人时会暂时变淡。如果此时生命或护盾不满，角色脚下会显示简短的红蓝条。
+
+[20 种敌人的起手与反击图解](media/enemies.png)　·　[18 把武器招式图解](media/gear.png)
+
+[![末星列车在靶场变轨追击](media/refit.png)](https://yukina-roselia.github.io/abyss-echo/?v=2.6#arms)
 
 ## v2.5　九道星门
 
-**[试用 50 把新武器](https://yukina-roselia.github.io/abyss-echo/?v=2.5#new)**　·　[120 把武器图鉴](media/armory.png)　·　[开始冒险](https://yukina-roselia.github.io/abyss-echo/?v=2.5)
+**[试用 50 把新武器](https://yukina-roselia.github.io/abyss-echo/?v=2.6#new)**　·　[120 把武器图鉴](media/armory.png)　·　[开始冒险](https://yukina-roselia.github.io/abyss-echo/?v=2.6)
 
 从 **1-1** 打到 **3-3**。每小关有 5 或 6 个房间，主路沿途两场战斗，尽头是精英或首领。岔路可以找到宝箱、隐藏伙伴、商店、祭坛、试炼或锻炉。清完主路就能启动星门，也可以先折回去捡东西。门前能看下一关的地形和陷阱，确认后才传送，动画可跳过。
 
@@ -29,15 +67,15 @@
 
 ![六种地形与陷阱](media/landscapes.png)
 
-[![新增武器实战试招](media/new.png)](https://yukina-roselia.github.io/abyss-echo/?v=2.5#new)
+[![新增武器实战试招](media/new.png)](https://yukina-roselia.github.io/abyss-echo/?v=2.6#new)
 
-## 先试招，再挑战
+## 首领演练与试招
 
-**[武器试招](https://yukina-roselia.github.io/abyss-echo/?v=2.5#weapons)**　·　**[首领演练](https://yukina-roselia.github.io/abyss-echo/?v=2.5#duel)**
+**[武器试招](https://yukina-roselia.github.io/abyss-echo/?v=2.6#weapons)**　·　**[首领演练](https://yukina-roselia.github.io/abyss-echo/?v=2.6#duel)**
 
-打开「首领演练」，点主武器或副武器就能预览攻击。点画面可以暂停或继续。蓄力武器能对比轻点和满蓄，双形态武器可以选定出场形态。默认配装是流浪剑士、潮汐重锤和霜昼长弓。
+在「实战演练」里选择「首领演练」，点主武器或副武器就能预览攻击。点画面可以暂停或继续。蓄力武器能对比轻点和满蓄，双形态武器可以选定出场形态。默认配装是流浪剑士、潮汐重锤和霜昼长弓。
 
-[![九位首领和英雄配装](media/arena.png)](https://yukina-roselia.github.io/abyss-echo/?v=2.5#duel)
+[![九位首领和英雄配装](media/arena.png)](https://yukina-roselia.github.io/abyss-echo/?v=2.6#duel)
 
 | 试试这把 | 打法 |
 |---|---|
@@ -56,13 +94,13 @@
 | 发条弹弓 | 沿虚线瞄准墙壁，用两次反弹绕开掩体。 |
 | 日蚀天秤 | 切到月蚀形态，满蓄制造黑洞。黑洞最多吸收 4 发敌弹，坍缩时将它们变成追踪星。 |
 
-[![演练配装页和动态木靶演示](media/arms.png)](https://yukina-roselia.github.io/abyss-echo/?v=2.5#weapons)
+[![演练配装页和动态木靶演示](media/arms.png)](https://yukina-roselia.github.io/abyss-echo/?v=2.6#weapons)
 
 **29 把近战**各有攻击轨迹和拦弹时机，激光需要走位或闪避。**19 种蓄力攻击**手动按住可以保持满蓄，松手才出招。自动开火会蓄满即放，目标丢失时取消蓄力。换武器不会把尚未松手的一击打出去。
 
 霜术师的「凛冬结界」累计命中 3 次能恢复 1 格护盾，每个冰阵触发一次。机巧师可以躲在「双子炮台」之间的金线后方，金线每隔 0.52 秒可截住一发敌弹。激光仍会穿过金线。
 
-地牢里有 35 种敌人，其中包括 9 位首领，三层各有三位候选。正式冒险每层遇到一位，半血时先击破护卫，再利用破盾后的技能刷新追击。演练可直接选标准或逆潮难度，按所在层预置 3、7、11 项强化。可反复重试，不会更改冒险存档、战绩或解锁进度。
+地牢里有 35 种敌人，其中包括 9 位首领，三层各有三位候选。正式冒险每层遇到一位，半血时先击破护卫，再利用破盾后的技能刷新追击。首领演练可直接选标准或逆潮难度，按所在层预置 3、7、11 项强化。可反复重试，不会更改冒险存档、战绩或解锁进度。
 
 | 区域 | 候选首领 |
 |---|---|
@@ -110,4 +148,4 @@
 
 下载仓库并解压，用桌面浏览器打开 `docs/index.html` 即可离线游玩。也可以在仓库根目录执行 `python -m http.server 8000 --directory docs --bind 127.0.0.1`，访问 [本地游戏](http://127.0.0.1:8000/)。
 
-游戏使用原生 JavaScript、Canvas 和 Web Audio。GitHub Pages 直接发布 `main` 分支的 `docs` 目录，无需编译。游戏进度按房间记录在本机浏览器。不同网址、设备和浏览器各自保存，清理网站数据会删除存档。
+游戏使用原生 JavaScript、Canvas 和 Web Audio。GitHub Pages 直接发布 `main` 分支的 `docs` 目录，无需编译。游戏进度按房间记录在本机浏览器。GitHub 站和[备用站](https://abyss-echo.michaelraminezkg821.chatgpt.site/?v=2.6)各自存档。不同设备和浏览器也各自保存，清理网站数据会删除存档。

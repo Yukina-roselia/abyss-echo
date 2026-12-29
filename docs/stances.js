@@ -54,6 +54,7 @@ const Stances=(()=>{
  // Never count a late shockwave or the player's forward step as guaranteed.
  function autoRange(r){
   const {id,charge}=r.weapon;
+  if(id===1&&r.buffs.windward>r.time)return 175*r.area;
   if(id===81)return autoReach(id)*r.area;
   if(charge){
    const q=preview(r,id,1);
@@ -325,7 +326,12 @@ const Stances=(()=>{
   const tip=(len,dir=a,origin=o)=>along(origin,dir,len*z);
   const stroke=(role,len,width,mult=1,dir=a)=>line(s,role,o,tip(len,dir),width,mult);
   switch(id){
-   case 1:arc(s,'cut',o,a,third?121:99,third?1.95:1.49,third?1.55:1);break;
+   case 1:
+    if(s.accent){
+     arc(s,'cut',o,a,76,1.53,third?1.55:1);
+     stroke('windward',162,19,third?1.93:1.48)
+    }else arc(s,'cut',o,a,third?121:99,third?1.95:1.49,third?1.55:1);
+    break;
    case 6:{
     const {turns,reach,half}=s.draw,rotation=turns*f;
     s.stage=Math.min(turns-1,Math.floor(rotation));
@@ -552,7 +558,7 @@ const Stances=(()=>{
    }
   }
  }
- function fire(r,o,a,id,mult=1,crit=false,echo=false,third=false,power=1){
+ function fire(r,o,a,id,mult=1,crit=false,echo=false,third=false,power=1,accent=0){
   const w=GUNS[id],blade=BLADES[id],u=clamp(power,0,1);
   const start=r.time,end=start+duration(id,u,third);
   // A quick tap must still be useful while a full windup is worthwhile.
@@ -562,12 +568,12 @@ const Stances=(()=>{
   const primary=!echo||o!==r.p&&o.swing?.start!==start;
   if(primary)o.turns=(o.turns||0)+1;
   const flip=o.turns%2?1:-1;
-  const s={stance:true,id,o,base:pos(o),a,flip,start,end,echo,crit,third,power:u,stage:0,color,
+  const s={stance:true,id,accent,o,base:pos(o),a,flip,start,end,echo,crit,third,power:u,stage:0,color,
    area:r.area,range:300*r.area,damage,parasol:id===41?start+.214:0,parts:[],hits:new Map()};
   if(w.charge)s.draw=preview(r,id,u,o,a);
   if(id===75||id===79)s.lock=socket(r,o,a,52*r.area,(id===75?159:153)*r.area,38*r.area);
   if(id===67)s.swords=[];
-  if(primary)s.swing=o.swing={stance:true,id,a,flip,start,end,third,power:u,stage:0};
+  if(primary)s.swing=o.swing={stance:true,id,accent,a,flip,start,end,third,power:u,stage:0};
   s.contains=(q,extra=q.r||0)=>contains(r,s,q,extra);
   r.blades.push(s);
   if(!echo){

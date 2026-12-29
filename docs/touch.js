@@ -46,6 +46,7 @@
     if (!st.fixed) {
       const tx = limit(st.cx - st.homeX,-st.limitX,st.limitX);
       const ty = limit(st.cy - st.homeY,-st.limitY,st.limitY);
+      st.tx=tx;st.ty=ty;
       pad.style.setProperty('--tx',tx+'px');
       pad.style.setProperty('--ty',ty+'px');
     }

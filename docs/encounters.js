@@ -18,7 +18,7 @@ const ROUTINES=[
  [['orbit','prism','fold','nova','seed','eclipse','comets'],['eclipse','comets','nova','seed','prism','orbit','fold']]
 ];
 const MOVES={
- pounce:['跳扑',.34], thorns:['毒刺',.38], bow:['追风连矢',.47], volley:['散射',.42],
+ pounce:['跳扑',.42], thorns:['毒刺',.38], bow:['追风连矢',.47], volley:['散射',.42],
  swoop:['俯冲',.37], wings:['翼刃',.33], spores:['毒孢',.43], sporeshell:['毒蕈',.29],
  charge:['熔火突进',.47], spit:['熔火双扇',.39], row:['连环雷',.33], cluster:['三角雷阵',.31],
  burst:['火球环',.46], flare:['火扇',.43], rock:['碎地',.44], crush:['重砸',.59],
@@ -40,6 +40,12 @@ const radialAngles=n=>Array.from({length:n},(_,i)=>TAU*i/n);
 const toward=(o,a,d)=>({x:o.x+Math.cos(a)*d,y:o.y+Math.sin(a)*d});
 const onFloor=(o,r)=>({x:clamp(o.x,L+r,R-r),y:clamp(o.y,T+r,B-r)});
 const flyingFoe=id=>id===2||id===6||id===14||id===17||id===21||id===24||id===25||id===32||id===34;
+// One recognisable lead-in per response. The first room teaches the
+// difference between an archer drawing at range and a lunging moss ball.
+const FOE_TELLS={
+ pounce:'tellPounce',bow:'tellBow',crossbow:'tellBow',bowBash:'tellBash',sprigBond:'tellBond',
+ charge:'tellCharge',powderDrop:'tellDrop',lunge:'tellLunge',driftTrap:'tellTrap'
+};
 
 class EncounterRun extends Run{
  startWave(){
@@ -66,6 +72,7 @@ class EncounterRun extends Run{
  damage(e,d,crit=false,source=null,dot=false){
   if(e.hp<=0||e.shielded)return;
   if(e.stagger>0)d*=1.3;
+  if(Counterplay.active(this,e))d*=Counterplay.hit(this,e,source,crit,dot);
   if(e.plan?.guard&&e.wait>0&&source&&!dot&&Math.cos(angle(e,source)-e.aim)>.2){
    d*=.53;
    if(!(e.blockAt>this.time)){
@@ -101,6 +108,11 @@ class EncounterRun extends Run{
   if(this.room.kind==='boss'&&this.boss?.hp<=0)return;
   super.hurt(o)
  }
+ tickHazards(dt){
+  // Sample live attack shapes before the fuse or laser timer advances.
+  if(!this.room.clear&&this.room.kind!=='boss')Counterplay.step(this,dt);
+  super.tickHazards(dt)
+ }
  // Lead only the first portion of a steady walk. The target is immutable
  // once a warning appears, even if the player dashes or reverses.
  lead(goal,amount){
@@ -113,7 +125,7 @@ class EncounterRun extends Run{
   const n=e.pattern+e.first,odd=n%2,cycle=(...moves)=>moves[n%moves.length];
   if(e.boss)return Dominion.choose(this,e,p,d,los);
   if(e.id>=26)return Bestiary.choose(this,e,p,d,los);
-  const tactic=Tactics.choose(this,e,p,d,los);
+  const tactic=Counterplay.choose(this,e,d,los)||Tactics.choose(this,e,p,d,los);
   if(tactic)return tactic;
   switch(e.id){
    case 0:return odd&&d<355&&los?'thorns':d<188&&los?'pounce':'';
@@ -165,7 +177,11 @@ class EncounterRun extends Run{
   e.wait=e.duration=repeat?.38:seconds;
   const fan=(n,spacing,speed)=>{m.angles=arcAngles(n,spacing);m.speed=speed};
   const ring=(n,speed)=>{m.angles=radialAngles(n);m.speed=speed};
-  const rush=(range,speed)=>{m.length=this.lane(e,a,Math.min(range,d+(e.boss?147:69)));m.speed=speed};
+  const rush=(range,speed)=>{
+   const reach=Math.min(range,d+(e.boss?147:69));
+   m.length=this.lane(e,a,reach);m.speed=speed;
+   if(m.length<reach&&[4,8,19].includes(e.id)&&Counterplay.active(this,e))m.crash=toward(e,a,m.length+3)
+  };
   const zone=(radius,hole=0)=>{
    m.radius=radius;m.hole=hole;
    if(e.boss&&hole)m.spikes=radialAngles(e.rage?20:16)
@@ -214,6 +230,7 @@ class EncounterRun extends Run{
    case 'nova':zone(377,158);break
   }
   (e.boss?Dominion:e.id>=26?Bestiary:Tactics).prepare(this,e,m,a,d,p);
+  if(Counterplay.active(this,e))Counterplay.prepare(this,e,m,d);
   if(this.hard&&(e.boss||e.elite)&&(m.radius||m.length)){
    m.heavy=true;e.moveName='重击 ×2 · '+name;
    e.wait=e.duration=seconds+.11;
@@ -223,7 +240,8 @@ class EncounterRun extends Run{
    const points=[1,-1].map(side=>onFloor(toward(pos,a+side*Math.PI*.5,offset),50));
    m.label=points.sort((x,y)=>dist(y,p)-dist(x,p))[0]
   }
-  if(m.beams||e.boss||e.elite&&m.length||m.heavy)this.sound('warn')
+  if(m.beams||e.boss||e.elite&&m.length||m.heavy)this.sound('warn');
+  else if(FOE_TELLS[key]&&!e.elite&&Counterplay.active(this,e))this.sound(FOE_TELLS[key])
  }
  // Stagger, phase changes and death interrupt chained attacks. Telegraphs
  // for environmental effects already placed on the ground remain independent.
@@ -240,17 +258,22 @@ class EncounterRun extends Run{
   }
   this.sound('foe')
  }
- opening(e,seconds){
+ opening(e,seconds,voice='ward'){
   e.sequence++;e.stagger=seconds;e.cd=.14;e.moveName='失衡';
-  this.ring(e,'#ffe072',e.r+28,.36);this.sound('ward')
+  this.ring(e,'#ffe072',e.r+28,.36);this.sound(voice)
  }
  // Spaced, time-offset marks are dodgeable by walking. Follow-up marks lock
  // a fresh position only when their own visible countdown begins.
- fall(o,r,time){
-  if(o.x>=L&&o.x<=R&&o.y>=T&&o.y<=B)this.bomb(o.x,o.y,r,time)
+ fall(o,r,time,fuse=false){
+  if(!(o.x>=L&&o.x<=R&&o.y>=T&&o.y<=B))return;
+  const blueFuse=fuse&&this.room.kind!=='boss';
+  // A blue core needs enough clearance for both its icon and a blade.
+  if(blueFuse&&this.collision(o.x,o.y,10))return;
+  this.bomb(o.x,o.y,r,time);
+  if(blueFuse)this.hazards.at(-1).blueFuse=true
  }
- lineFall(o,a,n,gap,r,delay,interval=.1){
-  for(let i=-n;i<=n;i++)this.fall(toward(o,a,i*gap),r,delay+Math.abs(i)*interval)
+ lineFall(o,a,n,gap,r,delay,interval=.1,fuse=false){
+  for(let i=-n;i<=n;i++)this.fall(toward(o,a,i*gap),r,delay+Math.abs(i)*interval,fuse)
  }
  pursuit(e,n,r,gap,delay){
   for(let i=0;i<n;i++)this.follow(e,gap*i,()=>this.fall(this.enemyGoal(e),r,delay))
@@ -310,13 +333,14 @@ class EncounterRun extends Run{
    return
   }
   if(m.angles)this.salvo(e,a,m.angles,m.speed);
-  if(m.beams)for(const offset of m.beams)this.cut(e,a+offset,1,10,false,'#ff527d');
+  if(m.beams)for(const offset of m.beams)Counterplay.beam(this,e,m,e,a+offset);
   if(m.radius)this.waveHit(e,m);
+  if(Counterplay.release(this,e,m))return;
   if((e.boss?Dominion:e.id>=26?Bestiary:Tactics).fire(this,e,m))return;
   const next=(dt,offsets,velocity,turn=0)=>this.follow(e,dt,()=>this.salvo(e,a+turn,offsets,velocity));
   const fan=(dt,n,spacing,speed)=>next(dt,arcAngles(n,spacing),speed);
   const ring=(dt,n,speed,turn=0)=>next(dt,radialAngles(n),speed,turn);
-  const radial=(n,r,s,delay)=>{for(const t of radialAngles(n))this.fall(toward(goal,a+t,r),s,delay)};
+  const radial=(n,r,s,delay,fuse=false)=>{for(const t of radialAngles(n))this.fall(toward(goal,a+t,r),s,delay,fuse)};
   const across=a+Math.PI/2;
   switch(key){
    case 'bow':fan(.21,1,0,380);break;
@@ -324,8 +348,8 @@ class EncounterRun extends Run{
    case 'spores':fan(.25,2,.36,246);break;
    case 'sporeshell':this.lineFall(goal,across,1,105,42,.84);break;
    case 'spit':fan(.24,3,.24,261);break;
-   case 'row':this.lineFall(goal,across,1,115,52,.82);break;
-   case 'cluster':this.fall(goal,49,.86);radial(3,112,41,1.11);break;
+   case 'row':this.lineFall(goal,across,1,115,52,.82,.1,true);break;
+   case 'cluster':this.fall(goal,49,.86,true);radial(3,112,41,1.11,true);break;
    case 'burst':if(e.guard||hot)ring(.36,9,211,Math.PI/9);break;
    case 'flare':fan(.29,4,.22,255);break;
    case 'rock':this.lineFall(goal,a,2,91,44,.73);break;
@@ -394,8 +418,16 @@ class EncounterRun extends Run{
  endRush(e){
   const m=e.rush;
   e.burst=0;e.rush=null;e.backstep=.17;
+  if(m.retreat){e.backstep=0;return}
   if(e.boss&&Dominion.endRush(this,e,m))return;
   if(e.id>=26&&Bestiary.endRush(this,e,m))return;
+  const wall=m.crash;
+  if(wall&&dist(e,wall)<22&&(wall.x<L+e.r||wall.x>R-e.r||wall.y<T+e.r||wall.y>B-e.r||this.collision(wall.x,wall.y,e.r))){
+   // A crate destroyed during the wind-up cannot stun a charging enemy.
+   e.backstep=0;this.opening(e,e.elite?1.14:.92,'slam');
+   this.pop(e,'撞晕','#ffe181',16);this.sparks(toward(e,m.a,e.r),'#ffd894',12,184);
+   return
+  }
   if(m.key==='lunge'&&!m.repeat){
    e.backstep=0;this.telegraph(e,'lunge',true);return
   }
@@ -462,7 +494,7 @@ class EncounterRun extends Run{
    return
   }
   if(e.ice>0&&!e.boss)return;
-  const t=e.slow>0?dt*(e.boss?.8:.55):dt,heavy=e.rush?.heavy;
+  const t=e.slow>0?dt*(e.boss?.8:.55):dt,heavy=e.rush?.heavy,leaping=e.rush?.retreat;
   if(e.burst>0){
    const stride=e.v*Math.min(e.burst,t);
    this.move(e,Math.cos(e.aim)*stride,Math.sin(e.aim)*stride,fly);
@@ -485,7 +517,7 @@ class EncounterRun extends Run{
    }
    if(!e.plan)this.reposition(e,p,d,los,t)
   }
-  if(dist(this.p,e)<this.p.r+e.r-2)this.contact(e,heavy)
+  if(!leaping&&!e.rush?.retreat&&dist(this.p,e)<this.p.r+e.r-2)this.contact(e,heavy)
  }
 }
 
@@ -507,6 +539,7 @@ function drawThreats(g,r,t,{circle,line,scene}){
   }
  };
  g.save();g.lineCap='round';
+ Counterplay.draw(g,r,t,line,circle);
  for(const o of r.hazards)if(o.kind==='tide'){
   const progress=1-o.life/o.max;
   for(const q of o.lanes)stripe(q,o.a,o.a?ROOM_H:ROOM_W,o.r*2,progress,'#ff4f8a')
@@ -531,7 +564,7 @@ function drawThreats(g,r,t,{circle,line,scene}){
   }
   if(m.beams)for(const offset of m.beams)stripe(e,m.a+offset,Math.hypot(ROOM_W,ROOM_H),20,progress,'#ff517f');
   if(m.echoes)Tactics.draw(g,m,progress,line,circle,stripe);
-  if(e.id>=26)Bestiary.draw(g,e,m,progress,line,circle,stripe);
+  if(e.id>=26||m.sweep)Bestiary.draw(g,e,m,progress,line,circle,stripe);
   if(m.angles){
    const len=m.key==='bow'?580:e.boss?127:e.elite?91:68;
    for(const offset of m.angles){

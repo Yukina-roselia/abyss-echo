@@ -9,6 +9,16 @@ const Sound=(()=>{
  const levels={music:42,fx:76};
  const voices={
   // Sample, rate, gain, delay, max length. Transients precede their tails.
+  quickdraw:[['nick',1.08,.35],['punch',1.46,.51,.029],['glass',1.73,.24,.07,.14]],
+  jackpot:[['lever',2,.3],['cannon',1.66,.43,.022,.27],['crystal',1.43,.36,.09,.27]],
+  piledrive:[['smash',.88,.53],['drum',.79,.44,.026,.21]],
+  cloudburst:[['rift',1.67,.29,0,.15],['nick',1.33,.18,.041,.15]],
+  hailstone:[['glass',.82,.46],['tear',1.35,.44,.033],['glass',1.28,.31,.074,.29]],
+  livewire:[['nick',.83,.36],['rift',1.32,.28,.029,.17],['nick',1.56,.21,.103,.13]],
+  firecord:[['tear',1.6,.33],['bang',.83,.25,.04,.17]],
+  retrace:[['wisp',2.05,.32,0,.19],['orb',1.88,.31,.05,.23]],
+  ghostshot:[['charge',1.48,.28,0,.34],['laser',2.27,.27,.038,.26]],
+  windward:[['sword',1.28,.36],['crystal',1.72,.27,.055,.18]],
   slug:[['bang',1.24,.66],['punch',1.2,.44,.012]],shot:[['thump',.85,.81],['cannon',1.7,.39,.01,.54],['lever',1.7,.22,.23,.16]],
   rapid:[['bang',1.89,.44],['drum',1.55,.26,.012,.114]],rivet:[['click',.67,.53],['nick',.92,.5,.014]],
   frost:[['glass',1.35,.44],['orb',1.67,.59]],shock:[['smash',1.5,.46],['rift',1.44,.56,.02]],
@@ -40,6 +50,16 @@ const Sound=(()=>{
   confirm:[['nick',1.6,.21,0,.098]],critical:[['glass',1.7,.35,0,.18],['click',1.34,.48]],
   kill:[['break',1.38,.43,0,.29]],box:[['break',.95,.42]],boom:[['cannon',1,.52,0,.88]],
   foe:[['orb',1.76,.25]],dash:[['wind',.87,.72],['void',2.7,.21,.021,.24]],
+  // Short, fixed-pitch action cues. Elastic pop, drawn string, two wooden
+  // knocks, unfurling leaves, growl, fuse latch, crossed blades, star chime.
+  tellPounce:[['drum',1.75,.19,0,.1],['orb',2.48,.21,.046,.129]],
+  tellBow:[['wood',1.56,.18,0,.126],['whip',.92,.26,.068,.13]],
+  tellBash:[['wood',1.98,.21,0,.099],['wood',1.21,.2,.084,.125]],
+  tellBond:[['crystal',1.38,.32,0,.16],['wisp',2.27,.18,.019,.2]],
+  tellCharge:[['growl',1.58,.17,0,.182],['thump',1.23,.2,.084,.118]],
+  tellDrop:[['click',.79,.38],['lever',1.92,.25,.014,.133],['click',1.48,.38,.145]],
+  tellLunge:[['sword',1.87,.17,0,.11],['sword',1.13,.18,.078,.136]],
+  tellTrap:[['laser',2.14,.21,0,.092],['crystal',.86,.29,.068,.15]],
   warn:[['charge',2.87,.26,0,.32],['orb',1.4,.39,.054]],beam:[['rift',.99,.37],['beam',2.12,.18,0,.29]],
   roar0:[['growl',.79,.63],['wood',.7,.33,.11]],roar1:[['boom',.71,.63],['growl',.66,.43,.21]],roar2:[['wisp',.8,.58],['void',.73,.46,.3]],
   // Boss entrances also signal the return from their ward phase.
@@ -191,7 +211,7 @@ const Sound=(()=>{
   if(loaded.has(k)||pending.has(k))return;
   if(!encoded[k]){
    const s=document.createElement('script');
-   pending.add(k);s.src='score-'+k+'.js?v=2.5';s.async=true;
+   pending.add(k);s.src='score-'+k+'.js?v=2.6';s.async=true;
    s.onerror=()=>fail(k);s.onload=()=>{pending.delete(k);if(encoded[k])decode(k);s.remove()};
    document.head.append(s);return
   }
@@ -270,13 +290,25 @@ const Sound=(()=>{
    sync(true)
   }catch(e){if(!errors.includes('context'))errors.push('context')}
  }
- let activeCount=0;
+ let activeCount=0,tellCount=0,tellBus,nextTell=0;
  function fx(name){
   if(!ctx||!bank||!audioOn||document.hidden||!levels.fx)return;
   const t=ctx.currentTime;
   if(name==='gateOut')name+=run?.floor??0;
-  const limit=({confirm:.07,foe:.104,kill:.068,boom:.104,edge:.081,warn:.16,beam:.122,slam:.13,combo:.35,mote:.17,critical:.091,box:.1,trapWarn:.31})[name]||(name.startsWith('trap')?.14:.043);
+  const tell=name.startsWith('tell');
+  const limit=tell?.44:({confirm:.07,foe:.104,kill:.068,boom:.104,edge:.081,warn:.16,beam:.122,slam:.13,combo:.35,mote:.17,critical:.091,box:.1,trapWarn:.31})[name]||(name.startsWith('trap')?.14:.043);
   if(played[name]!=null&&t-played[name]<limit)return;
+  // Only one tell at a time. A major warning always wins, including when
+  // a smaller enemy planned its move earlier in the very same frame.
+  if(tell){
+   if(t<nextTell||activeCount>23)return;
+   nextTell=t+.22;
+   tellBus??=bus(fxBus);
+   tellBus.gain.setValueAtTime(1,t)
+  }else if(name==='warn'||name==='beam'||name==='slam'||name==='trapWarn'||name.startsWith('roar')){
+   nextTell=t+.32;
+   if(tellBus)ramp(tellBus.gain,0,.012)
+  }
   played[name]=t;
   const arr=voices[name];if(!arr)return;
   const featured=name.startsWith('skill')||name.startsWith('roar')||['hurt','phase','ascend','dead','warn','beam','deflect','riposte'].includes(name);
@@ -285,14 +317,16 @@ const Sound=(()=>{
    ramp(n,normal*.46,.045);n.linearRampToValueAtTime(normal,t+.55)
   }
   if(activeCount>32&&!featured&&name!=='trapWarn')return;
-  const rand=.969+Math.random()*.061;
+  // Tells neither draw a random number nor take a slot from ordinary FX.
+  const rand=tell?1:.969+Math.random()*.061;
   for(const [k,rate,amp,at=0,dur=5] of arr){
-   const [pos,len]=meta.fx[k],s=ctx.createBufferSource(),g=bus(fxBus,amp);
+   const [pos,len]=meta.fx[k],s=ctx.createBufferSource(),g=bus(tell?tellBus:fxBus,amp);
    s.buffer=bank;const speed=rate*rand;
    s.playbackRate.value=speed;s.connect(g);
    const from=t+at,play=Math.min(len/speed,dur);
    g.gain.setValueAtTime(amp,from+play*.68);g.gain.linearRampToValueAtTime(0,from+play);
-   activeCount++;s.onended=()=>{activeCount--;s.disconnect();g.disconnect()};
+   if(tell)tellCount++;else activeCount++;
+   s.onended=()=>{if(tell)tellCount--;else activeCount--;s.disconnect();g.disconnect()};
    s.start(from,pos);s.stop(from+play+.001)
   }
  }
@@ -316,5 +350,5 @@ const Sound=(()=>{
  });
  document.addEventListener('change',e=>{if(e.target.dataset.mix==='fx')fx('sabre')});
  document.addEventListener('visibilitychange',()=>{mix();if(ctx&&document.hidden)ctx.suspend().catch(()=>{});else if(ctx)init()});
- return {init,fx,sync,ingest,mix,pane,volume,load,levels,soundtrack,zone,audition(k){audition=k;init();sync(true)},reset(){volume('music',42);volume('fx',76)},get info(){return {key:active?.name,target:want,status:ctx?.state,voices:activeCount,cues:Object.keys(voices).length,recent:Object.keys(played),missing:Object.keys(played).filter(k=>!voices[k]),invalid:meta.fx?Object.values(voices).flat().filter(x=>!meta.fx[x[0]]).map(x=>x[0]):[],bank:!!bank,errors:[...errors],gain:master?.gain.value,bgm:music?.gain.value}}}
+ return {init,fx,sync,ingest,mix,pane,volume,load,levels,soundtrack,zone,audition(k){audition=k;init();sync(true)},reset(){volume('music',42);volume('fx',76)},get info(){return {key:active?.name,target:want,status:ctx?.state,voices:activeCount+tellCount,cues:Object.keys(voices).length,recent:Object.keys(played),missing:Object.keys(played).filter(k=>!voices[k]),invalid:meta.fx?Object.values(voices).flat().filter(x=>!meta.fx[x[0]]).map(x=>x[0]):[],bank:!!bank,errors:[...errors],gain:master?.gain.value,bgm:music?.gain.value}}}
 })();

@@ -94,37 +94,71 @@ const Aim=(()=>{
   if(r.windup?.held&&(rawFire||j))fire=true;
   return {...input,auto:automatic,lockTarget:selected,aim:dir,fire,ground:mode==='mouse'?m:null,heldFire:!!(rawFire||j),manual:!!right.manual||pointer.used&&pointer.fire}
  }
- // Fade only the controls that cover the hero or an incoming shot. Cache
- // their outlines while the camera is fixed to avoid a layout read per shot.
+ // While combat locks the camera, measure fixed controls only on a HUD
+ // change. Use the visible body (including a flying enemy's head), not
+ // the floor contact point, when looking for a hidden attack wind-up.
+ const tape=document.getElementById('memory-track'),tip=document.getElementById('tip');
+ const bossbar=document.getElementById('bossbar'),loot=document.getElementById('loot');
+ const vitals=document.getElementById('vitals'),reserveBars=document.getElementById('reserve-bars');
  let coverage=[],coverKey='',lastRun=null;
  function clearCover(){
   for(const {el} of coverage)el.classList.remove('fade-danger');
-  coverage=[];coverKey='';lastRun=null
+  coverage=[];coverKey='';lastRun=null;reserveBars.hidden=true
  }
  function showThreats(r,now,hero){
   if(r.room.clear||r.practice){if(coverage.length)clearCover();return}
   const cam=Paint.camera;
-  const stamp=[cam.w,cam.h,r.age,r.held.id,!!r.boss,touch,root.classList.contains('arranged')].join('|');
+  const stamp=[cam.w,cam.h,r.age,r.wave,r.held.id,!!r.held.alt,tape.hidden,bossbar.hidden,loot.hidden,tip.textContent,touch,root.classList.contains('arranged')].join('|');
   if(coverKey!==stamp||lastRun!==r){
    clearCover();coverKey=stamp;lastRun=r;
-   for(const el of document.querySelectorAll('#hud .action,#move,#aim,#gun,#reserve,#auto,#memory-track,#minimap,#vitals,#loot')){
+   for(const el of document.querySelectorAll('#hud .action,#move,#aim,#gun,#reserve,#auto,#memory-track,#minimap,#vitals,#loot,#roomtitle,#bossbar,#tip')){
     const b=el.getBoundingClientRect();
-    if(b.width&&b.height)coverage.push({el,b,until:0})
+    if(!b.width||!b.height)continue;
+    const pad=el.id==='aim'||el.id==='move'?el.id:null;
+    const home=pad&&sticks[pad].id!=null?sticks[pad]:null;
+    const left=home?home.homeX-b.width/2:b.left,top=home?home.homeY-b.height/2:b.top;
+    coverage.push({el,b,pad,left,top,until:0})
    }
   }
-  for(const cell of coverage){
-   const b=cell.b;
-   if(hero.x>b.left-12&&hero.x<b.right+12&&hero.y>b.top-10&&hero.y<b.bottom+22)cell.until=now+150
+  // Movement of a floating stick is already measured by the touch
+  // handler. Shift the cached box without asking the browser for layout.
+  for(const cell of coverage)if(cell.pad){
+   const st=sticks[cell.pad];
+   cell.b.x=cell.left+(st.tx||0);cell.b.y=cell.top+(st.ty||0)
+  }
+  function reveal({x,y},half,above,below){
+   for(const cell of coverage){
+    const b=cell.b;
+    if(x+half>b.left&&x-half<b.right&&y+below>b.top&&y-above<b.bottom)cell.until=now+145
+   }
+  }
+  reveal(hero,Math.max(12,cam.s*21),Math.max(17,cam.s*35),Math.max(11,cam.s*16));
+  for(const crowd of [r.enemies,r.pending]){
+   for(const e of crowd){
+    if(e.hp<=0||e.id==null||e.delay>.96*(e.original||1))continue;
+    const radius=BOSS_IDS.includes(e.id)?61:ELITE_IDS.includes(e.id)?34:e.id===7?29:22;
+    const half=Math.max(10,radius*cam.s);
+    reveal(Paint.point(e.x,e.y),half,half*1.57+(flyingFoe(e.id)?10*cam.s:0),half*.74)
+   }
+  }
+  for(const h of r.hazards){
+   if(h.blueFuse||h.trap)reveal(Paint.point(h.x,h.y),10,12,10)
   }
   for(const shot of r.bullets){
    if(shot.friend)continue;
-   const {x,y}=Paint.point(shot.x,shot.y);
-   for(const cell of coverage){
-    const b=cell.b;
-    if(x>b.left-5&&x<b.right+5&&y>b.top-5&&y<b.bottom+5)cell.until=now+140
-   }
+   const size=Math.max(5,shot.r*cam.s||0);
+   reveal(Paint.point(shot.x,shot.y),size,size,size)
   }
-  for(const {el,until} of coverage)el.classList.toggle('fade-danger',now<until)
+  for(const {el,until} of coverage)el.classList.toggle('fade-danger',now<until);
+  // A hurt player still needs a health readout while an enemy is under it.
+  const p=r.p;
+  reserveBars.hidden=!vitals.classList.contains('fade-danger')||p.hp===p.max&&p.shield===p.cap;
+  if(!reserveBars.hidden){
+   const y=hero.y+Math.max(15,21*cam.s);
+   reserveBars.style.transform='translate3d('+Math.round(hero.x)+'px,'+Math.round(y>cam.h-12?hero.y-Math.max(29,47*cam.s):y)+'px,0) translateX(-50%)';
+   reserveBars.firstElementChild.style.width=100*p.hp/p.max+'%';
+   reserveBars.lastElementChild.style.width=100*p.shield/Math.max(1,p.cap)+'%'
+  }
  }
  function show(r,now){
 

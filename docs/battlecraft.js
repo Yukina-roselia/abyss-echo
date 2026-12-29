@@ -90,6 +90,7 @@ class Battlecraft extends Arsenal{
    this.effects.push({kind:'sever',x:b.x,y:b.y,a:b.a+1.15,color:back?'#58fff0':s.color,life:.205,max:.205});
    this.sparks(b,'#fffacf',4,104);
    if(!s.echo){
+    if(s.id===1)this.buffs.windward=this.time+1.65;
     this.blocked();this.cutChain++;this.cutTime=.75;this.totalCuts=(this.totalCuts||0)+1;
     this.mana(3);
     if(!s.rang){this.sound(back?'riposte':'deflect');s.rang=true;this.impactPause(.025)}

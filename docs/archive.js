@@ -5,7 +5,7 @@ const ARCHIVE=[
  ['矿工短镐',0,39,.35,0,'blade',1,524,'镐尖集中凿击，命中木箱直接击碎，溅出三块飞石。','#f8bd73'],
  ['发条弹弓',0,69,.21,0,'sling',1,738,'拉弓预览弹道。拉满后钢珠能穿透，虚线显示两次反弹路线。','#fbe58a'],
  ['盐汽手枪',0,15,.27,1,'bubble',1,457,'盐泡越飞越大，破裂时溅射附近敌人。','#79edff'],
- ['巡夜短弩',0,29,.49,2,'flarebow',1,746,'弩箭照亮落点。命中光圈里的敌人会追加一道闪光。','#ffdd76'],
+ ['巡夜短弩',0,29,.49,2,'flarebow',1,746,'弩箭点亮落点。再射圈内敌人有追击，换武器攻击能触发两次闪光。','#ffdd76'],
  ['竹节棍',1,33,.43,0,'blade',2,561,'棍头前击，翻腕后用棍尾补打。身后的短棍也能截住来弹。','#a7ee77'],
  ['磁轨钓竿',1,35,.61,4,'hook',1,720,'钩中后把小怪拖向自己，收线时再电击一次。','#63ecff'],
  ['松果雷管',1,35,.82,6,'pine',1,514,'命中后依次炸开两侧，再引爆中央的松果芯。','#ffab65'],
@@ -13,7 +13,7 @@ const ARCHIVE=[
  ['蛇骨鞭',2,65,.44,0,'blade',1,623,'长鞭多节摆动。鞭梢命中附毒，三层毒液引爆。','#beef60'],
  ['花雨竹筒',2,41,.66,6,'firework',1,626,'火箭炸出一圈花雨，每第三发再点燃一轮焰火。','#ff8078'],
  ['弧光剪',2,70,.46,0,'blade',2,665,'两刃张开后合剪。把敌人留在交点，闭合时追加电击。','#79f8ea'],
- ['冰川喷壶',2,13,.145,2,'glacier',1,652,'喷水使敌人减速。每第三股水柱贯穿并冻结已减速的敌人。','#71dcff'],
+ ['冰川喷壶',2,13,.145,2,'glacier',1,652,'喷水减速。第三发贯穿并冻结减速目标，在首名命中的敌人处筑冰墙挡一弹。','#71dcff'],
  ['雷兽战鼓',3,84,.56,0,'blade',1,702,'敲击身边的敌人，震环向外扩散。第三次敲击引发连锁雷电。','#b5a2ff'],
  ['砂瀑沙漏',3,49,.78,8,'hourglass',1,627,'掷出砂核，落点卷起两秒沙暴，把敌人旋向中心。','#ffcc7f'],
  ['折跃棋盘',3,62,.48,5,'chess',1,813,'兵向前连击，车直线贯穿，马折跃到侧翼突袭。','#cba4ff'],
@@ -21,7 +21,7 @@ const ARCHIVE=[
  ['极夜鸦群',4,32,.45,5,'ravens',3,586,'群鸦分路追猎，击中同一目标三次后黑羽迸裂。','#c2a4ff'],
  ['鎏金飞剑',4,49,.58,0,'blade',1,826,'列阵三剑，依次锁定近敌穿刺。出剑时沿剑身斩弹。','#ffde69'],
  ['无相罗盘',5,72,.57,8,'compass',1,762,'金木水火土轮转布阵。两阵相交时触发五行共鸣。','#ffd99f'],
- ['末星列车',5,139,1.11,15,'locomotive',4,803,'车头撞开敌阵，三节车厢沿轨追击。车尾喷汽消弹。','#ff8958']
+ ['末星列车',5,139,1.11,15,'locomotive',4,803,'车头穿敌后最多变轨两次，三节车厢沿轨追击。车尾喷汽消弹。','#ff8958']
 ];
 for(const [index,[name,q,dmg,delay,mana,kind,count,speed,desc,color]] of ARCHIVE.entries()){
  const id=50+index;
@@ -114,16 +114,22 @@ class Archive extends Relics{
    case 68:
     b=fire(a,1,9,1.38);b.element=cycle(5);b.color=SEAL_COLORS[b.element];
     b.bounce=b.pierce=0;break;
-   case 69:
+   case 69:{
+    // Store one heading per physics tick. Each car then runs on the same
+    // track as the engine even if the target moves or dies between impacts.
+    const route={headings:[],turns:0,track:echo?null:[]};
     for(let car=0;car<4;car++){
      const launch=()=>{
-      const v=fire(a,car?.418:1,car?11:14,1.76);
-      v.car=car;v.pierce+=24;v.bounce=0;
+      // Equal wheelbase and hit radius keep the following cars in contact
+      // when the locomotive switches rails at the outer edge of a target.
+      const v=fire(a,car?.418:1,14,1.76);
+      v.car=car;v.pierce+=24;v.bounce=0;v.route=route;v.railIndex=0;
       this.ring(pos,car===3?'#f7fffd':color,car?26:49,.24)
      };
      if(car)this.after(car*.086,launch);else launch()
     }
     break
+   }
   }
   if(this.perks.twin)for(const sign of [-1,1])this.shard(pos,a+sign*.18,dmg*.33,color,echo,1.6)
  }
@@ -137,6 +143,17 @@ class Archive extends Relics{
   }
   if(b.w===66&&b.t<.121)b.a+=b.wing*dt*7.1;
   if(b.w===69){
+   const route=b.route;
+   if(!b.car){
+    if(route.turn!=null){
+     b.a=route.turn;route.turn=null;
+     this.ring(b,'#ffdd83',39,.22,'spin',b.a);
+     if(!b.echo)this.sound('rail')
+    }
+    route.headings.push(b.a);
+    route.track?.push({x:b.x,y:b.y,a:b.a})
+   }else b.a=route.headings[b.railIndex]??b.a;
+   b.railIndex++;
    if(b.car===3)this.erase(b,31);
    if(!b.car&&(b.wake==null||b.t>=b.wake)){
     b.wake=b.t+.078;
@@ -162,6 +179,21 @@ class Archive extends Relics{
     break;
    case 61:
     if(b.third&&e.slow>0)this.freeze(e);else e.slow=Math.max(e.slow,1);
+    if(b.third&&!b.echo&&!b.iceWall){
+     b.iceWall=true;
+     const edges=[];
+     for(const side of [-1,1]){
+      let length=0;
+      for(let j=8;j<=56;j+=8){
+       const v=archivePoint(b,b.a+Math.PI/2,side*j);
+       if(v.x<L+5||v.x>R-5||v.y<T+5||v.y>B-5||!this.sight(b,v,5))break;
+       length=j
+      }
+      edges.push(side*length)
+     }
+     this.archiveField(b,'iceWall',10,1.22,b,3,{a:b.a,edges});
+     this.sparks(b,c,5)
+    }
     break;
    case 65:
     switch(b.season){
@@ -190,6 +222,19 @@ class Archive extends Relics{
     if(!b.car&&!e.dummy&&!e.boss){
      const k=e.elite?91:258;e.kx+=Math.cos(b.a)*k;e.ky+=Math.sin(b.a)*k
     }
+    if(!b.car&&b.route.turns<2&&b.route.turn==null){
+     // A switch can turn across the lane but never run straight back
+     // through the shooter. A blocked or empty line stays on its rails.
+     let next=null,distance=466;
+     const pivot=archivePoint(b,b.a,7);
+     for(const v of this.enemies){
+      if(v===e||v.hp<=0||v.shielded||b.ignore.includes(v))continue;
+      const d=dist(pivot,v),a=angle(pivot,v);
+      if(d<24||d>=distance||Math.cos(a-b.a)<-.18||!this.sight(pivot,v,14))continue;
+      distance=d;next=a
+     }
+     if(next!=null&&Math.abs(Math.sin(next-b.a))>.035){b.route.turn=next;b.route.turns++}
+    }
     break
   }
  }
@@ -204,7 +249,12 @@ class Archive extends Relics{
     for(const e of this.foes)if(dist(e,pos)<e.r+r)this.damage(e,d*.42,false,pos);
     break
    }
-   case 53:this.archiveField(pos,'beacon',93,2,b,2);break;
+   case 53:
+    // A replay may light a dark area, but never displace a live lantern
+    // or reload its two flashes by firing more echoes.
+    if(!b.echo||!this.hazards.some(f=>f.kind==='beacon'&&f.life>0&&f.flashes))
+     this.archiveField(pos,'beacon',93,2.6,b,2,{flashes:b.echo?0:2});
+    break;
    case 56:
     for(const j of [-1,1,0]){
      const p=archivePoint(pos,b.a+Math.PI/2,j*52),r=j?50:85;
@@ -234,9 +284,36 @@ class Archive extends Relics{
  }
  relicFields(dt){
   super.relicFields(dt);
-  for(const f of this.hazards){
+  const fields=this.hazards;
+  for(const f of fields){
+   if(this.hazards!==fields)break;
    if(f.life<=0)continue;
-   if(f.kind==='hookline'||f.kind==='venom'){
+   if(f.kind==='beacon'&&f.flashes){
+    f.cd-=dt;
+    const shot=this.frame?.shot;
+    if(f.cd>0||!shot||shot.id===53||shot.emergency)continue;
+    const inside=this.foes.filter(e=>dist(e,f)<e.r+f.r&&this.sight(f,e));
+    if(!inside.length)continue;
+    f.cd=.28;f.flashes--;f.flashAt=this.time;
+    this.sound('starping');this.ring(f,f.color,f.r,.23);
+    for(const e of inside){
+     if(this.hazards!==fields)break;
+     this.link({x:e.x,y:e.y-72},e,f.color,'laser');
+     this.damage(e,f.dmg*.65,false,f)
+    }
+   }else if(f.kind==='iceWall'){
+    const dx=Math.cos(f.a),dy=Math.sin(f.a);
+    const touches=o=>{
+     const x=o.x-f.x,y=o.y-f.y,u=y*dx-x*dy;
+     return Math.abs(x*dx+y*dy)<f.r+o.r&&u>f.edges[0]-o.r&&u<f.edges[1]+o.r&&this.sight(f,o)
+    };
+    for(const e of this.enemies)if(e.hp>0&&!e.shielded&&touches(e))e.slow=Math.max(e.slow,.36);
+    for(const b of this.bullets){
+     if(b.friend||b.life<=0||!touches(b))continue;
+     b.life=f.life=0;this.ring(b,'#91eeff',43,.18);this.sparks(b,f.color,10,143);
+     this.sound('shatter');break
+    }
+   }else if(f.kind==='hookline'||f.kind==='venom'){
     const e=f.target;
     if(e.hp<=0||e.shielded){f.life=0;continue}
     f.x=e.x;f.y=e.y;

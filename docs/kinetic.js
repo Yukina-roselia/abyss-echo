@@ -108,7 +108,10 @@ const Kinetic=(()=>{
   if(active){
    const hit=thrust(u);
    switch(id){
-    case 1:a=f*mix(-.97,third?1.59:1.03,ease(u*1.18));extend=hit*(third?10:5);break;
+    case 1:
+     if(swing.accent){a=f*(u-.45)*.31;extend=hit*16}
+     else{a=f*mix(-.97,third?1.59:1.03,ease(u*1.18));extend=hit*(third?10:5)}
+     break;
     case 6:a=f*(-.1+tau*(1+Math.floor(power*2.02))*u);extend=hit*9;break;
     case 14:a=mix(-1.49,.46,ease(u*3))-.64*sat((u-.4)*1.7);extend=hit*10;break;
     case 17:cut=15;a=stage||calm?0:f*hookTurn(u);extend=hit*4;break;
@@ -426,6 +429,13 @@ const Kinetic=(()=>{
   }
   if(q.role!=='lash'&&q.role!=='ink')line(g,q.role==='snip'?24:0,0,n,0,c+'27',2*r);
   switch(q.role){
+   case 'windward':{
+    const f=1-u*.76;
+    poly(g,c+'9f',16,-12*f,n-26,-5*f,n+9,0,n-26,5*f,16,12*f,57,0);
+    line(g,25,0,n,0,white,3*f);
+    for(const j of [-1,1])line(g,42,j*17*f,n-12,j*3*f,c,2*f);
+    star(g,n,0,10*f,white);break
+   }
    case 'cleave':case 'flame':fireLane(g,s,q,n,c,u,k);break;
    case 'reel':{
     if((s.o.x-q.x)**2+(s.o.y-q.y)**2>(s.o.x-q.x2)**2+(s.o.y-q.y2)**2){
