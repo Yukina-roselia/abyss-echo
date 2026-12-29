@@ -25,9 +25,9 @@ const Drawshot=(()=>{
  // fixed substeps, including its rollback and axis test, at every bounce.
  function guide(r,f){
   let {x,y,a}=r.p,blocks=r.blocks;
-  const pts=[{x,y}],dt=1/60,v=speed(51,f),n=Math.ceil(dt*v/5),pad=4+f*4;
+  const pts=[{x,y}],dt=1/60,advance=speed(51,f)*dt,n=Math.ceil(advance/5),pad=4+f*4;
   let left=(f>.99?2:0)+(r.perks.bounce?2:0);
-  let dx=Math.cos(a)*v*dt/n,dy=Math.sin(a)*v*dt/n;
+  let dx=Math.cos(a)*advance/n,dy=Math.sin(a)*advance/n;
   function hit(px,py){
    for(let i=0;i<blocks.length;i++){
     const b=blocks[i];
@@ -51,7 +51,7 @@ const Drawshot=(()=>{
      }
      pts.push({x,y});left--;
      a=side||hit(nx,y)!==-1?Math.PI-a:-a;
-     dx=Math.cos(a)*v*dt/n;dy=Math.sin(a)*v*dt/n;
+     dx=Math.cos(a)*advance/n;dy=Math.sin(a)*advance/n;
      continue
     }
     x=nx;y=ny;
