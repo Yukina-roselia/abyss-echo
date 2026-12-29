@@ -28,6 +28,8 @@ const Compare=(()=>{
  let choices;
  const available=()=>choices??=groups.map(([title,...ids])=>`<optgroup label="${title}">${ids.flatMap(id=>[GUNS[id],FORMS[id]]).filter(Boolean).map(w=>`<option value="${key(w)}">${w.name}${w.mode?' · '+w.mode:''}</option>`).join('')}</optgroup>`).join('');
  let backTo,arms=[],tracks=[],paused,mono,slow,raf=0,prev=0,fraction=0,frame=0,end=0,audible=-1;
+ let pending=-1,expires=0,enabled;
+ const soundEnabled=()=>audioOn&&Sound.levels.fx>0;
  function sibling(w,other){
   const [, ...ids]=group(w),i=ids.indexOf(w.id);
   const id=ids[(i+(ids[(i+1)%ids.length]===other?.id?2:1))%ids.length];
@@ -51,12 +53,34 @@ const Compare=(()=>{
    </div>${btn('back','返回',run?'gold':'')}${run?'':btn('cmEquip','带入演练','gold')}</div>`,'wide');
   show([w,partner])
  }
- function hush(){
-  if(audible<0)return;
-  Sound.stopPreview();
-  const node=tracks[audible]?.sound;
-  if(node){node.textContent='试听';node.parentNode.ariaPressed='false'}
-  audible=-1
+ function soundLabels(retry=-1){
+  enabled=soundEnabled();
+  tracks.forEach(({sound,name},i)=>{
+   const button=sound.parentNode;
+   sound.textContent=!enabled?'已静音':pending===i?'载入中':audible===i?'试听中':retry===i?'重试':'试听';
+   button.ariaPressed=String(pending===i||audible===i);
+   button.ariaLabel=(!enabled?'静音重播':pending===i?'取消试听':retry===i?'重新试听':'重播并试听')+name
+  })
+ }
+ function hush(retry=false){
+  const i=audible>=0?audible:pending;
+  if(i<0)return;
+  if(audible>=0)Sound.stopPreview();
+  audible=pending=-1;
+  soundLabels(retry?i:-1)
+ }
+ // A pending audition belongs to the current pair only. Keep both rooms
+ // running silently while the FX decode, then restart on the same clock.
+ function checkAudio(ms){
+  if(enabled!==soundEnabled())soundLabels();
+  if(pending<0&&audible<0)return;
+  if(document.hidden||!enabled)return hush();
+  if(pending<0)return;
+  const state=Sound.previewReady;
+  if(state==='failed'||ms>=expires)return hush(true);
+  if(state!=='ready')return;
+  audible=pending;pending=-1;
+  soundLabels();restart();prev=fraction=0;draw()
  }
  function stop(){
   cancelAnimationFrame(raf);hush();tracks=[]
@@ -100,7 +124,7 @@ const Compare=(()=>{
   align()
  }
  function step(){
-  if(frame>=end){hush();restart()}
+  if(frame>=end){if(audible>=0)hush();restart()}
   frame++;
   for(const tr of tracks){
    const r=tr.r;
@@ -111,6 +135,7 @@ const Compare=(()=>{
  function loop(ms){
   if(screen!=='compare'||!tracks[0]?.c.isConnected)return stop();
   if(paused)return;
+  checkAudio(ms);
   if(document.hidden)prev=0;
   else if(!prev||ms-prev>=32){
    // Bound rendering cost even on high refresh displays. Keep the game's
@@ -133,13 +158,17 @@ const Compare=(()=>{
   else raf=requestAnimationFrame(loop)
  }
  function replay(i=-1){
-  hush();restart();
-  if(i>=0&&audioOn){
-   audible=i;
-   const node=tracks[i].sound;
-   node.textContent='试听中';node.parentNode.ariaPressed='true'
+  const cancel=i>=0&&pending===i;
+  hush();
+  if(cancel)return;
+  if(i>=0&&soundEnabled()&&!document.hidden){
+   pending=i;expires=performance.now()+12000;
+   soundLabels();checkAudio(performance.now())
+  }else{
+   if(i>=0)soundLabels();
+   restart();draw()
   }
-  draw();pause(false)
+  pause(false)
  }
  function lane(el,i,options){
   const w=arms[i],name=w.name+(w.mode?' · '+w.mode:'');
@@ -149,8 +178,8 @@ const Compare=(()=>{
     <select data-compare="${i}" aria-label="更换${i?'右':'左'}侧武器">${options}</select></label>
     <button data-go="cmNext/${i}" aria-label="更换${i?'右':'左'}侧同类武器">换同类</button>
    </div>
-   <button class="cm-live" data-go="cmSound/${i}" aria-pressed="false" aria-label="重播并试听${name}">
-    <canvas width="520" height="248"></canvas><span></span><small>${audioOn?'试听':'已静音'}</small><em></em>
+   <button class="cm-live" data-go="cmSound/${i}">
+    <canvas width="520" height="248"></canvas><span></span><small></small><em></em>
    </button>
    <div class="arm-stats">${armStats(w)}</div>
    <p>${w.desc}</p>`;
@@ -169,7 +198,7 @@ const Compare=(()=>{
    else if(type==='ailment')Sound.ailment(q,true)
   }
   const clip=Arena.rehearse(c,w.id,!!w.alt,false,listen);
-  return {...clip,c,attack:0,sound:el.querySelector('.cm-live small'),badge:el.querySelector('.cm-live span'),progress:el.querySelector('.cm-live em')}
+  return {...clip,c,name,attack:0,sound:el.querySelector('.cm-live small'),badge:el.querySelector('.cm-live span'),progress:el.querySelector('.cm-live em')}
  }
  function change(i,w){
   const next=arms.slice();
@@ -190,7 +219,7 @@ const Compare=(()=>{
    equip.title=a.id===b.id?'两种形态共用主武器栏，副武器带老式左轮':'左侧为主武器，右侧为副武器'
   }
   tracks=$$('.cm-panes section').map((el,i)=>lane(el,i,available()));
-  align();
+  soundLabels();align();
   end=Math.max(...tracks.map(tr=>tr.end));
   frame=0;
   if(paused){
@@ -206,6 +235,11 @@ const Compare=(()=>{
   if(cmd==='compare'){open(Number.isFinite(i)?i:0,screen==='book'&&bookModes.has(i));return true}
   if(screen!=='compare')return false;
   switch(cmd){
+   case 'sound':
+    // The global toggle runs immediately after this handler returns false.
+    hush();
+    queueMicrotask(()=>{if(screen==='compare')soundLabels()});
+    return false;
    case 'cmPair':{const [,a,b]=pairs[i];show([GUNS[a],armOf(b,a===b)]);break}
    case 'cmNext':change(i,sibling(arms[i],arms[1-i]));$('[data-go="cmNext/'+i+'"]').focus({preventScroll:true});break;
    case 'cmPause':pause(!paused);break;
@@ -219,6 +253,7 @@ const Compare=(()=>{
   }
   return true
  }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});
  window.addEventListener('resize',resize);
  return {open,close,command}
 })();

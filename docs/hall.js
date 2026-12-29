@@ -73,7 +73,6 @@ function campAction(cmd,val){
  if(screen==='music'){
   if(cmd==='album'){albumPage=+val===1?1:0;musicMenu('album/'+albumPage);return true}
   if(cmd==='music'&&Object.hasOwn(Sound.soundtrack,val)){
-   if(!Sound.levels.music)Sound.volume('music',42);
    if(!audioOn){audioOn=true;storage.set('sound',true);updateTools();Sound.mix()}
    Sound.audition(val);musicMenu('music/'+val);return true
   }

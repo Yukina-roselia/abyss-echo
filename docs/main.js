@@ -400,7 +400,7 @@ function sceneObject(x,y){
 document.addEventListener('pointerdown',e=>{
  if(e.pointerType==='touch'&&!touch){touch=true;root.classList.add('touch');TouchLayout.apply();needsHUD=true}
  const b=e.target.closest('button[data-go]');
- if(!togglesSound(b))Sound.init();
+ if(screen!=='music'&&!togglesSound(b))Sound.init();
  // A second finger can suppress click even if the first finger was on a HUD
  // button. Handle both on release. In scrollable menus keep native primary taps.
  if(e.pointerType==='touch'&&b&&!b.disabled&&(
@@ -462,7 +462,7 @@ document.addEventListener('pointercancel',mouseCancel);
 field.addEventListener('lostpointercapture',mouseCancel);
 field.addEventListener('contextmenu',e=>e.preventDefault());
 field.addEventListener('auxclick',e=>e.preventDefault());
-const togglesSound=b=>b&&('silent' in b.dataset||['sound','listen','musicMute'].includes(b.dataset.go));
+const togglesSound=b=>b&&('silent' in b.dataset||['sound','listen','musicMute','jukebox'].includes(b.dataset.go));
 document.addEventListener('click',e=>{
  let button=e.target.closest('button[data-go]');if(!button||button.disabled)return;
  if(e.detail&&instant.includes(button.dataset.go))return;
@@ -499,7 +499,7 @@ document.addEventListener('keydown',e=>{
  }
  if(e.code==='Space'||e.code.startsWith('Arrow')||e.code==='Enter')e.preventDefault();
  if(e.repeat)return;
- if(!(['Enter','Space'].includes(e.code)&&togglesSound(document.activeElement)))Sound.init();
+ if(screen!=='music'&&!(['Enter','Space'].includes(e.code)&&togglesSound(document.activeElement)))Sound.init();
  if(a==='pause'&&screen==='pause'){back();return}
  if(a==='map'&&run){if(screen==='map'||screen==='kits')back();else action('map');return}
  if(screen==='heroes'){

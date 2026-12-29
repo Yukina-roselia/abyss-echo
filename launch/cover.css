@@ -9,4 +9,7 @@
 #retry{display:block;margin:.8em auto 0;padding:.42em 1.3em;color:#21152a;background:#ffcf62;clip-path:var(--cut)}
 @media(orientation:portrait){#arrival{top:57%;margin-top:0}}
 @media(orientation:landscape) and (max-height:430px){#arrival{top:54%;margin-top:0}}
+[data-small-roster] #game #panel[data-view=heroes] .recruit .portrait{background-image:var(--heroes)}
+[data-small-roster] #game #panel[data-view=heroes] .recruit :is(.face-2,.face-3,.face-4,.face-5){background-image:var(--wayfarers)}
+[data-small-roster] #game #panel[data-view=heroes] .recruit :is(.face-6,.face-7){background-image:var(--eclipse)}
 noscript{position:fixed;inset:0;display:grid;place-items:center;background:#060e25;color:#fff}

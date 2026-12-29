@@ -1,6 +1,6 @@
 'use strict';
 // A single mix bus handles loop crossfades and choking of repeated effects.
-// Encoded audio arrives as static scripts so the offline file:// build also works.
+// One data file per track works online and in an extracted file:// build.
 const Sound=(()=>{
  let audition='',ctx,music,fxBus,master,limiter,bank,impactBank,responseBank,want='',active=null,paused=false,low=false;
  const pending=new Set(),meta={},encoded={},played={},loaded=new Map(),errors=[];
@@ -320,25 +320,110 @@ const Sound=(()=>{
   meta[k]=info;encoded[k]=data;
   if(ctx)decode(k)
  }
+ // The same score file also works in an extracted file:// build. Over HTTP
+ // parse its data envelope, so network error pages can never run as code.
+ const transfers=new Map();
+ let firstBankAt=0,earlyBank=null,primed=false,priming=false;
+ const attacks={};
+ // Short attacks cut from the 31 original FX samples. Each mono slot is
+ // 2730 samples at 22050 Hz, including space for the encoder's filter.
+ function prime(){
+  if(primed||bank||!levels.fx)return;
+  primed=true;
+  const payload='__ABYSS_EARLY_FX__';
+  if(payload.length<128)return;
+  'punch drum thump lever wood nick break glass tear smash orb crystal boom wind blade whip great sword click bang cannon charge laser beam rift coins wisp chest growl void bells'.split(' ').forEach((k,i)=>{attacks[k]=[(i*2730+65)/22050,2510/22050]});
+  priming=true;
+  try{
+   ctx.decodeAudioData(unb64(payload),b=>{priming=false;if(!bank)earlyBank=b},()=>{priming=false})
+  }catch{priming=false}
+ }
+ function unb64(data){
+  const bytes=atob(data),a=new Uint8Array(bytes.length);
+  for(let i=0;i<bytes.length;i++)a[i]=bytes.charCodeAt(i);
+  return a.buffer
+ }
+ function retire(k){
+  const job=transfers.get(k);
+  if(job){transfers.delete(k);pending.delete(k);job.stop.abort()}
+ }
+ async function readScore(k,url,priority){
+  const job={stop:new AbortController()},begin=performance.now();
+  transfers.set(k,job);
+  const alive=()=>transfers.get(k)===job;
+  const head='Sound.ingest("'+k+'",';
+  let data='',at=0,min=73728,busy=false,info;
+  // A late full download used to leave the jukebox silent for an entire
+  // fight. On a slow stream the first seconds can play immediately. Some
+  // browser decoders require a complete MP3. They simply skip this step.
+  function preview(){
+   if(!soundtrack[k]||want!==k||!audioOn||!levels.music||document.hidden||
+      busy||data.length<min||performance.now()-begin<420||data.trimEnd().endsWith('")'))return;
+   if(active?.name===k&&(!active.partial||active.through-ctx.currentTime+active.started>2.8))return;
+   if(!at){
+    const sep=data.indexOf('},"',head.length);
+    if(sep<0||!data.startsWith(head))return;
+    info=JSON.parse(data.slice(head.length,sep+1));at=sep+3
+   }
+   const count=(data.length-at)&~3;
+   if(count<56000)return;
+   busy=true;min=data.length+Math.max(53248,Math.floor(count*.31));
+   const skip=()=>{busy=false;min=Infinity};
+   try{
+    ctx.decodeAudioData(unb64(data.slice(at,at+count)),b=>{
+     busy=false;
+     if(alive()&&b.duration>1.4&&want===k&&audioOn&&levels.music&&!document.hidden)
+      playBuffer(k,b,info,true)
+    },skip)
+   }catch{skip()}
+  }
+  try{
+   const res=await fetch(url,{priority,signal:job.stop.signal,cache:retries.has(k)?'reload':'default'});
+   if(!res.ok||/text\/html/i.test(res.headers.get('content-type')||''))throw Error('score unavailable');
+   if(res.body?.getReader&&typeof TextDecoder!=='undefined'){
+    const reader=res.body.getReader(),decoder=new TextDecoder();
+    for(;;){
+     const {value,done}=await reader.read();
+     if(!alive())return;
+     if(done){data+=decoder.decode();break}
+     data+=decoder.decode(value,{stream:true});
+     if(data.length>2100000)throw Error('score too large');
+     preview()
+    }
+   }else data=await res.text();
+   if(!alive())return;
+   data=data.trim();
+   if(!data.startsWith(head)||!data.endsWith('")'))throw Error('score format');
+   const [spec,payload]=JSON.parse('['+data.slice(head.length,-1)+']');
+   if(!spec||typeof payload!=='string'||!payload)throw Error('score data');
+   transfers.delete(k);pending.delete(k);ingest(k,spec,payload)
+  }catch{
+   if(alive()){transfers.delete(k);job.stop.abort();fail(k)}
+  }
+ }
  function decode(k){
   if(loaded.has(k)||pending.has(k)||(k==='fx'&&bank)||(k==='impact'&&impactBank)||(k==='response'&&responseBank))return;
   const retry=retries.get(k);
   if(retry&&retry.at>Date.now())return;
   if(!encoded[k]){
+   const url='score-'+k+'.js?v='+(k==='response'||k.startsWith('lord')?'2.8':k==='impact'?'2.7':'2.6');
+   const priority=k==='fx'||k==='impact'||k===want&&screen==='music'?'high':k===want?'auto':'low';
+   pending.add(k);
+   if(k==='fx'){if(!firstBankAt)firstBankAt=Date.now();prime()}
+   if(typeof location!=='undefined'&&/^https?:$/.test(location.protocol)&&window.fetch&&window.AbortController){
+    readScore(k,url,priority);return
+   }
    const s=document.createElement('script');
-   pending.add(k);s.src='score-'+k+'.js?v='+(k==='response'||k.startsWith('lord')?'2.8':k==='impact'?'2.7':'2.6');s.async=true;
-   s.fetchPriority=k==='fx'||k==='impact'?'high':'low';
+   s.src=url;s.async=true;s.fetchPriority=priority;
    s.onerror=()=>{s.remove();fail(k)};
    s.onload=()=>{s.remove();pending.delete(k);if(encoded[k])decode(k);else fail(k)};
    document.head.append(s);return
   }
   pending.add(k);
-  const raw=atob(encoded[k]),u=new Uint8Array(raw.length);
-  for(let i=0;i<u.length;i++)u[i]=raw.charCodeAt(i);
-  ctx.decodeAudioData(u.buffer,b=>{
+  ctx.decodeAudioData(unb64(encoded[k]),b=>{
    pending.delete(k);delete encoded[k];retries.delete(k);
    const index=errors.indexOf(k);if(index>=0)errors.splice(index,1);
-   if(k==='fx'){bank=b;return}
+   if(k==='fx'){bank=b;earlyBank=null;return}
    if(k==='impact'){impactBank=b;return}
    if(k==='response'){responseBank=b;return}
    loaded.set(k,b);
@@ -382,21 +467,46 @@ const Sound=(()=>{
   return run.room.kind==='boss'&&!run.room.clear?crown(run.room):fieldTunes[terrain(run.room)]
  }
  function change(name){
-  if(!ctx||!audioOn||document.hidden||active?.name===name||!levels.music)return;
+  if(!ctx||!audioOn||document.hidden||!levels.music||active?.name===name&&!active.partial)return;
   if(!loaded.has(name)){decode(name);return}
-  const now=ctx.currentTime,source=ctx.createBufferSource(),gain=bus(music,0),time=name.startsWith('lord')?.48:screen==='music'?.36:.92;
-  const info=meta[name],level=trim[name]||1;
-  source.buffer=loaded.get(name);source.connect(gain);source.loop=true;
-  if(info.loopEnd){
-   source.loopStart=info.loopStart;source.loopEnd=info.loopEnd;
-   source.start(now,info.loopStart)
-  }else source.start(now);
-  gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(.707*level,now+time*.5);gain.gain.linearRampToValueAtTime(level,now+time);
-  if(active){
-   let o=active;const v=o.gain.gain;ramp(v,v.value*.707,time*.5);v.linearRampToValueAtTime(0,now+time);o.source.stop(now+time+.035);
-   o.source.onended=()=>{o.gain.disconnect();o.source.disconnect()}
+  playBuffer(name,loaded.get(name),meta[name],false)
+ }
+ function playBuffer(name,buffer,info,partial){
+  const now=ctx.currentTime,prior=active,same=prior?.name===name;
+  const offset=info.loopStart||0,duration=info.loopEnd?info.loopEnd-offset:info.length||buffer.duration;
+  // Stop a prefix before its padded last MP3 frames. Switch sources on
+  // one sample boundary, keeping the same gain envelope and playback clock.
+  const through=partial?buffer.duration-offset-.105:duration;
+  if(same&&(!prior.partial||partial&&through<=prior.through+.05))return;
+  const ahead=same?prior.through-(now-prior.started):0;
+  const at=now+(same&&ahead>.06?.024:0);
+  const passed=same?Math.min(prior.through,Math.max(0,at-prior.started)):0;
+  if(!(through>passed))return;
+  const gain=same?prior.gain:bus(music,0);
+  const entry=ctx.createBufferSource(),tap=bus(gain,same&&ahead<=.06?0:1);
+  if(same&&ahead<=.06)tap.gain.linearRampToValueAtTime(1,at+.024);
+  entry.buffer=buffer;entry.connect(tap);entry.loop=!partial;
+  if(!partial&&info.loopEnd){entry.loopStart=offset;entry.loopEnd=info.loopEnd}
+  entry.onended=()=>{entry.disconnect();tap.disconnect()};
+  entry.start(at,offset+passed);
+  if(partial){
+   const until=at+through-passed;
+   tap.gain.setValueAtTime(1,until-.038);tap.gain.linearRampToValueAtTime(0,until);
+   entry.stop(until)
   }
-  active={source,gain,name,started:now,duration:info.loopEnd?info.loopEnd-info.loopStart:source.buffer.duration}
+  if(same){
+   if(ahead>.06)prior.source.stop(at)
+  }else{
+   const level=trim[name]||1,time=name.startsWith('lord')?.48:screen==='music'?.36:.92;
+   gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(.707*level,now+time*.5);gain.gain.linearRampToValueAtTime(level,now+time);
+   if(prior){
+    const v=prior.gain.gain;ramp(v,v.value*.707,time*.5);v.linearRampToValueAtTime(0,now+time);
+    const stop=prior.partial?Math.min(now+time+.035,prior.started+prior.through):now+time+.035;
+    if(stop<=now)prior.gain.disconnect();
+    else{prior.source.addEventListener('ended',()=>prior.gain.disconnect(),{once:true});prior.source.stop(stop)}
+   }
+  }
+  active={source:entry,gain,name,started:at-passed,duration,through,partial}
  }
  let lastStep=0,check=0;
  function sync(force=false){
@@ -406,9 +516,15 @@ const Sound=(()=>{
   const quiet=run&&run.busy&&screen!=='heroes'&&screen!=='music';
   const next=run&&!run.practice&&!run.room.clear&&run.room.kind!=='camp'&&screen!=='music'&&screen!=='home'?(run.boss?.rage?'climax':'battle'):'quiet';
   if(!!quiet!==paused||next!==intensity){paused=!!quiet;intensity=next;mix()}
-  if(levels.fx&&!document.hidden){if(!bank)decode('fx');if(!impactBank)decode('impact')}
-  if(levels.fx&&run&&!run.practice&&!document.hidden&&!responseBank)decode('response');
-  want=zone();if(active?.name!==want)change(want);
+  const album=typeof screen!=='undefined'&&screen==='music';
+  const track=zone();
+  if(want&&track!==want)retire(want);
+  want=track;
+  if(!album&&levels.fx&&!document.hidden){
+   if(!bank)decode('fx');if(!impactBank)decode('impact');
+   if(run&&!run.practice&&!responseBank)decode('response')
+  }
+  if((!album||audition||active)&&(!active||active.name!==want||active.partial))change(want);
   // The final approach is a good time to prefetch just this guardian.
   // A muted or data-saver session never downloads speculative music.
   if(levels.music&&!document.hidden&&run?.exploring&&screen==='play'&&!navigator.connection?.saveData){
@@ -474,8 +590,8 @@ const Sound=(()=>{
   const showpiece=/^(turn|arrival|yield)\d+$/.test(name);
   if(!layers&&responseBank)layers=cues[name];
   if(!layers&&impactBank)layers=friendlyFX[name];
-  if(!bank&&!layers){if(name==='click')menuClick();return}
-  if(!bank&&!impactBank&&!responseBank)return;
+  if(!bank&&!layers&&name==='click'){menuClick();return}
+  if(!bank&&!earlyBank&&!impactBank&&!responseBank)return;
   const t=ctx.currentTime;
   if(name==='gateOut')name+=run?.floor??0;
   const tell=name.startsWith('tell');
@@ -511,12 +627,13 @@ const Sound=(()=>{
   if(preview)previewBus??=bus(fxBus,.74);
   for(const [k,rate,level,at=0,dur=5] of arr){
    const response=responseBank&&meta.response[k],fresh=impactBank&&meta.impact[k];
-   const clip=response||fresh||bank&&meta.fx[rescue[k]||ImpactVoices.fallback[k]||k];
+   const base=rescue[k]||ImpactVoices.fallback[k]||k;
+   const clip=response||fresh||(bank?meta.fx[base]:earlyBank&&attacks[base]);
    if(!clip)continue;
    const amp=level*crowd*(['release','cleave','edge'].includes(name)?.54:1);
    const [pos,len]=clip,s=ctx.createBufferSource(),g=bus(pan||(preview?previewBus:tell?tellBus:fxBus),amp);
    if(pan)spatialCount++;
-   s.buffer=response?responseBank:fresh?impactBank:bank;const speed=rate*rand;
+   s.buffer=response?responseBank:fresh?impactBank:bank||earlyBank;const speed=rate*rand;
    s.playbackRate.value=speed;s.connect(g);
    const from=t+at,play=Math.min(len/speed,dur);
    g.gain.setValueAtTime(amp,from+play*.68);g.gain.linearRampToValueAtTime(0,from+play);
@@ -551,10 +668,15 @@ const Sound=(()=>{
    fx(q.death?BOSS_IDS.includes(q.id)?'defeatBoss':'defeat':q.crit?'critical':'hitBody',ImpactVoices.contact(q,!!impactBank),false,q.side)
   },ailment(k,preview=false){if(Object.hasOwn(weaponFeedback,k))fx(k,null,preview);else if(!preview)fx('state:'+k,ImpactVoices.state(k))},stopPreview,mix,pane,volume,load,levels,soundtrack,zone,audition(k){
    if(k&&errors.includes(k))retries.delete(k);
-   audition=k;init();sync(true)
+   audition=k;if(k&&!levels.music)volume('music',42);else init()
   },progress(key){
    if(!audioOn||!levels.music||!ctx)return ['试听',0];
-   if(active?.name!==key)return [errors.includes(key)?'重试':'载入中',0];
+   if(active?.name!==key||active.partial&&ctx.currentTime>=active.started+active.through)return [errors.includes(key)?'重试':'载入中',0];
    return ['播放中',((ctx.currentTime-active.started)/active.duration)%1]
-  },reset(){volume('music',42);volume('fx',76)},get info(){return {key:active?.name,target:want,status:ctx?.state,voices:activeCount+tellCount,cues:Object.keys(voices).length,recent:Object.keys(played),missing:Object.keys(played).filter(k=>!voices[k]&&!/^(shot:|draw:|state:|hitBody$|defeat)/.test(k)),invalid:meta.fx?Object.values(voices).flat().filter(x=>!meta.fx[x[0]]).map(x=>x[0]):[],bank:!!bank,impact:!!impactBank,response:!!responseBank,custom:Object.keys(meta.response||{}).length,loaded:[...loaded.keys()],intensity,samples:Object.keys(meta.impact||{}).length,errors:[...errors],gain:master?.gain.value,bgm:music?.gain.value}}}
+  },reset(){volume('music',42);volume('fx',76)},get previewReady(){
+   const waited=Date.now()-firstBankAt;
+   if(bank&&(impactBank||errors.includes('impact')||waited>=1800))return 'ready';
+   if(earlyBank&&(errors.includes('fx')||waited>=5500))return 'ready';
+   return errors.includes('fx')&&!priming?'failed':'wait'
+  },get info(){return {key:active?.name,partial:!!active?.partial,target:want,status:ctx?.state,voices:activeCount+tellCount,cues:Object.keys(voices).length,recent:Object.keys(played),missing:Object.keys(played).filter(k=>!voices[k]&&!/^(shot:|draw:|state:|hitBody$|defeat)/.test(k)),invalid:meta.fx?Object.values(voices).flat().filter(x=>!meta.fx[x[0]]).map(x=>x[0]):[],bank:!!bank,early:!!earlyBank,impact:!!impactBank,response:!!responseBank,custom:Object.keys(meta.response||{}).length,loaded:[...loaded.keys()],intensity,samples:Object.keys(meta.impact||{}).length,errors:[...errors],gain:master?.gain.value,bgm:music?.gain.value}}}
 })();

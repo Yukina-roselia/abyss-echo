@@ -33,7 +33,8 @@ const rawCss=':root{'+previews+'}\n'+style.slice(split)+'\n'+cssNames.slice(1).m
 const styles=min(rawCss.replace('url(aim.svg)','url("'+url('aim.svg',dir)+'")'),'css');
 const raw=jsNames.map(name=>text(name+'.js')).concat(source('finish.js')).join('\n;\n');
 const click=fs.readFileSync(path.join(__dirname,'click.pcm')).toString('base64');
-const game=min(raw.replace('__ABYSS_CLICK_PCM__',click),'js');
+const early=fs.readFileSync(path.join(__dirname,'opening-fx.mp3')).toString('base64');
+const game=min(raw.replace('__ABYSS_CLICK_PCM__',click).replace('__ABYSS_EARLY_FX__',early),'js');
 const pieces={icon:url('wisp.svg',dir),cover,firstFrame,game,styles};
 const template=source('page.html');
 const html=template.replace(/\{\{(\w+)\}\}/g,(_,key)=>{
