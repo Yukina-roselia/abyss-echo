@@ -55,7 +55,7 @@ function focusPanel(on){for(let el of [hud,$('#tools'),$('#title')])el.inert=on}
 function home(){
  screen='home';run=null;waitingCamp=null;plannedRooms=null;activePlay(false);veil.hidden=true;focusPanel(false);side=-1;clearInput();
  $('#menu .gold').innerHTML=ico('play')+(saved?'继续游戏':'开始游戏');Art.icons($('#menu'));
- $('#version').textContent='v2.6'+(record.win?'　通关 × '+record.win:'')
+ $('#version').textContent='v2.6.1'+(record.win?'　通关 × '+record.win:'')
 }
 function modal(type,title,html,style='',close=true){
  screen=type;veil.hidden=false;focusPanel(true);clearInput();
@@ -386,8 +386,8 @@ function sceneObject(x,y){
 }
 document.addEventListener('pointerdown',e=>{
  if(e.pointerType==='touch'&&!touch){touch=true;root.classList.add('touch');TouchLayout.apply();needsHUD=true}
- Sound.init();
  const b=e.target.closest('button[data-go]');
+ if(!togglesSound(b))Sound.init();
  // A second finger can suppress click even if the first finger was on a HUD
  // button. Handle both on release. In scrollable menus keep native primary taps.
  if(e.pointerType==='touch'&&b&&!b.disabled&&(
@@ -449,6 +449,7 @@ document.addEventListener('pointercancel',mouseCancel);
 field.addEventListener('lostpointercapture',mouseCancel);
 field.addEventListener('contextmenu',e=>e.preventDefault());
 field.addEventListener('auxclick',e=>e.preventDefault());
+const togglesSound=b=>b&&['sound','listen','musicMute'].includes(b.dataset.go);
 document.addEventListener('click',e=>{
  let button=e.target.closest('button[data-go]');if(!button||button.disabled)return;
  if(e.detail&&instant.includes(button.dataset.go))return;
@@ -456,7 +457,8 @@ document.addEventListener('click',e=>{
  // modal (e.g. pause and its close button). Match the originating touch.
  if(e.detail&&lastHudTouch&&e.timeStamp-lastHudTouch.at<400&&
    (e.pointerType==='touch'&&lastHudTouch.id===e.pointerId||!e.pointerType&&lastHudTouch.b===button))return;
- Sound.init();if(button.dataset.go!=='sound')Sound.fx('click');action(button.dataset.go)
+ if(!togglesSound(button)){Sound.init();Sound.fx('click')}
+ action(button.dataset.go)
 });
 window.addEventListener('keyup',e=>release(e.code),true);
 document.addEventListener('keydown',e=>{
@@ -484,7 +486,7 @@ document.addEventListener('keydown',e=>{
  }
  if(e.code==='Space'||e.code.startsWith('Arrow')||e.code==='Enter')e.preventDefault();
  if(e.repeat)return;
- Sound.init();
+ if(!(['Enter','Space'].includes(e.code)&&togglesSound(document.activeElement)))Sound.init();
  if(a==='pause'&&screen==='pause'){back();return}
  if(a==='map'&&run){if(screen==='map'||screen==='kits')back();else action('map');return}
  if(screen==='heroes'){

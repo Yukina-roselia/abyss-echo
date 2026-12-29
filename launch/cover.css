@@ -1,0 +1,12 @@
+/* Keep the masthead and its final position in the first packet. Do not
+   expose inert game buttons while the rest of the response is in flight. */
+.arriving #menu,.arriving #tools,.arriving #version{visibility:hidden}
+#arrival{position:absolute;width:100%;top:100%;margin-top:calc(-16 * var(--u));text-align:center;color:#dbfaff;font:600 clamp(14px,calc(var(--u) * 1.18),21px)/1.6 "Microsoft YaHei","PingFang SC",sans-serif;letter-spacing:.12em;text-shadow:0 2px #001026}
+.glimmer{position:relative;margin:0 auto .95em;width:47%;height:4px;background:#28537b;box-shadow:0 0 0 2px #031126;overflow:hidden}
+.glimmer:after{position:absolute;content:'';background:linear-gradient(90deg,transparent,#72f5ff,#fff8b2,#72f5ff,transparent);inset:0;animation:travelling 1.6s infinite ease-in-out}
+@keyframes travelling{from{transform:translateX(-90%)}to{transform:translateX(90%)}}
+@media(prefers-reduced-motion:reduce){.glimmer:after{animation:none}}
+#retry{display:block;margin:.8em auto 0;padding:.42em 1.3em;color:#21152a;background:#ffcf62;clip-path:var(--cut)}
+@media(orientation:portrait){#arrival{top:57%;margin-top:0}}
+@media(orientation:landscape) and (max-height:430px){#arrival{top:54%;margin-top:0}}
+noscript{position:fixed;inset:0;display:grid;place-items:center;background:#060e25;color:#fff}

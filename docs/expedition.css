@@ -7,7 +7,7 @@
 .recruit b{font-size:clamp(14px,1.4vw,18px);line-height:2.14;color:#d7e9ff;letter-spacing:.05em;white-space:nowrap}
 .recruit .portrait{display:block;width:100%;aspect-ratio:1.09;background-size:200% auto;box-shadow:inset 0 -12px 18px -12px #03091b}
 .face-0{background-position:left 34%}.face-1{background-position:right 34%}
-.face-2,.face-3,.face-4,.face-5{background-image:url(wayfarers.png)}
+.face-2,.face-3,.face-4,.face-5{background-image:url(wayfarers.webp),var(--wayfarers,none)}
 .face-2{background-position:0 0}.face-3{background-position:100% 0}.face-4{background-position:0 100%}.face-5{background-position:100% 100%}
 #hud #face{background-size:202% auto}
 #hud .face-0{background-position:0 34%}#hud .face-1{background-position:100% 34%}

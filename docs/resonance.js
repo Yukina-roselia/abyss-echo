@@ -202,24 +202,38 @@ const Sound=(()=>{
   comet:[['wind',1.79,.39],['orb',1.52,.39,.029]],
   pulse:[['orb',.84,.52],['wood',1.31,.39]]
  };
- function fail(k){pending.delete(k);errors.push(k)}
+ // Keep retries bounded. One failed optional sound shouldn't block a run or
+ // cause a request every frame. Coming back online re-arms the current mix.
+ const retries=new Map();
+ function fail(k){
+  pending.delete(k);delete encoded[k];
+  if(!errors.includes(k))errors.push(k);
+  const tries=1+(retries.get(k)?.tries||0);
+  retries.set(k,{tries,at:Date.now()+([1500,5000,18000][tries-1]??Infinity)})
+ }
+ window.addEventListener('online',()=>{retries.clear();sync(true)});
  function ingest(k,info,data){
   meta[k]=info;encoded[k]=data;
   if(ctx)decode(k)
  }
  function decode(k){
-  if(loaded.has(k)||pending.has(k))return;
+  if(loaded.has(k)||pending.has(k)||(k==='fx'&&bank))return;
+  const retry=retries.get(k);
+  if(retry&&retry.at>Date.now())return;
   if(!encoded[k]){
    const s=document.createElement('script');
    pending.add(k);s.src='score-'+k+'.js?v=2.6';s.async=true;
-   s.onerror=()=>fail(k);s.onload=()=>{pending.delete(k);if(encoded[k])decode(k);s.remove()};
+   s.fetchPriority=k==='fx'?'high':'low';
+   s.onerror=()=>{s.remove();fail(k)};
+   s.onload=()=>{s.remove();pending.delete(k);if(encoded[k])decode(k);else fail(k)};
    document.head.append(s);return
   }
   pending.add(k);
   const raw=atob(encoded[k]),u=new Uint8Array(raw.length);
   for(let i=0;i<u.length;i++)u[i]=raw.charCodeAt(i);
   ctx.decodeAudioData(u.buffer,b=>{
-   pending.delete(k);delete encoded[k];
+   pending.delete(k);delete encoded[k];retries.delete(k);
+   const index=errors.indexOf(k);if(index>=0)errors.splice(index,1);
    if(k==='fx'){bank=b;return}
    loaded.set(k,b);
    if(loaded.size>2)for(const old of loaded.keys())if(old!==k&&old!==want&&old!==active?.name){loaded.delete(old);break}
@@ -254,7 +268,7 @@ const Sound=(()=>{
  }
  function change(name){
   if(!ctx||!audioOn||document.hidden||active?.name===name||!levels.music)return;
-  if(!loaded.has(name)){if(!errors.includes(name))decode(name);return}
+  if(!loaded.has(name)){decode(name);return}
   const now=ctx.currentTime,source=ctx.createBufferSource(),gain=bus(music,0),time=name==='boss'?.63:1.1;
   source.buffer=loaded.get(name);source.connect(gain);source.loop=true;source.start(now);
   gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(1,now+time);
@@ -270,6 +284,7 @@ const Sound=(()=>{
   if(!force&&ctx.currentTime<check)return;
   check=ctx.currentTime+.065;
   const quiet=run&&run.busy&&screen!=='heroes'&&run.mode!=='music';if(!!quiet!==paused){paused=!!quiet;mix()}
+  if(!bank&&levels.fx&&!document.hidden)decode('fx');
   want=zone();if(active?.name!==want)change(want);
   if(run&&screen==='play'&&run.exploring&&run.p.walk>0&&ctx.currentTime>=lastStep){
    fx(run.inPassage>=0?'bridge':'step');lastStep=ctx.currentTime+.248
@@ -283,16 +298,34 @@ const Sound=(()=>{
     limiter=ctx.createDynamicsCompressor();
     limiter.threshold.value=-10;limiter.knee.value=8;limiter.ratio.value=8;limiter.attack.value=.002;limiter.release.value=.15;
     limiter.connect(ctx.destination);master=bus(limiter,.75);music=bus(master,0);fxBus=bus(master,.6);
-    decode('fx');mix()
+    mix()
    }
    if(ctx.state!=='running')ctx.resume().catch(()=>{});
    if(master.gain.value===0||!document.hidden&&master.gain.value<.65)mix();
    sync(true)
   }catch(e){if(!errors.includes('context'))errors.push('context')}
  }
+ // 74 ms from the existing 'click' cue (mono PCM16, 22050 Hz).
+ // Respond immediately to menu input even if the full FX bank is still in flight.
+ let firstClick;
+ function menuClick(){
+  if(!firstClick){
+   const raw=atob('__ABYSS_CLICK_PCM__');
+   firstClick=ctx.createBuffer(1,raw.length/2,22050);
+   const samples=firstClick.getChannelData(0);
+   for(let i=0;i<samples.length;i++){
+    const v=raw.charCodeAt(i*2)|(raw.charCodeAt(i*2+1)<<8);
+    samples[i]=(v<<16>>16)/32768
+   }
+  }
+  const s=ctx.createBufferSource(),gain=bus(fxBus,.28);
+  s.buffer=firstClick;s.playbackRate.value=1.39;s.connect(gain);
+  s.onended=()=>{s.disconnect();gain.disconnect()};s.start()
+ }
  let activeCount=0,tellCount=0,tellBus,nextTell=0;
  function fx(name){
-  if(!ctx||!bank||!audioOn||document.hidden||!levels.fx)return;
+  if(!ctx||!audioOn||document.hidden||!levels.fx)return;
+  if(!bank){if(name==='click')menuClick();return}
   const t=ctx.currentTime;
   if(name==='gateOut')name+=run?.floor??0;
   const tell=name.startsWith('tell');
