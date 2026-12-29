@@ -34,7 +34,7 @@ const Formation=(()=>{
  for(const [id,note] of Object.entries(notes)){
   const f=FOES[id];
   if(f.id===19)f.desc=f.desc.replace('实心重砸要后退。','');
-  const at=f.desc.indexOf(' 逆潮');
+  const at=f.desc.search(/ (?:逆潮下)?标有「重击」/);
   f.desc=at<0?f.desc+note:f.desc.slice(0,at)+note+f.desc.slice(at)
  }
  const side=Math.PI/2,centre={x:CX,y:CY};

@@ -33,7 +33,7 @@
   ['敲门砖',1,62,.59,2,610,'#f7a57e','砖块击退小怪。撞墙或砸碎木箱时会崩出一圈碎砖。'],
   ['金鱼袋',1,21,.48,3,510,'#ff997c','一对金鱼左右摆尾，追逐同一个目标。相遇时迸出水花。',2,0,'21×2'],
   ['磁极手枪',1,21,.26,2,839,'#82d8ff','红蓝磁钉交替发射。异极相吸，在两处落点间放电。'],
-  ['钢索绞弩',1,83,.34,5,893,'#c6e6fd','重弩钉入目标，收绳割伤沿途敌人。拉满会定身小怪。',1,.72],
+  ['钢索绞弩',1,83,.34,5,893,'#c6e6fd','重弩钉入目标，收绳割伤沿途敌人。满蓄定身，小怪仍能攻击。',1,.72],
   ['遥控火箭',1,45,.71,5,395,'#ff7955','火箭跟随你的瞄准方向转弯，接近敌人后爆炸。'],
   ['折光相机',2,55,.65,5,1120,'#c9ffff','拍下前方扇区的敌人。快门再次闪光，追打入镜目标。'],
   ['仙人掌罐',2,52,.71,6,518,'#99f682','种下一株仙人掌。再射中它，立即迸射两圈尖刺。'],
@@ -53,7 +53,7 @@
   ['海市蜃楼',3,18,.30,3,865,'#98aaff','本体与两个镜像同时射击，三道光束在敌人位置交汇。',3,0,'18×3'],
   ['盘龙风筝',4,123,.35,9,737,'#ffcc47','风筝穿过目标，牵线随你移动割伤敌人。满蓄召来龙焰。',1,.78],
   ['银河手风琴',4,39,.52,5,601,'#baacff','折叠的声波扇面一张一收。每三次演奏，末拍震散前方敌弹。',3,0,'39×3'],
-  ['捕梦网',4,88,.67,7,578,'#9ff3eb','蛛网收集敌弹并缠住小怪，网破时把星屑撒向敌群。'],
+  ['捕梦网',4,88,.67,7,578,'#9ff3eb','蛛网收弹缠住小怪，不打断攻击。网破时撒出星屑。'],
   ['太阳熔炉',4,38,.26,4,642,'#ff9b31','连射升温，第三发化作小太阳，在落点持续灼烧。'],
   ['北冥双鱼',4,42,.48,5,648,'#58edda','阴阳鱼螺旋前进，交错时激起阵阵水花。',2,0,'42×2'],
   ['引力透镜',4,122,.37,10,730,'#cca4ff','发射透镜聚怪。蓄满后三束光线从不同方位折回焦点。',1,.76],
@@ -270,6 +270,7 @@ class Workshop extends Masterwork{
      b.caught=true;b.s=0;b.life=0;
      if(!b.echo&&this.held.id===98){
       this.p.wait=Math.max(0,this.p.wait-.13);this.buffs.caught=this.time+.44;
+      Quiver.tick(this,this.held,.12);
       this.ring(at,b.color,35,.18);this.sparks(at,b.color,5)
      }
     }
@@ -328,7 +329,7 @@ class Workshop extends Masterwork{
     }
     if(crash){b.wall=true;b.last=benchPoint(e);this.damage(e,d*.42,false,b)}
    }break;
-   case 92:if(b.full&&!e.elite&&!e.boss)e.ice=Math.max(e.ice,1.15);break;
+   case 92:if(b.full&&!e.elite&&!e.boss)e.pinned=this.time+1.15;break;
    case 100:if(b.full){
     for(const i of [-1,1]){
      const q=archivePoint(p,a+Math.PI*.5,116*i);
@@ -536,7 +537,7 @@ class Workshop extends Masterwork{
      this.after(.06+.1*j,()=>{
       field('Ridge',77,2.1,u,{},12);flash(u,77,.44);this.erase(u,68);
       for(const e of this.foes)if(!e.boss&&!e.elite&&!e.dummy&&dist(u,e)<84+e.r){
-       e.ice=Math.max(e.ice,.21);this.move(e,16*Math.cos(a),16*Math.sin(a))
+       e.launched=this.time+.21;this.move(e,16*Math.cos(a),16*Math.sin(a))
       }
      })
     }else{
@@ -607,7 +608,7 @@ class Workshop extends Masterwork{
     }
     case 'Dream':{
      for(const e of this.foes)if(dist(f,e)<f.r+e.r){
-      e.slow=Math.max(e.slow,.86);if(!e.boss&&!e.elite)e.ice=Math.max(e.ice,.2)
+      e.slow=Math.max(e.slow,.86);if(!e.boss&&!e.elite)e.pinned=Math.max(e.pinned||0,this.time+.2)
      }
      for(const shot of this.bullets)if(f.caught<7&&!shot.friend&&shot.life>0&&dist(f,shot)<=f.r+shot.r){
       f.caught++;shot.life=0;this.link(shot,f,f.color);this.sparks(shot,f.color,3)

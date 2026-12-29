@@ -14,12 +14,12 @@ const Bestiary=(()=>{
    ['rootAisle','根须夹道',.81],['thornCrown','棘冠绽放',.88],['oakPeal','林钟震荡',.84]
   ]],
   ['铜甲轨车',107,58,19,'架起车铲时正面减伤，挥刀或背射可破挡。避开轨道，卸矿时先离开两侧。',[
-   ['oreCart','重载冲轨',.75],['oreDump','侧翻卸矿',.69]
+   ['oreCart','重载冲轨',.75],['oreDump','侧翻卸矿',.76]
   ]],
   ['鼓风炉',91,44,19,'蓄力喷火时可用近战或背射破开炉门。排气环内圈安全，泄压后炉心暴露。',[
    ['stokeFire','鼓风喷焰',.63],['flueVent','高压排气',.78]
   ]],
-  ['碎岩机甲',588,48,28,'精英 · 举盾时近战或背射两次能破甲。双臂夹击时从侧面撤出，避开钻头冲锋后的落石。',[
+  ['碎岩机甲',588,48,28,'精英 · 近战或背射两次破盾，下招无甲。双臂夹击时从侧面撤出，避开钻头冲锋后的落石。',[
    ['crusherBore','钻头碾压',.82],['viceGrip','碎岩钳击',.86],['pileDriver','打桩重锤',.83]
   ]],
   ['跃界狐',120,82,16,'金色落点亮起时移形，从新旧两处交叉射击。朝外侧移动，别追着残影跑。',[
@@ -35,7 +35,7 @@ const Bestiary=(()=>{
  const auras=['#75d595','#ff914b','#b589ff'],half=Math.PI/2;
  for(let i=0;i<cards.length;i++){
   const [name,hp,speed,r,description,moves]=cards[i],floor=Math.floor(i/3),id=26+i,elite=i%3===2;
-  const desc=description+(elite?' 逆潮下标有「重击」的招式造成 2 点伤害。':'');
+  const desc=description+(elite?(floor?' ':' 逆潮下')+'标有「重击」的招式造成 2 点伤害。':'');
   FOES.push({id,name,hp,speed,r,desc,floor,aura:auras[floor]});
   if(elite)ELITE_IDS.push(id);
   for(const [key,title,wait] of moves)MOVES[key]=[title,wait]

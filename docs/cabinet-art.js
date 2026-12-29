@@ -290,6 +290,13 @@ const CabinetArt=(()=>{
      l(x-1,v-3,x+9,v,w,3)
     }
     path(g,sky,2,0,-13,x-5,0,0,13);break;
+   case 122:
+    for(const j of pair){
+     const v=j*y;
+     p(c,-9,v,-2,v*.21,x,0,x-14,v*.35,-1,v*.55);
+     path(g,w,2,-8,v,-1,v*.48,x,0)
+    }
+    l(x-11,0,x+6,0,gold,3);break;
    default:return false
   }
   return true
@@ -565,6 +572,12 @@ const CabinetArt=(()=>{
      path(g,m,3,n,j*6,n-10,y,n-13,y*.6,n-25,y);d(n-27,y,4,3,w)
     }
     if(b.cross)s(-20,0,5,gold);break;
+   case 122:
+    for(const j of pair){
+     const v=j*(5+h*.5);
+     path(g,b.back?gold:c,2,-11,0,-21,v,-30,v*.8,x-14,v*j*z);
+     p(w,-24,v,-30,v-2,-33,v+2)
+    }break;
    default:return false
   }
   return true
@@ -838,6 +851,18 @@ const CabinetArt=(()=>{
      p(w,5,v,10,v,1,v*.55)
     }
     d(x,0,6,7,sky);break;
+   case 122:
+    if(f.back){
+     for(const j of tri){
+      const v=j*y;
+      p(gold,-5,0,m,v*.61,29*z,v,5,v*.6);l(3,0,32*z,v,w,2)
+     }
+    }else for(const j of pair){
+     const v=j*y;
+     p(c,-3,j*3,x,v,x+10,v*.7,x+9,v);
+     path(g,w,2,6,0,x+6,v*.54,x+4,v*.93)
+    }
+    d(1,0,8,3,w);break;
    default:return false
   }
   return true

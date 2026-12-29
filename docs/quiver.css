@@ -1,0 +1,43 @@
+/* Segmented stock lives inside the existing weapon buttons, including
+   independently moved and scaled controls in a custom touch layout. */
+#hud [data-quiver]{--quiver-ink:#78f6f2}
+#hud [data-quiver=full]{--quiver-ink:#ffdc83}
+#hud [data-quiver=dry]{--quiver-ink:#ff9d91}
+#hud #gun[data-quiver] #guntxt{transform:translateY(-2px);line-height:1.18;min-width:5.2em}
+#hud #guntxt small[data-quiver-stock]{line-height:1.2}
+#hud #guntxt small[data-quiver-stock]::before{
+ content:attr(data-quiver-stock);color:var(--quiver-ink);font-weight:900;
+ padding-right:.46em;font-variant-numeric:tabular-nums
+}
+#hud #gun[data-quiver]::after{
+ content:'';position:absolute;inset:auto 7px 4px;height:clamp(3px,.55vmin,5px);
+ pointer-events:none;box-shadow:0 1px #020d20;
+ background:linear-gradient(to right,transparent calc(100% - 2px),#09162a 0) 0 0/var(--quiver-step) 100%,
+ linear-gradient(#fff3 45%,#030e271c 0),
+ linear-gradient(to right,var(--quiver-ink) var(--quiver-fill),#4b9fff 0 var(--quiver-next),#294363 0)
+}
+#hud #reserve[data-quiver] small{color:var(--quiver-ink);font-family:var(--numerals)}
+#hud #hotkeys .action[data-quiver-burst] i canvas{display:none}
+#hud #hotkeys .action[data-quiver-burst] i::before{
+ content:'';display:block;width:100%;height:100%;
+ background:linear-gradient(#fffacc 26%,currentColor 26% 62%,#ea853d 62%);
+ clip-path:polygon(50% 100%,0 42%,0 20%,22% 30%,42% 75%,38% 24%,50% 0,62% 24%,58% 75%,78% 30%,100% 20%,100% 42%)
+}
+#game #hud #hotkeys .action[data-quiver-burst=ready]{
+ --tint:#ffce70;color:#ffdf88;background:linear-gradient(#633d28ea,#241934e6);
+ box-shadow:inset 0 2px #ffe5a6,inset 0 -2px #dc853e
+}
+#game #hud #hotkeys .action[data-quiver-burst=dry]{--tint:#7492b0;color:#ffbbac}
+
+/* Keep the replay meter clear on compact desktop windows. */
+@media(max-width:900px){
+ #game:not(.touch) #hud #gunpic{display:none}
+ #game:not(.touch) #hud #gun{min-width:98px;padding-inline:6px}
+ #game:not(.touch) #hud #weapons ~ #memory-track{left:calc(50% + 58px);width:clamp(114px,100vw - 365px,212px)}
+}
+@media(max-width:900px) and (orientation:landscape){
+ #game.touch:not(.arranged) #hud #gun{min-width:76px;padding-inline:5px}
+}
+@media(max-width:566px){
+ #game:not(.touch) #hud #memory-track .tape span{display:none}
+}

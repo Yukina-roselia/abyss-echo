@@ -5,7 +5,9 @@ GUNS.push(
  {id:120,name:'霜潮鳐灯',q:2,dmg:12,delay:.11,mana:1,speed:3000,color:'#68fff4',kind:'cast120',mag:true,crowd:true,count:1,
   desc:'持续冷光穿透敌人。照中同一目标六次，冻住它并放出一只巡游光鳐，扑向附近敌人。'},
  {id:121,name:'风暴折星',q:3,dmg:41,delay:.56,mana:4,speed:400,color:'#bf98ff',kind:'cast121',mag:true,crowd:true,count:1,
-  desc:'旋刃沿途放电，碰墙悬停。两刃之间架起电网，第三投让三刃一起飞回。'}
+  desc:'旋刃沿途放电，碰墙悬停。两刃之间架起电网，第三投让三刃一起飞回。'},
+ {id:122,name:'雨燕翎针',q:2,dmg:26,delay:.46,mana:2,speed:708,color:'#82f6b4',kind:'cast122',mag:true,crowd:true,count:1,
+  desc:'主针插入敌人，攒满三根拔出重创目标。飞回时穿刺沿途敌人，换位可改变回程。'}
 );
 
 const Conductors=(()=>{
@@ -152,12 +154,58 @@ const Conductors=(()=>{
   }
   if((b.pulse-=dt)<=0){storm(r,b);b.pulse=.206}
  }
+ // The three pins retain the damage they actually carried into the target.
+ // Replays and fan satellites never manufacture a second set of pins.
+ function needle(r,o,a,d,crit,echo,back=false,side=0){
+  const w=GUNS[122],span=back?Math.max(.07,dist(o,r.p)/840):.235;
+  const b=r.bullet(o,a,back?840:w.speed,d,4,w.color,122,true,back?span+.04:1.66);
+  Object.assign(b,{age:0,dir:a,span,crit,echo,back,stance:true,pierce:0,bounce:0,
+   bend:back?side*Math.min(37,span*128):((r.buffs.swallow=-(r.buffs.swallow||1))*9)});
+  if(back)b.ignore.push(o)
+ }
+ function lodge(r,e,b){
+  if(b.echo==='scatter')return r.damage(e,b.dmg,b.crit,b);
+  r.proc(e,b);
+  if(b.echo)return;
+  const pins=e.featherPins??=[];
+  e.quillDir=b.a;
+  if(pins.push(b.dmg)<3)return;
+  e.featherPins=[];
+  r.after(.1,()=>{
+   const a=angle(e,r.p);
+   r.notify('ailment','quillPull');
+   r.damage(e,pins[0]+pins[1]+pins[2],false,{x:e.x-Math.cos(a),y:e.y-Math.sin(a),w:122,a,back:true,quillPull:true});
+   for(let i=0;i<3;i++)needle(r,e,a,pins[i]*.4,false,false,true,i-1)
+  })
+ }
+ function needleStep(r,b,dt){
+  if(b.back)dt=Math.min(dt,b.span-b.age);
+  const side=t=>Math.sin(Math.PI*Math.min(1,t/b.span))*b.bend;
+  const u=side(b.age),v=side(b.age+=dt)-u,travel=b.s*dt;
+  b.a=b.dir+Math.atan2(v,travel);
+  const len=Math.hypot(v,travel),n=Math.ceil(len/4);
+  for(let i=0;i<n;i++){
+   b.x+=Math.cos(b.a)*len/n;b.y+=Math.sin(b.a)*len/n;
+   const box=r.collision(b.x,b.y,b.r,true);
+   if(box||b.x<L||b.x>R||b.y<T||b.y>B){
+    if(box?.box)r.breakBox(box,b.dmg);else if(!box)r.searchWall(b);
+    b.life=0;r.sparks(b,b.color,3,55);return
+   }
+   if(r.boss?.hp>0&&Sovereigns.of(r.boss).intercept?.(r,b))return;
+   for(const e of r.enemies){
+    if(e.hp<=0||e.shielded||b.ignore.includes(e)||dist(e,b)>e.r+b.r)continue;
+    if(!b.back){b.life=0;lodge(r,e,b);return}
+    b.ignore.push(e);r.damage(e,b.dmg,false,b)
+   }
+  }
+  if(b.back&&b.age>=b.span-1e-6)b.life=0
+ }
  function step(r,b,dt){
   if((b.life-=dt)<=0)return;
-  if(b.w===120)rayStep(r,b,dt);else discStep(r,b,dt)
+  if(b.w===122)needleStep(r,b,dt);else if(b.w===120)rayStep(r,b,dt);else discStep(r,b,dt)
  }
  function fire(r,o,a,w,d,crit,echo){
-  if(w===120)lamp(r,o,a,d,crit,echo);else throwing(r,o,a,d,crit,echo)
+  if(w===122)needle(r,o,a,d,crit,echo);else if(w===120)lamp(r,o,a,d,crit,echo);else throwing(r,o,a,d,crit,echo)
  }
  function tick(r){
   if(r.buffs.lamps?.length)r.buffs.lamps=r.buffs.lamps.filter(l=>l.until>r.time)

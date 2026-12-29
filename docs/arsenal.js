@@ -60,6 +60,7 @@ class Arsenal extends Expedition{
   this.message(this.activeSkill.name,.84);
   switch(skill){
    case 0:
+    if(Quiver.special(this)){Quiver.cast(this);break}
     p.double=3;this.mana(24,true);p.wait=0;break;
    case 1:
     for(let j=0;j<6;j++)this.after(j*.106,()=>{
@@ -118,7 +119,7 @@ class Arsenal extends Expedition{
        this.link({x:x+23,y:y-90},{x,y},'#afff8a','laser')
       }
       for(let e of this.foes)if(dist(o,e)<o.r+e.r){
-       if(!e.elite&&!e.boss)e.ice=.38;
+       if(!e.elite&&!e.boss)e.pinned=this.time+.38;
        this.damage(e,62*power)
       }
       this.sound('bow')

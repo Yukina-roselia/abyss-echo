@@ -59,20 +59,20 @@ const Orrery=(()=>{
   if(e.id===25)e.clockStart=r.step
  }
  function awaken(r,e){
-  // Finish the current warning, then favour the new pattern.
-  e.reprise=true;e.orbit=-e.orbit
+  e.orbit=-e.orbit
  }
  function choose(r,e,p,d,los,list){
+  if(e.id===24&&e.repair>r.time)return 'twinShards';
   if(!e.spells)return list[0];
   const last=e.recent.at(-1),age=key=>e.spells-(e.reads[key]??-2);
   if(e.id===13&&age('starRelay')>=(e.rage?3:4))return 'starRelay';
-  if(e.id===24&&e.repair>r.time)return 'twinShards';
   if(e.id===25&&age('dialStill')>=(e.rage?3:4))return 'dialStill';
   let key=list[0],best=-Infinity;
   for(const [i,k] of list.entries()){
    if(k===last||k==='starRelay'||k==='dialStill')continue;
    let score=age(k)*.82+1.1*Math.sin(e.phase+i*2.38+e.spells*5.3);
-   if(e.reprise&&['starCrescent','twinFlurry','dialChime'].includes(k))score+=5;
+   if(k==='nova'&&d>436)score-=3;
+   if(k==='twinPincer'&&d>264)score-=2;
    if(d<185&&['nova','fold','twinPincer','dialShift'].includes(k))score+=1.5;
    if(d>324&&['prism','twinRefract','dialTrace'].includes(k))score+=1.1;
    if(!los&&k==='fold')score+=3;
@@ -119,16 +119,22 @@ const Orrery=(()=>{
    }
    m.open=.7
   }
-  if(m.key==='starKnot')for(const q of m.beats){
-   Object.assign(q,legal(r,q,q.shape==='rail'?14:22));
-   if(q.end)q.end=legal(r,q.end,14)
+  if(m.key==='starKnot'){
+   const target=onFloor(Sovereigns.intercept(r,r.p,152),172),c=onFloor(m.goal,172);
+   const shift=(q,pad)=>legal(r,{x:q.x+target.x-c.x,y:q.y+target.y-c.y},pad);
+   for(const q of m.beats){
+    Object.assign(q,shift(q,q.shape==='rail'?14:22));
+    if(q.end)q.end=shift(q.end,14)
+   }
   }
  }
  function twins(r,e,m,a,d){
-  const hot=e.rage,t=m.goal,key=m.key;
+  const hot=e.rage,key=m.key,t=key==='twinRefract'?Sovereigns.intercept(r,r.p,141):m.goal;
   if(key==='twinShards'){
+   m.open=0;
+   const lead=Sovereigns.intercept(r,r.p,179);
    for(const q of m.beats){
-    Object.assign(q,legal(r,q,17));q.a=angle(q,t)
+    Object.assign(q,legal(r,q,17));q.a=angle(q,q.at?lead:t)
    }
    return
   }
@@ -154,17 +160,20 @@ const Orrery=(()=>{
   }else if(key==='twinPincer'){
    slice(0,e,a,.99,0,189,'mirror');
    slice(.46,o,b,1.16,0,hot?214:183,'mirror');
+   if(d<163)slice(.46,e,a+Math.PI,1.07,0,148,'mirror');
    m.open=.78
   }else if(key==='twinFlurry'){
+   const lead=Sovereigns.intercept(r,r.p,205);
+   if(d<174)slice(.64,e,a+Math.PI,1,0,131,'mirror');
    for(let j=0;j<4;j++){
     const q=j%2?o:e;
-    volley(.215*j,q,angle(q,t),j<2?[-.4,-.2,.2,.4]:[-.23,0,.23],247+j*17,'shard')
+    volley(.215*j,q,angle(q,j%2?lead:t),j<2?[-.4,-.2,.2,.4]:[-.23,0,.23],247+j*17,'shard')
    }
   }else if(key==='twinCut'){
    for(const k of both){
     const root=legal(r,toward(e,a+half,102*k)),end=legal(r,toward(o,b+half,102*k));
-    const at=k===side?0:.48;
-    rail(at,root,t,14,'mirror');rail(at,t,end,14,'mirror')
+    const at=k===side?0:.48,turn=at?Sovereigns.intercept(r,r.p,200):t;
+    rail(at,root,turn,14,'mirror');rail(at,turn,end,14,'mirror')
    }
    if(hot)volley(.85,o,b,[-.42,0,.42],239,'shard')
   }
@@ -196,17 +205,24 @@ const Orrery=(()=>{
     if(hot)volley(.42,n,angle(n,t),[-.31,-.11,.11,.31],251,'clock',{hold:.26})
    }
   }else if(m.key==='dialChime'){
-   const {volley}=Dominion.score(e,m);
+   const {volley}=Dominion.score(e,m),centre=Sovereigns.intercept(r,r.p,164);
    // Opposite chimes, different launch times. All twelve depart together.
    for(let j=0;j<3;j++)for(const sign of both){
-    const q=legal(r,toward(t,a+e.orbit*j*1.05,sign*231),20);
-    volley(j*.22,q,angle(q,t),[-.163,.163],262,'clock',{hold:.81-j*.22})
+    const q=legal(r,toward(centre,a+e.orbit*j*1.05,sign*231),20);
+    volley(j*.22,q,angle(q,centre),[-.163,.163],262,'clock',{hold:.81-j*.22})
    }
   }else if(m.key==='dialShift'){
    const q=m.beats.find(q=>q.warp),end=legal(r,q,e.r+6);
    Object.assign(q,end);
    for(const k of m.beats)if(k.end)k.end=pos(end)
   }else if(m.beats){
+   if(m.key==='dialRewind')m.open=0;
+   if(m.key==='dialHands'){
+    const aim=Sovereigns.intercept(r,r.p,142);
+    for(const q of m.beats){
+     for(const k of [q,q.end]){k.x+=aim.x-t.x;k.y+=aim.y-t.y}
+    }
+   }
    for(const q of m.beats){
     const at=legal(r,q,14);
     if(q.shape==='volley')q.a+=angle(at,t)-angle(q,t);
@@ -215,7 +231,7 @@ const Orrery=(()=>{
   }
  }
  function prepare(r,e,m,a,d,p){
-  e.reads[m.key]=++e.spells;e.reprise=false;
+  e.reads[m.key]=++e.spells;
   e.recent=[e.recent.at(-1),m.key];
   if(e.id===13)priest(r,e,m,a);
   else if(e.id===24)twins(r,e,m,a,d);
@@ -294,6 +310,7 @@ const Orrery=(()=>{
   if(e.id===24){
    if(!e.glass)return '镜像已碎，追击金冠';
    if(m?.swap)return '两端将爆炸，留意换位';
+   if(m?.beats?.some(q=>q.shape==='slice'&&q.r<=148))return '当心回斩，退到侧翼';
    if(m?.key==='twinRefract')return e.rage?'光线会折返，冲碎蓝镜':'闪避冲碎蓝镜可断招';
    return '打金冠，闪避冲碎蓝镜'
   }

@@ -35,7 +35,7 @@ const ImpactVoices=(()=>{
    return result
   }
   const hard=crit||d>65||blade, speed=rate*(seq%2?1.06:.97);
-  const accent=ice||w===120?'frost':volt||w===121?'spark':fire?'ember':blade?'lash':echo?'motes':
+  const accent=w===122?'twang':ice||w===120?'frost':volt||w===121?'spark':fire?'ember':blade?'lash':echo?'motes':
    [2,5,11,19,29,43,56,69,89,93,100].includes(w)?'thud':crit?'ringout':seq%2?'grit':'flesh';
   // A close strike lands at the same instant as its swing. Let the first
   // transient through while retaining both target material and critical cue.
@@ -48,6 +48,7 @@ const ImpactVoices=(()=>{
   return parts
  }
  function state(name){
+  if(name==='quillPull')return [['lash',1.68,.31,0,.139],['flap',1.26,.29,.028,.176],['peal',2.09,.18,.068,.167]];
   return [[sounds[name]||'spark',.89,.26,0,.18],['thud',1.32,.17,.022,.12]]
  }
  return {fallback,contact,state,profiles}

@@ -272,6 +272,8 @@ const ShotVoices=(()=>{
     return [hit('beam',1.23,19,0,122),hit('splash',1.95,14,8,73),hit('frost',1.68,11,37,66)];
    case 121: // Three air cuts tighten into the electrical core's discharge.
     return [hit('swish',.95,36,0,184),hit('clank',1.36,22,26,116),hit('swish',1.84,24,95,106),hit('zip',1.22,22,160,165)];
+   case 122:
+    return [hit('flap',odd?2.09:1.74,36,0,94),hit('nick',1.91,21,11,79),hit('zip',third?1.92:1.51,22,34,131)];
    default:return []
   }
  }

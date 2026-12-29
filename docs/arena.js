@@ -13,8 +13,8 @@ class DuelRun extends EncounterRun{
   const perks=['haste','power','shell','cool','reload','supply','crit','heart','speed','copy','fuse'];
   for(const key of perks.slice(0,this.squad?this.squad.id:[3,7,11][floor])){
    this.perks[key]=1;
-   if(key==='shell')this.p.cap+=2;
-   if(key==='heart')this.p.max+=3
+   if(key==='shell')this.p.cap++;
+   if(key==='heart')this.p.max+=2
   }
   this.p.hp=this.p.max;this.p.shield=this.p.cap;this.p.mana=this.maxMana;
   this.rooms=[{id:0,kind:'boss',bossId,depth:7,x:0,y:0,links:{},seed:94261+bossId,visited:false,clear:false,floor}];
@@ -170,7 +170,7 @@ const Arena=(()=>{
  function options(k){
   const option=(v,s)=>`<option value="${v}" ${setup[k]===v?'selected':''}>${s}</option>`;
   if(k==='hero')return HEROES.map(h=>option(h.id,h.name)).join('');
-  return HEROES[setup.hero].skills.map((t,i)=>option(i,t.name)).join('');
+  return HEROES[setup.hero].skills.map((t,i)=>option(i,i===0&&!setup.hero&&Quiver.specs[setup.primary]?Quiver.scatter.name:t.name)).join('');
  }
  function wheel(k,label,name,img,color=''){
   return `<label class="pick-arm" style="--hue:${color||'#e0f3ff'}">${img}<span><small>${label}</small><b>${name}</b></span><select aria-label="${label}" data-duel="${k}">${options(k)}</select></label>`
@@ -184,7 +184,7 @@ const Arena=(()=>{
  function show(){
   film?.close();
   if(run){run=null;activePlay(false)}
-  const hunt=setup===hunting,f=hunt?SQUADS[setup.party]:FOES[setup.bossId],h=HEROES[setup.hero],skill=h.skills[setup.variant],g=armOf(setup.primary,setup.primaryAlt),alt=armOf(setup.secondary,setup.secondaryAlt);
+  const hunt=setup===hunting,f=hunt?SQUADS[setup.party]:FOES[setup.bossId],h=HEROES[setup.hero],skill=!setup.hero&&!setup.variant&&Quiver.specs[setup.primary]?Quiver.scatter:h.skills[setup.variant],g=armOf(setup.primary,setup.primaryAlt),alt=armOf(setup.secondary,setup.secondaryAlt);
   const title=`<span class="drill-tabs"><button data-go="arenaMode/0" aria-pressed="${!hunt}">${ico('crown')}首领演练</button><button data-go="arenaMode/1" aria-pressed="${hunt}">${ico('trial')}敌群演练</button></span>`;
   const tile=(id,i,j)=>{
    const foe=hunt?SQUADS[i*3+j]:FOES[id];
@@ -230,7 +230,7 @@ const Arena=(()=>{
  const racks=[
   ['近战',w=>!w.mag],['蓄力',w=>w.charge||FORMS[w.id]?.charge],
   ['双形态',w=>FORMS[w.id]],['远程',w=>w.mag],['全部',()=>true],
-  ['星门',w=>w.id>=70&&w.id<120],['改造',w=>REWORKED.includes(w.id)],['新锐',w=>w.id>=120]
+  ['星门',w=>w.id>=70&&w.id<120],['改造',w=>REWORKED.includes(w.id)],['新锐',w=>w.id>=120],['投掷',w=>!!Quiver.specs[w.id]]
  ];
  const workshopRack=5;
  // Distances and framing are in world pixels. A pose is a 60 Hz offset
@@ -277,7 +277,7 @@ const Arena=(()=>{
   90:{gap:221,span:417,depth:192,pose:15},91:{gap:165,span:435,depth:226,pose:16,beat:1,aim:true,dx:76,dy:61},
   92:{gap:206,span:409,depth:176,pose:14,tap:10},93:{gap:223,span:433,depth:203,pose:21},
   94:{gap:215,span:469,depth:250,pose:5,dy:69},
-  95:{gap:184,span:431,depth:220,pose:11,beat:1,dx:-49,dy:60},
+  95:{gap:184,span:431,depth:220,pose:24,dx:-49,dy:60},
   96:{gap:183,span:391,depth:200,pose:29,dx:-52,dy:52},
   97:{gap:154,span:436,depth:225,pose:20,beat:2,aim:true,dx:81,dy:58},
   98:{gap:209,span:477,depth:176,pose:29},
@@ -307,7 +307,8 @@ const Arena=(()=>{
   '118b':{gap:199,span:539,depth:305,pose:34},
   119:{gap:194,span:528,depth:269,pose:18,tap:7,dx:72,dy:28},
   120:{gap:156,span:435,depth:216,pose:43,dx:75,dy:54,hold:118,wall:132},
-  121:{gap:170,span:471,depth:226,pose:57,dx:41,dy:64,hold:92,wall:96}
+  121:{gap:170,span:471,depth:226,pose:40,dx:41,dy:64,hold:33,wall:96},
+  122:{gap:194,span:452,depth:172,pose:33,hold:30}
  };
  let film=null;
  window.addEventListener('resize',()=>film?.resize());
@@ -469,6 +470,7 @@ const Arena=(()=>{
   if(screen!=='compare'||run)return;
   backCatalog=backRange=null;
   setup=hunting;manual=true;
+  if(Quiver.specs[a.id]&&Quiver.specs[b.id])setup.hero=setup.variant=0;
   // Both forms use a single slot. In this case the spare is a free revolver.
   if(a.id===b.id)b=GUNS[0];
   Object.assign(setup,{primary:a.id,primaryAlt:!!a.alt,secondary:b.id,secondaryAlt:!!b.alt});
@@ -500,7 +502,7 @@ const Arena=(()=>{
  function armList(){
   const all=GUNS.filter(racks[rack][1]);
   const nav=racks.map(([n],i)=>`<button data-go="rack/${i}" aria-pressed="${i===rack}">${n}</button>`).join('');
-  const cards=all.map(w=>`<button data-go="demo/${w.id}" style="--tone:${COLORS[w.q]}">${pic('gun',w.id)}<span>${w.name}</span>${rack===7?`<small>${w.id===120?'冷光 · 冻结 · 游鳐':'折刃 · 放电 · 回收'}</small><i>${RARITY[w.q]} · ${w.mana} 魔力</i>`:''}</button>`).join('');
+  const cards=all.map(w=>`<button data-go="demo/${w.id}" style="--tone:${COLORS[w.q]}">${pic('gun',w.id)}<span>${w.name}</span>${rack===7?`<small>${w.id===120?'冷光 · 冻结 · 游鳐':w.id===121?'折刃 · 放电 · 回收':'插翎 · 拔针 · 回穿'}</small><i>${RARITY[w.q]} · ${w.mana} 魔力</i>`:''}</button>`).join('');
   modal('duelArms',slot==='primary'?'选择主武器':'选择副武器',`<div class="rack-view">
    <div class="rack-main"><div class="rack-tabs">${nav}</div><div class="rack-grid${rack===7?' spotlight':''}">${cards}</div></div>
    <div class="arm-preview"></div></div>
@@ -533,6 +535,11 @@ const Arena=(()=>{
    case 'tryMob':fromCatalog(false,i);break;
    case 'tryArm':fromCatalog(true,i);break;
    case 'duel':open();break;
+   case 'throwKit':
+    if(screen!=='home'||run)return true;
+    setup=bosses;backCatalog=backRange=null;
+    Object.assign(setup,{hero:0,variant:0,primary:122,secondary:121,bossId:11,primaryAlt:false,secondaryAlt:false,hard:false});
+    show();break;
    case 'hunt':open(true);break;
    case 'party':selectPack(i);show();break;
    case 'arenaMode':{

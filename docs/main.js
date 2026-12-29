@@ -55,7 +55,7 @@ function focusPanel(on){for(let el of [hud,$('#tools'),$('#title')])el.inert=on}
 function home(){
  screen='home';run=null;waitingCamp=null;plannedRooms=null;activePlay(false);veil.hidden=true;focusPanel(false);side=-1;clearInput();
  $('#menu .gold').innerHTML=ico('play')+(saved?'继续游戏':'开始游戏');Art.icons($('#menu'));
- $('#version').textContent='v2.8'+(record.win?'　通关 × '+record.win:'')
+ $('#version').textContent='v2.9'+(record.win?'　通关 × '+record.win:'')
 }
 function modal(type,title,html,style='',close=true){
  screen=type;veil.hidden=false;focusPanel(true);clearInput();
@@ -76,19 +76,20 @@ function guide(){
  <p class="info"><b>开箱换枪</b>　营地有一个免费武器箱。靠近宝箱${touch?'点互动键':'按 '+Controls.label('use')}，武器落地后再操作一次，换下当前手持武器。想保留手里的枪就先切到另一把。旧枪留在原地，地图上金色标记表示还有未领的宝物。未交换的新武器可回收，需二次确认。</p>
  <p class="info"><b>穿越星门</b>　每层有三个小关，越深处通常房间越多。击败守门精英或首领后，前往单向星门。点门或门牌，或靠近后${touch?'点互动键':'按 '+Controls.label('use')}，确认传送。同层首次传送回复 25% 魔力。首次跨层恢复 3 点生命，补满护盾和魔力。星门通往下一关的安全驿站，离开后不能返回。同一关内可用地图回到清过的房间拿宝箱。</p>
  <p class="info"><b>出发准备</b>　直接点营地摆设就会走过去。帐篷换英雄，武器架试用全部 ${GUNS.length} 把武器，餐桌选一次补给。点书台查看图鉴，点留声机听原声。</p>
+ <p class="info"><b>投掷与散射</b>　点射一枚，按住连投。库存随时间补充，换到副手也能攒。赏金猎人选「双枪齐射」，手持投掷物时变为「疾羽散阵」。攒满后${touch?'点技能':'按 '+Controls.label('skill')}，消耗库存和对应魔力，每枚分三路，末轮收束。贴近目标能让更多飞针命中。散阵就绪时，自动开火会留半仓，按住射击可投完。</p>
  <p class="info"><b>蓄力与变形</b>　按住攻击蓄力，松手出招。拉满后还能移动和瞄准，开启自动开火则会蓄满即放。手持双形态武器时，战斗中${touch?'点「切换」':('按 '+Controls.label('use'))}变形。试武场里也能练习。</p>
  <p class="info"><b>实战演练</b>　从标题或试武场进入。点主、副武器可预览招式。「敌群演练」有九组对手，按每波提示练习反击。点「跟随推荐」可以锁定配装。切到「首领演练」可单独挑战九位首领。血条的金色刻度标记变招时机，按提示反制，趁首领失衡追击可多造成 30% 伤害。演练不影响冒险存档。</p>
  <p class="info"><b>灵敏度与视野</b>　暂停后打开设置。在「触控布局」中拖动按键，单独调整大小和不透明度。移动和射击摇杆可分别选择固定或浮动中心，灵敏度也可单独设置。鼠标准星在 100% 时跟随指针。探索视野可调至 300%，战斗视野可调至 250%。手机建议先用默认值。</p>
- <p class="info"><b>战斗技巧</b>　开启自动开火后，遇到可攻击的敌人就会开火。近战的攻击部位可以打碎敌弹。用锤头迎击，或让飞剑拦住弹路。激光只能靠走位或闪避。标准模式连续 5 秒无伤开始回盾。</p>
+ <p class="info"><b>战斗技巧</b>　开启自动开火后，遇到可攻击的敌人就会开火。近战的攻击部位可以打碎敌弹。用锤头迎击，或让飞剑拦住弹路。激光只能靠走位或闪避。标准模式连续 6 秒无伤开始回盾。首领和第二层起的部分精英会打出「重击 ×2」，护盾可挡住溢出伤害。敌人解冻后会短暂抵抗冰封。</p>
  <p class="info"><b>解除异常</b>　中毒时${touch?'点主武器':'按 '+Controls.label('reload')}解毒，回魔冷却中也有效。灼烧时闪避灭火。流血时停步半秒止血。霜缚会减速，感电会扣 8 魔力并暂时停止自然回魔。清房解除全部异常。</p>
  <p class="info"><b>共享魔力</b>　两把武器共用魔力。击杀、斩弹、停火都会回魔，${touch?'点主武器':'按 '+Controls.label('reload')}可立刻补充。近战、老式左轮、发条弹弓和铁豆吹管不耗魔。魔力不足时会射出弱一些的应急弹。</p>
  <p class="info"><b>回响分身</b>　先边走边打，再用技能。分身会重演你前 3 秒的动作，造成 65% 伤害。锁定射击会小幅修正方向，手动自由瞄准会保留原方向。没有攻击记录时，分身会自行开火。</p>
  <p class="info"><b>回响合击</b>　青色虚线是走过的路线，金色刻度是出手时机。你和分身在 0.7 秒内击中同一目标，额外造成 22 点基础伤害。每个目标每 0.9 秒可触发一次。</p>
- <p class="info"><b>穿过地牢</b>　标准模式清房后护盾回满，沿石桥穿过房门，镜头在战斗时固定。靠近或攻击紫色裂痕能发现密室，每层都有一只伙伴等你招募。点路牌可以自动步行，点小地图能选路或回到清过的房间。每层有三位候选首领。击败 3-3 的首领，启动归营星门结算。</p>
+ <p class="info"><b>穿过地牢</b>　标准模式清场补 1 格护盾，试炼补 2 格，击败首领回满。普通房只剩一名小怪时，下一波可能提前增援。沿石桥穿过房门，镜头在战斗时固定。靠近或攻击紫色裂痕能发现密室，每层都有一只伙伴等你招募。点路牌可以自动步行，点小地图能选路或回到清过的房间。每层有三位候选首领。击败 3-3 的首领，启动归营星门结算。</p>
  <p class="info"><b>地形与机关</b>　实墙能挡弹，坑洞需要绕路，子弹和飞行怪可以越过。地刺、毒气等机关按地砖判定，箭槽沿直线发射飞镖。离开标记或迎着攻击闪避，也可以把追兵引进陷阱。星门预览和小地图会提示当前区域的机关。</p>
  <p class="info"><b>强力武器</b>　锻炉旁摆着三个传说宝箱，靠近查看武器，花 38 金币开启其中一个。商店旁的武器箱需要 26 金币。试炼房有两波敌人，成功至少获得史诗武器。标准难度二、三层和逆潮全层，无伤试炼必得红色神话武器。图鉴可筛选装备并查阅掉落规则。</p>
- <p class="info"><b>强化与首领</b>　本层的第 1、3、6 个战斗或精英房，以及前两层首领会给强化。看到金色提示后，${touch?'点「强化」':'按 '+Controls.label('gain')}领取。也可存到后面的安全房间。优先从火力、战术和回响中各抽一项。首领血条上的金刻度预告招式变化，伤害可直接打过刻度。看血条下的提示寻找破绽，失衡时追击可多打 30% 伤害。</p>
- <p class="info"><b>逆潮挑战</b>　在选角左上方切换难度。红色印记的敌人倒下时会发射弹幕，充能怪还会召来落雷，首领出招间隔更短。标有「重击 ×2」的冲撞、震地扣两格，有护盾时伤害不溢出。普通房只补 1 格护盾，无伤 7 秒开始回盾，通关后解锁新副武器。</p>
+ <p class="info"><b>强化与首领</b>　本层的第 1、5 个战斗或精英房，以及前两层首领会给强化。看到金色提示后，${touch?'点「强化」':'按 '+Controls.label('gain')}领取。也可存到后面的安全房间。优先从火力、战术和回响中各抽一项。首领血条上的金刻度预告招式变化，伤害可直接打过刻度。看血条下的提示寻找破绽，失衡时追击可多打 30% 伤害。</p>
+ <p class="info"><b>逆潮挑战</b>　在选角左上方切换难度。红印敌人会召来落雷或光束，部分阵亡时还会反击。首领出招间隔更短。从第一层起，部分精英就会打出「重击 ×2」。除首领外清场只补 1 格护盾，无伤 8 秒开始回盾，通关后解锁新副武器。</p>
  <p class="info"><b>存档</b>　自动记录到当前浏览器。中途离开可从房间入口继续，阵亡后本局结束。${touch?'请横屏游玩，旋转到竖屏会自动暂停。':''}</p>
  <div class="buttons">${btn('back','知道了','gold')}</div>`)
 }
@@ -98,6 +99,7 @@ function byType(w){
  if(volumeFilter==='reworked')return REWORKED.includes(w.id);
  if(volumeFilter==='new')return w.id>=70&&w.id<120;
  if(volumeFilter==='spark')return w.id>=120;
+ if(volumeFilter==='throw')return !!Quiver.specs[w.id];
  if(volumeFilter==='free')return !w.mana;
  if(volumeFilter==='blade')return !w.mag;
  if(volumeFilter==='pair')return !!FORMS[w.id];
@@ -105,7 +107,7 @@ function byType(w){
  return volumeFilter==='all'||w.q===Number(volumeFilter)
 }
 function filterBar(arr){
- const entries=[['all','全部武器'],['spark','新锐武器 · 2'],['reworked','招式改造 · '+REWORKED.length],['new','星门武器 · 50'],...RARITY.map((v,i)=>[String(i),v]),['blade','近战斩弹'],['draw','蓄力武器'],['pair','双形态'],['free','零消耗']];
+ const entries=[['all','全部武器'],['throw','投掷武器 · '+Quiver.ids.length],['spark','新锐武器 · 3'],['reworked','招式改造 · '+REWORKED.length],['new','星门武器 · 50'],...RARITY.map((v,i)=>[String(i),v]),['blade','近战斩弹'],['draw','蓄力武器'],['pair','双形态'],['free','零消耗']];
  const menu=entries.map(([v,txt])=>`<option value="${v}" ${v===volumeFilter?'selected':''}>${txt}</option>`).join('');
  return `<div class="catalog-bar"><label><select aria-label="筛选武器" id="weapons-filter" style="color:${COLORS[volumeFilter]||'#b7f5ff'}">${menu}</select><small>${arr.length} 把</small></label>${btn('lootRules','掉落规则')}${btn('back','返回')}</div>`
 }
@@ -130,8 +132,9 @@ document.addEventListener('change',e=>{
 function armStats(w){
  const spread=[2,4,5,12,16,18,19,28,31,32,42,48].includes(w.id)&&w.count>1;
  const multi=w.mag?{25:'78×3',33:'15×3',36:'44',39:'39+26',40:'20×2',43:'148',44:'57~91',46:'163+55',64:'54~86',66:'28×3',69:'139+58×3'}:{6:'47×3',14:'81+56',17:'42+26',22:'165+61',27:'61×3',41:'53+41',45:'337+142',48:'64+21×2',54:'33+27',60:'70+26',62:'84+32',67:'49×3'};
+ const stock=Quiver.specs[w.id];
  const power=w.power||multi[w.id]||(w.dmg+(spread?'×'+w.count:''));
- return '<i>'+(w.charge?'满蓄 ':'威力 ')+power+'</i><i>'+(w.charge?'蓄力 '+w.charge+' 秒':(1/w.delay).toFixed(1)+' 次/秒')+'</i><i>'+(w.mana?'耗魔 '+w.mana:'零消耗')+'</i>'
+ return '<i>'+(w.charge?'满蓄 ':'威力 ')+power+'</i><i>'+(stock?stock[0]+' 枚 · '+w.delay+'s/枚':w.charge?'蓄力 '+w.charge+' 秒':(1/w.delay).toFixed(1)+' 次/秒')+'</i><i>'+(w.mana?'耗魔 '+w.mana:'零消耗')+'</i>'
 }
 function gearText(w){
  return '<b style="color:'+COLORS[w.q]+'">'+w.name+'</b><em>'+RARITY[w.q]+(w.mode?' · '+w.mode:'')+'</em><small>'+armStats(w)+'</small><span>'+w.desc+'</span>'
@@ -653,7 +656,7 @@ function updateHUD(){
  const bossCue=Sovereigns.cue(run,run.boss);
  const o=run.target,b=o?.box;
  const current=[Conditions.key(run),run.readyUps,!!g.alt,!!b?.ground?.alt,p.morph>0,run.cutChain,run.streak>4?run.streak:0,run.canReach(o),b?.gun,b?.open,b?.ground?.id,b?.swapped,run.interactWait,run.confirmSell>run.time,run.slot,run.rangeDmg,run.index,run.inPassage,!!run.route,run.practice,run.variant,run.trialHit,bossCue,p.hp,p.max,p.shield,p.cap,run.gold,Math.floor(run.time),run.wave,g.id,Math.floor(p.mana)<w.mana,Math.ceil(p.skillCD*10),Math.ceil(p.dashCD*10),Math.ceil(p.double*10),run.boss?.hp,run.boss?.rage,run.boss?.moveName,run.boss?.stagger>0,Math.floor(p.mana),Math.ceil(p.focusCD),run.gainTime>0,run.noteTime>0?run.note:'',run.interaction,run.onDoor,r.clear,run.clearDelay>0,run.elapsed<6,run.elapsed<12,run.inPassage>=0?Math.floor(run.time*12):0,run.echoes.length,touch].join('/');
- if(!needsHUD&&lastHud===current)return;lastHud=current;
+ if(!needsHUD&&lastHud===current){QuiverUI.tick(run);return}lastHud=current;
  if(needsHUD){
   $('#face').className=portraitClass(run.hero);
   $('#minimap').hidden=run.practice||!!run.duel;$('#kits').hidden=!run.practice;
@@ -718,7 +721,10 @@ function updateHUD(){
  const key=Controls.label;
  let tip=fieldActions()||'';
  showConditions();
- if(!r.clear&&w.charge&&run.elapsed<6)tip=autoFire?'自动开火会蓄满释放　·　按住可手动瞄准':'按住蓄力　·　松手出招';
+ QuiverUI.tick(run);
+ if(!r.clear&&Quiver.specs[w.id]&&run.elapsed<5)tip=Quiver.special(run)?
+   (autoFire&&!p.skillCD?'自动留半仓，手动可投完':'攒满再'+(touch?'点技能':'按 '+key('skill'))+' · 三路散投，贴近可集中命中'):'点按投一枚　·　按住连投　·　副手也会补充';
+ else if(!r.clear&&w.charge&&run.elapsed<6)tip=autoFire?'自动开火会蓄满释放　·　按住可手动瞄准':'按住蓄力　·　松手出招';
  else if(run.practice)tip=touch?'点「自动」试射　·　技能键释放回响':key('fire')+' 或 '+key('lock')+' 射击　·　'+key('skill')+' 技能　·　'+key('map')+' 更换武器';
  else if(!run.exploring&&!run.clearDelay){
   if(run.echoes.length)tip='';
@@ -763,6 +769,8 @@ function loop(now){
 function openPreviewLink(){
  if(screen==='home'&&location.hash==='#music')return openAlbum('home');
  if(screen==='home'&&location.hash==='#compare')return Compare.open();
+ if(screen==='home'&&location.hash==='#throw')return Compare.open(122);
+ if(screen==='home'&&location.hash==='#scatter')return Arena.command('throwKit');
  if(screen==='home'&&location.hash==='#effects')return EffectDeck.show();
  if(screen!=='home'||!['#duel','#weapons','#new','#hunt','#arms','#spark','#ray'].includes(location.hash))return;
  Arena.command(['#hunt','#arms'].includes(location.hash)?'hunt':'duel');

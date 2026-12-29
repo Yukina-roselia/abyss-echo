@@ -14,7 +14,7 @@ const Tactics=(()=>{
   [7,'stoneGate','石壁夹道',.55,'直线重弹造成 2 点伤害。架盾时挥刀或绕背开枪能打断攻击。双排石壁中间安全。'],
   [8,'thornFork','分棘刺阵',.65,'精英 · 冲锋留刺，撞墙后无法撒刺。两扇尖刺间会生根，绕开落点再进内圈。'],
   [9,'phantom','镜影夹击',.78,'精英 · 连锁落雷、闪现连射。金圈是落点，紫色幻影会夹射。沿两扇魔弹的夹角撤离。'],
-  [10,'bulwark','熔盾震环',.88,'精英 · 重盾正面减伤，架盾时近战或背射两次可击破。冲锋留火，震环内侧安全。'],
+  [10,'bulwark','熔盾震环',.88,'精英 · 重盾正面减伤，近战或背射两次破盾，下招无甲。冲锋留火，震环内侧安全。'],
   [14,'starTrail','逐光连珠',.59,'弧形星环与直射交替，蓝晶弹会减速。五连射时逆着扫射方向，穿过已经开火的位置。'],
   [15,'scissor','晶镰合剪',.62,'挥出双镰，连续冲锋两次。青光亮起或冲锋时迎面挥刀，能弹开晶镰、打断连招。'],
   [16,'escort','护航光狙',.88,'直射、分叉或两翼伴射。光束无法斩断，也会击伤同伴。等追兵走上射线再横移。'],
@@ -25,7 +25,7 @@ const Tactics=(()=>{
  const keys=[];
  for(const [id,key,name,wait,text] of cards){
   keys[id]=key;
-  const warning=FOES[id].desc.match(/ 逆潮下.*/);
+  const warning=FOES[id].desc.match(/ (?:逆潮下)?标有「重击」.*/);
   FOES[id].desc=text+(warning?.[0]||'')
  }
  Object.assign(MOVES,Object.fromEntries(cards.map(([,key,name,wait])=>[key,[name,wait]])));
@@ -295,7 +295,10 @@ const Counterplay=(()=>{
   return ''
  }
  function prepare(r,e,m,d){
-  if(m.guard)m.plates=e.elite?2:1;
+  // A broken shield costs the next cast its armour. It cannot be
+  // repeatedly shattered while the wearer has no plates to break.
+  if(m.guard&&e.unarmoured){m.guard=false;e.unarmoured=false}
+  else if(m.guard)m.plates=e.elite?2:1;
   if(m.key==='bowBash'||m.key==='powderDrop'){
    if(m.key==='bowBash'){
     // Leave enough room to step out when the archer pins a blind alley.
@@ -380,8 +383,9 @@ const Counterplay=(()=>{
   if(m?.key==='pounce'&&(src.blade||crit&&shot))toss(r,e,src);
   else if(e.id===15&&src.blade&&parry(e)){
    interrupt(r,e,1.03,'riposte');note(r,e,'弹刀',cyan);r.impactPause(.046)
-  }else if(e.wait>0&&m?.plates&&(src.blade||shot&&Math.cos(angle(e,src)-e.aim)<-.2)){
+  }else if(e.wait>0&&m?.plates&&(src.blade||shot&&!src.fragment&&Math.cos(angle(e,src)-e.aim)<-.2)){
    if(--m.plates===0){
+    if(e.elite)e.unarmoured=true;
     interrupt(r,e,e.elite?.86:.7,'shatter');note(r,e,'破甲',gold);r.impactPause(.033)
    }else r.sparks(e,gold,6,162)
   }

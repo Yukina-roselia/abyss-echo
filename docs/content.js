@@ -3,7 +3,7 @@ const COLORS=['#dce7f6','#91ef9a','#65d7ff','#d09bff','#ffb14f','#ff556b'],RARIT
 // An active is chosen at departure. Both choices share the hero's passive and the 3s recording.
 const HEROES=[
  {name:'赏金猎人',role:'连射',color:'#ffb85c',hp:6,shield:3,gun:0,spare:2,passive:'暴击时有 50% 概率恢复 2 点魔力。',skills:[
-  ['双枪齐射','twin',9,'回复 24 魔力，3 秒内每次开火免费追射一轮。'],
+  ['双枪齐射','twin',9,'回 24 魔力，3 秒内双发。持投掷物改为消耗存量，分三路齐射。'],
   ['正午决斗','crit',7.5,'快速拔枪，向可见的敌人连发 6 枚必暴的穿甲弹。']]},
  {name:'流浪剑士',role:'反击',color:'#64f2ed',hp:7,shield:3,gun:1,spare:0,passive:'近战武器截住敌弹时会将它反射回去。',skills:[
   ['踏风连斩','blade',7,'向移动方向突进，连续斩击并反弹身边的敌弹。'],
@@ -14,13 +14,13 @@ const HEROES=[
  {name:'机巧师',role:'部署',color:'#ffb14d',hp:6,shield:4,gun:15,spare:2,passive:'主动回魔更快，回魔时向敌人发射两颗导弹。',skills:[
   ['双子炮台','turret',11,'双炮齐射 6 秒。躲在金线后方，每 0.52 秒可挡一发敌弹。'],
   ['磁力屏障','parry',9,'恢复 2 格护盾，3 秒内将接近的敌弹转化为追踪弹。']]},
- {name:'森语游侠',role:'游击',color:'#b0f88d',hp:6,shield:3,gun:16,spare:1,passive:'移动快 10%，闪避后 1 秒内攻击必定暴击。',skills:[
+ {name:'森语游侠',role:'游击',color:'#b0f88d',hp:6,shield:3,gun:16,spare:1,passive:'移动快 10%，闪避后 0.7 秒内攻击必定暴击。',skills:[
   ['万叶箭雨','pierce',8,'朝敌群降下 5 轮箭雨，持续打击并定身普通敌人。'],
   ['风灵伴行','haste',10,'呼唤两只风灵随行射击，6 秒内攻速提高 40%。']]},
  {name:'暮魂使',role:'收割',color:'#ff96d9',hp:8,shield:2,gun:17,spare:7,passive:'首次击破护盾时吞噬周围弹幕，每个战斗房触发一次。',skills:[
   ['幽冥引力','vamp',9,'牵引近敌并横扫两次。命中至少 3 个目标时恢复 1 点生命。'],
   ['夜幕处刑','death',8,'为所有敌人刻下咒印，2.5 秒后引爆。残血非首领直接斩杀。']]},
- {name:'曜石盾卫',role:'反震',color:'#ffd36b',hp:7,shield:5,gun:30,spare:2,passive:'斩挡 4 发弹幕反震并回 1 盾，间隔 0.85 秒。逆潮需 6 发。',skills:[
+ {name:'曜石盾卫',role:'反震',color:'#ffd36b',hp:7,shield:5,gun:30,spare:2,passive:'斩挡 5 发弹幕反震并回 1 盾，间隔 1.25 秒。逆潮需 7 发。',skills:[
   ['辉壁反击','shield',10,'举盾 3 秒，拦截并反射身边弹幕。结束时反震敌群。'],
   ['狮心重踏','blast',8,'冲锋后震地，激起三道金色冲击波。击中三名敌人时回复护盾。']]},
  {name:'星轨术师',role:'引爆',color:'#b6a6ff',hp:5,shield:4,gun:31,spare:1,passive:'同一目标叠满 4 枚星印时引爆，恢复 5 点魔力。',skills:[
@@ -69,45 +69,45 @@ function talentPath(key){
  return 0
 }
 const TALENTS=[
- ['power','强力打击','攻击伤害提高 28%。','blade'],
+ ['power','强力打击','攻击伤害提高 20%。','blade'],
  ['haste','高速扳机','攻击速度提高 22%。','haste'],
  ['twin','多重射击','追加两枚侧弹，各造成 24%～33% 伤害。天陨星图改为增伤 27%。','twin'],
  ['split','星屑分裂','弹丸第一次命中时分裂出两枚碎片。','split'],
  ['bounce','折射弹道','普通弹丸撞墙后可反弹两次。','bounce'],
  ['pierce','穿甲','普通弹丸可额外穿透 2 名敌人。','pierce'],
- ['crit','精准打击','暴击率提高 22%，暴击造成双倍伤害。','crit'],
+ ['crit','精准打击','暴击率提高 16%，暴击造成双倍伤害。','crit'],
  ['reload','法力涌泉','魔力上限提高 38，主动回魔冷却缩短 25%。','reload'],
  ['arc','连锁闪电','攻击有 28% 概率电击附近两名敌人。','bolt'],
- ['volt','感电','闪电可多传递两次，并使目标承伤增加 40%。暴击触发闪电。','volt'],
+ ['volt','感电','闪电可多传递两次，并使目标承伤增加 22%。暴击触发闪电。','volt'],
  ['blast','爆炸弹头','每次弹丸命中时产生小范围爆炸。','blast'],
  ['death','殉爆','敌人死亡时爆炸，造成 36 点范围伤害。','death'],
  ['area','余震','所有爆炸、黑洞和近身斩击范围扩大 50%。','area'],
- ['vamp','汲取','每击败 20 名敌人恢复 1 点生命，逆潮需 26 名。','vamp'],
- ['heart','生命果实','生命上限增加 3，立即恢复 3 点生命。','heart'],
- ['rage','背水一战','生命不超过一半时，攻击伤害提高 70%。','skull'],
- ['shell','重型护甲','护盾上限增加 2，立即回满护盾。','shield'],
- ['speed','疾行','移动速度提高 22%，闪避冷却缩短 30%。','dash'],
- ['many','多重回响','召唤 3 个回响。每个分身保留 60% 威力。','many'],
- ['long','永恒回响','每个分身会再重演一次记录的动作。','long'],
+ ['vamp','汲取','每击败 26 名敌人恢复 1 点生命，逆潮需 34 名。','vamp'],
+ ['heart','生命果实','生命上限增加 2，立即恢复 2 点生命。','heart'],
+ ['rage','背水一战','生命不超过一半时，攻击伤害提高 42%。','skull'],
+ ['shell','重型护甲','护盾上限增加 1，立即回满护盾。','shield'],
+ ['speed','疾行','移动速度提高 22%，闪避冷却缩短 20%。','dash'],
+ ['many','多重回响','召唤 3 个回响。每个分身保留原威力的 46%。','many'],
+ ['long','永恒回响','分身再重演一次，第二轮攻击保留 55% 威力。','long'],
  ['bomb','爆裂回响','回响消失时爆炸，造成 125 点伤害。','bomb'],
  ['reverse','逆向回响','回响每次攻击还会向反方向射击。','reverse'],
- ['copy','共鸣','回响伤害从 65% 提高到 110%。','copy'],
- ['cool','时光回流','主动技能冷却缩短 30%。','cool'],
+ ['copy','共鸣','回响伤害从 65% 提高到 90%。','copy'],
+ ['cool','时光回流','主动技能冷却缩短 20%。','cool'],
  ['drone','护卫机','一架无人机跟随你，自动射击附近目标。','drone'],
  ['turret','哨戒炮台','释放技能时在原地部署炮台，持续 7 秒。','turret'],
- ['army','集结','回响、炮台和无人机的伤害提高 38%。','army'],
+ ['army','集结','回响、炮台和无人机的伤害提高 24%。','army'],
  ['ice','冰霜','攻击有 25% 概率冻结敌人。首领受到减速。','ice'],
  ['wave','剑气纵横','所有武器额外发出贯穿剑气，每 0.6 秒一次。','wave'],
  ['parry','镜面护盾','闪避时反弹身边的敌弹，并震退敌人。','parry'],
  ['opening','开门红','远程首击与每第六击必暴，近战每第三击必暴。','opening'],
  ['fuse','熔火余烬','每次命中有 30% 概率点燃目标，灼烧持续 2 秒。','fire'],
- ['execute','终结一击','对生命低于 35% 的敌人造成 50% 额外伤害。','execute'],
- ['battery','备用电池','无伤 3 秒后开始回盾，逆潮下需 5 秒。','battery'],
+ ['execute','终结一击','对生命低于 35% 的敌人造成 32% 额外伤害。','execute'],
+ ['battery','备用电池','无伤 4.5 秒后开始回盾，逆潮下需 6.5 秒。','battery'],
  ['blink','幻步','闪避后留下一个延时爆炸的诱饵，吸引普通敌人。','blink'],
- ['supply','急救包','每个战斗房首次生命降到 2 或更低时，恢复 2 格护盾。','supply'],
+ ['supply','急救包','每小关首次生命降到 2 或更低时，恢复 2 格护盾。','supply'],
  ['volley','共振脉冲','触发回响合击时，向四周迸发一圈穿透弹。','volley'],
- ['charge','时间晶片','每次触发回响合击，技能冷却减少 0.8 秒。','charge'],
- ['relay','余音','主分身退场时回 1 盾，逆潮下须先打出回响合击。','relay']
+ ['charge','时间晶片','每次回响合击减少 0.5 秒冷却，每轮技能最多减少 1 秒。','charge'],
+ ['relay','余音','分身在场时打出合击，主分身退场回 1 盾。逆潮需 2 次合击。','relay']
 ].map(([key,name,desc,icon],id)=>({id,key,name,desc,icon,branch:talentPath(key)}));
 const FOES=[
  // name, health, speed, radius, description
@@ -323,7 +323,7 @@ function sectionPath(battles,branches,rng){
 }
 function planFloor(floor,rng=Math.random){
  // Count the guardian as the last battle. At least six non-boss victories
- // per floor preserve the 1/3/6 perk rolls without adding extra upgrades.
+ // per floor preserve the 1/5 perk rolls without adding extra upgrades.
  const battles=shuffle(!floor?[2,2,3]:floor===1?[3,3,rng()<.5?2:3]:[3,4,rng()<.5?3:4],rng);
  const counts=battles.map(n=>Math.max(1,3+floor-n));
  const total=(!floor?4:floor===1?6:7)+Math.floor(rng()*(floor===2?3:2));

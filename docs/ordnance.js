@@ -102,7 +102,7 @@ const Ordnance=(()=>{
   b.r=heavy?8.2:key?Math.max(t[1],6.3):t[1];
   if(heavy)b.damage=2;else b.affliction=key;
   if(quiet)return;
-  b.s=heavy?Math.min(239,b.s):Math.min(461,b.s*t[2]);
+  b.s=heavy?Math.min(239,b.s):Math.min(461,b.s*t[2]*(r.floor&&BOSS_IDS.includes(id)?1.13:1.18));
   b.thrust=heavy?0:b.s*t[4]/.8;
   // Only unmarked projectiles curve. A long warning line always tells the
   // truth and no shot changes course in response to the player's movement.

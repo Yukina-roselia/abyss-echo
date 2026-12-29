@@ -8,10 +8,10 @@ const Canopy=(()=>{
  const wind=['galeDive','galeFlock','galeBank','galeScythe','galeWheel','galePinions'];
  const book={
   11:{style:'扎根藏果',hint:'青果挡弹，躲到果后诱藤劈果',phase:'盘根',at:.58,
-   desc:'青果只拦敌弹，躲在果后诱藤劈果能让树王自伤失衡。久站会招来地刺，盘根后当心第三爪。',
+   desc:'青果只拦敌弹，躲在果后诱藤劈果能让树王自伤失衡。久站或直跑会招来地刺，盘根后当心第三爪。',
    deck:[tree,[...tree,'thicket']]},
   20:{style:'断丝反缚',hint:'射击或挥刀打破丝巢，反缚织母',phase:'繁织',at:.38,
-   desc:'丝巢吐针，久站还会引来绷紧的丝线。击破任意一巢打断连招，反缚织母。繁织后多一枚丝巢。',
+   desc:'丝巢吐针，久站或直跑还会引来绷紧的丝线。击破任意一巢打断连招，反缚织母。繁织后多一枚丝巢。',
    deck:[loom,[...loom,'silkHem']]},
   21:{style:'引风撞壁',hint:'背靠墙等红线锁定，再横移让路',phase:'逐风',at:.66,
    desc:'枭王斜掠抢占侧翼，俯冲后回斩。引它撞墙可打断追击。逐风后连续折返，留意两段冲锋各自的红线。',
@@ -48,13 +48,16 @@ const Canopy=(()=>{
   const b=e.canopy;
   for(const k of (e.rage?[1,-1,0]:[1,-1])){
    if(b.nodes.length>=(e.rage?3:2))break;
-   const q=site(r,e,angle(e,r.p)+k*(k>0?.51:1.12),k?194:255,b.nodes);
+   // New nests flank the line of fire. A third one directly between
+   // hero and boss would be severed by every ordinary centre shot.
+   const skew=k?(k>0?.88:-1.12):2.51;
+   const q=site(r,e,angle(e,r.p)+skew*b.turn,k?194:224,b.nodes);
    if(q){hang(e,q);r.sparks(q,silk,5)}
   }
-  b.weaveAt=r.time+6.3
+  b.weaveAt=r.time+6.3;b.snapped=false
  }
  function init(r,e){
-  const b=e.canopy={nodes:[],weaveAt:Infinity,prev:'',turn:e.orbit,trail:[]};
+  const b=e.canopy={nodes:[],weaveAt:Infinity,recent:[],turn:e.orbit,trail:[]};
   if(e.id===11){
    const a=angle(e,r.p);
    hang(e,site(r,e,a,Math.min(204,Math.max(124,dist(r.p,e)*.51)),b.nodes));
@@ -62,7 +65,9 @@ const Canopy=(()=>{
   }else if(e.id===20)weave(r,e)
  }
  function awaken(r,e){
-  if(e.id===20)e.canopy.weaveAt=Math.min(e.canopy.weaveAt,r.time+.5);
+  // Keep existing nests breakable. Do not plant a fresh one inside a
+  // projectile stream at the exact moment the new weave is announced.
+  if(e.id===20)e.canopy.weaveAt=Math.max(e.canopy.weaveAt,r.time+2.3);
   if(e.id===21)e.canopy.turn*=-1
  }
  // A single projectile can cut multiple nests, but cannot mill the same
@@ -81,7 +86,10 @@ const Canopy=(()=>{
   if(e.plan&&!e.plan.repeat){e.pattern++;e.lastCast=e.plan.key}
   e.plan=e.rush=null;e.burst=e.wait=e.backstep=e.anchorUntil=0;e.act='';
   r.pop(e,'反缚',sky,16);r.damage(e,e.max*.024,false,null,true);
-  if(e.hp>0)r.opening(e,1.17)
+  // Cutting either nest still interrupts a cast. The second cut of the
+  // same weave grants a shorter punish instead of another full stun.
+  if(e.hp>0)r.opening(e,state.snapped?(r.hard?.52:.68):1.17);
+  state.snapped=true
  }
  function intercept(r,b){
   const e=r.boss,a=e?.canopy;
@@ -103,23 +111,30 @@ const Canopy=(()=>{
   const path={shape:'rail',...point(o),end,r:b.r||4};
   for(const q of e.canopy.nodes)if(Dominion.touches(q,path))sever(r,e,q,b)
  }
- // Let players see the first two actions undisturbed. A long stay within
- // one footprint wakes the soil or the nearest nest. The warning is fixed
- // in the world, and an opening drops it just like any other pending beat.
+ // After two teaching moves, punish staying put or following a straight
+ // line for half a second. A turn before the tell breaks the prediction.
+ function course(r,e,lead){
+  const p=r.p,b=e.canopy;
+  if(e.pattern<2||p.dash>0)return;
+  if(b.foot&&r.time-b.foot.time>=(r.hard?1.5:2.1))return point(p);
+  const a=r.history.at(-31),mid=r.history.at(-16),d=a&&dist(a,p);
+  if(d>81&&d<157&&Math.hypot(a.x+p.x-2*mid.x,a.y+p.y-2*mid.y)<13){
+   const q=r.lead(p,2*d*lead);
+   if(r.sight(p,q,8,false))return q
+  }
+ }
  function snare(r,e,b){
-  const p=r.p,tree=e.id===11;
-  if(!b.foot||dist(p,b.foot)>45)b.foot={...point(p),time:r.time};
-  if(e.pattern<2||e.stagger>0||r.time-b.foot.time<(r.hard?1.72:3.05))return;
-  const q=point(p),lead=r.hard?.97:1.09;
+  if(e.stagger>0||b.nextSnare>r.time)return;
+  const p=r.p,tree=e.id===11,lead=r.hard?.94:1.01,q=course(r,e,lead);
+  if(!q)return;
   let area={shape:'disk',style:'bud',...q,r:51};
   if(!tree){
    let best;
-   for(const n of b.nodes)if((!best||dist(n,p)<dist(best,p))&&r.sight(n,p,4))best=n;
+   for(const n of b.nodes)if((!best||dist(n,p)<dist(best,p))&&r.sight(n,q,4))best=n;
    if(!best)return;
    area={shape:'rail',style:'web',...point(best),end:q,r:18}
   }
-  const time=r.time;
-  b.foot.time=time+(r.hard?.33:.71);
+  b.nextSnare=r.time+(dist(p,q)<12?(r.hard?1.17:1.32):(r.hard?1.91:2.51));
   Object.assign(area,{kind:'decree',source:e,sequence:e.sequence,snare:q,life:lead,max:lead,window:lead});
   r.hazards.push(area);r.sound('warn');
   r.follow(e,lead,()=>{
@@ -130,6 +145,7 @@ const Canopy=(()=>{
  }
  function tick(r,e,dt){
   const b=e.canopy;
+  if(!b.foot||dist(r.p,b.foot)>45)b.foot={...point(r.p),time:r.time};
   if(b.snap&&(b.snap.life-=dt)<=0)b.snap=null;
   if(e.id===21){
    if(!still&&e.burst>0&&!(r.step%2))b.trail.unshift({...point(e),a:e.aim,t:r.time});
@@ -146,7 +162,7 @@ const Canopy=(()=>{
     if(e.hp<=0)return true
    }
   }
-  if(e.id===20&&b.weaveAt<=r.time&&e.stagger<=0&&!e.plan&&!e.burst)weave(r,e)
+  if(e.id===20&&!e.reprise&&b.weaveAt<=r.time&&e.stagger<=0&&!e.plan&&!e.burst)weave(r,e)
  }
  function walk(r,e,p,d,los,dt){
   if(e.id===11){e.a=angle(e,p);return true}
@@ -165,24 +181,24 @@ const Canopy=(()=>{
   // Weight a fresh attack and a response to positioning. Keep the first
   // two teaching cues readable, then let the room state alter the rhythm.
   const close=d<208,nearWall=dist(Dominion.wall(e,angle(e,p),e.r),p)<164;
-  const pool=list.filter(k=>k!==last&&k!==b.prev);
+  const pool=list.filter(k=>!b.recent.includes(k));
   const more=(k,a=3)=>{if(pool.includes(k))for(let j=0;j<a;j++)pool.push(k)};
-  b.prev=last;
   if(e.id===11){
    if(e.pattern===1&&last==='briar')return 'rootLash';
-   if(n<2&&last!=='fruitFall')return 'fruitFall';
+   if(n<2&&pool.includes('fruitFall'))return 'fruitFall';
    more(close?'rootClaws':d>424?'crownBloom':'rootLash');
    if(!los)more('fruitFall');
    if(e.rage&&d>130&&d<267)more('thicket');
    if(b.nodes.some(q=>dist(q,e)<d&&Math.cos(angle(e,q)-angle(e,p))>.974))more('rootLash',5)
   }else if(e.id===20){
-   more(close?'silkBell':n?'silkSling':'silkShuttle');
+   more(d>134&&d<256?'silkBell':n&&d<347?'silkSling':'silkShuttle');
    if(n>1)more('silkHem')
   }else{
    more(nearWall?'galeDive':close?'galeWheel':'galeBank');
    if(e.rage&&!close)more('galeReturn')
   }
-  return pool[Math.floor(Math.random()*pool.length)]
+  const active=pool.filter(k=>!((k==='rootClaws'||k==='galeWheel')&&d>314||k==='silkBell'&&(d<102||d>333)||k==='silkSling'&&d>409));
+  return pick(active.length?active:pool)
  }
  // The leading edge of a capsule stops at the near face of the fruit.
  // Draw and resolve that shortened stroke, not the unclipped sight ray.
@@ -208,7 +224,16 @@ const Canopy=(()=>{
  }
  function prepare(r,e,m,a,d,p){
   const b=e.canopy,hot=e.rage,side=b.turn;
+  if(!m.repeat)b.recent=[...b.recent.slice(-2),m.key];
   switch(m.key){
+   case 'thicket':
+    // Beyond the thorn ring, one delayed root cuts across a long kite.
+    if(d>277){
+     const t=Sovereigns.intercept(r,p,172);
+     Dominion.score(e,m).rail(.52,onFloor(toward(t,a+half,136),16),onFloor(toward(t,a-half,136),16),16,'root');
+     m.open=1.06
+    }
+    break;
    case 'rootLash':lash(r,e,m,a,d);break;
    case 'fruitFall':{
     const {disk}=Dominion.score(e,m);
@@ -228,7 +253,8 @@ const Canopy=(()=>{
    }
    case 'silkDarts':{
     const {volley}=Dominion.score(e,m),active=b.nodes.length?b.nodes:[e];
-    for(const [j,q] of active.entries())volley(j*.285,q,angle(q,m.goal),arcAngles(active.length===1?5:3,.28),hot?285:245,'web');
+    const lead=Sovereigns.intercept(r,p,185);
+    for(const [j,q] of active.entries())volley(j*.285,q,angle(q,j?m.goal:lead),arcAngles(active.length===1?5:3,.28),hot?285:245,'web');
     break
    }
    case 'silkSling':{
@@ -243,30 +269,60 @@ const Canopy=(()=>{
     const {rail}=Dominion.score(e,m);
     const qs=b.nodes.length>=2?b.nodes:[-1,1].map(s=>onFloor(toward(m.goal,a+s*half,143),22));
     qs.forEach((q,j)=>rail(j*.22,e,q,12,'web'));
+    const lead=Sovereigns.intercept(r,p,184);
+    rail(.44,qs[0],onFloor(toward(lead,angle(qs[0],lead),91),15),15,'web');
     rail(.73,qs[0],qs.at(-1),19,'web');
     break
    }
-   case 'galeDive':
-    rush(r,e,m,a,Math.min(882,d+162),hot?771:676);break;
+   case 'galeDive':{
+    const goal=course(r,e,1.09)||m.goal;
+    rush(r,e,m,angle(e,goal),Math.min(882,dist(e,goal)+162),hot?771:676);break
+   }
    case 'galeBank':{
-    const tip=onFloor(toward(m.goal,a+side*half,132),e.r+6);
+    const tip=onFloor(course(r,e,.97)||toward(m.goal,a+side*half,132),e.r+6);
     rush(r,e,m,angle(e,tip),Math.min(571,dist(e,tip)+48),hot?852:719);
     break
    }
-   case 'galeReturn':
+   case 'galeReturn':{
     if(m.repeat)e.duration=e.wait=.66;
-    rush(r,e,m,a,Math.min(698,d+(m.repeat?217:155)),801);break;
+    const goal=course(r,e,.98)||(m.repeat?Sovereigns.intercept(r,p,138):m.goal);
+    rush(r,e,m,angle(e,goal),Math.min(698,dist(e,goal)+(m.repeat?217:155)),801);break
+   }
+   case 'galeWheel':case 'galeScythe':{
+    // A final crosscut punishes just standing in the old gap.
+    const q=course(r,e,1.6);
+    if(q){
+     const last={key:m.key},t=a+side*.81;
+     Dominion.score(e,last).rail(1.06,onFloor(toward(q,t,-156),16),onFloor(toward(q,t,156),16),17,'wind');
+     m.beats.push(...last.beats)
+    }
+    break
+   }
+   case 'galeFlock':{
+    // Launch inside the clipped arena. The two middle flights converge
+    // on the old course, leaving the outer gaps open for a sidestep.
+    const target=course(r,e,1.25);
+    for(const q of m.beats){
+     for(let n=0;n<12&&r.collision(q.x,q.y,9,true);n++)q.x+=q.x<CX?30:-30;
+     if(target&&Math.abs(q.y-CY)<88){q.a=angle(q,target);q.offsets=[-.11,0,.11]}
+    }
+    break
+   }
    case 'galePinions':{
-    const {volley}=Dominion.score(e,m);
+    const {volley}=Dominion.score(e,m),target=course(r,e,1.15);
     for(const j of [-1,1]){
      const q=onFloor(toward(e,a+half*j,86),17);
-     volley(j===side?0:.33,q,angle(q,m.goal),arcAngles(hot?5:4,.156),hot?350:308,'wind')
+     const aim=j===side?target||Sovereigns.intercept(r,p,191):m.goal;
+     volley(j===side?0:.33,q,angle(q,aim),arcAngles(hot||target?5:4,.156),hot?350:308,'wind')
     }
    }
   }
  }
  function fire(r,e,m){
   const b=e.canopy;
+  // A planted target doesn't earn a free stun by ignoring the warning.
+  // Cutting a nest or baiting the lash always interrupts the pursuit.
+  if(e.id!==21&&m.open&&m.key!=='silkBell'&&course(r,e,1))m.open=0;
   if(m.key==='rootLash'){
    b.snap={...m.tip,life:.42};r.sound('slam');
    if(m.fruit){
@@ -306,13 +362,16 @@ const Canopy=(()=>{
    if(m?.key==='rootLash')return '横移躲开长鞭';
    if(m?.key==='rootClaws')return '绕向爪背或拉开距离';
    if(m?.key==='fruitFall')return '让开落点，青果能挡弹';
-   if(m?.key==='crownBloom')return '从花瓣缺口离开'
+   if(m?.key==='crownBloom')return '从花瓣缺口离开';
+   if(m?.key==='thicket')return m.beats?'离开荆棘圈，再躲横扫':'躲进内圈或拉开距离'
   }else if(e.id===20){
    if(!b.nodes.length)return '丝巢未结，追击织母';
    if(m?.key==='silkSling')return '斩巢断扑，或横移避让';
-   if(m?.key==='silkBell')return '走出红圈或打破丝巢'
+   if(m?.key==='silkBell')return '走出红圈或打破丝巢';
+   if(m?.key==='silkHem')return '避开交线，斩巢可断招'
   }else{
    if(m?.wallMark)return '红线撞墙，横移让路';
+   if(m?.beats?.at(-1)?.shape==='rail')return '换向躲开最后的横斩';
    if(m?.key==='galeReturn'&&!m.repeat)return '横移后当心第二次折返';
    if(m?.key==='galeDive'||e.anchorUntil>r.time&&e.lastCast==='galeDive')return '避开冲锋，再让开回斩'
   }
@@ -468,7 +527,7 @@ const Canopy=(()=>{
  function crest(g,r,e,t,{line,scene}){
   const b=e.canopy;
   for(const q of r.hazards)if(q.snare&&q.kind==='decree'&&q.sequence===e.sequence){
-   const name=e.id===11?'地刺 · 移动':'拉丝 · 横移';
+   const name=e.id===11?'地刺 · 换位':'拉丝 · 横移';
    scene.label(g,(r.hard?'×2 ':'')+name,clamp(q.snare.x,L+85,R-85),q.snare.y+(q.snare.y>T+83?-59:65),gold,16)
   }
   if(e.id===20&&e.stagger>0&&b.snap){

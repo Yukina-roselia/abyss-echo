@@ -178,6 +178,7 @@ const Sound=(()=>{
   trap4:[['glass',.84,.26,0,.24],['nick',1.17,.23,.057,.145]],
   trap5:[['beam',1.35,.21,0,.25],['rift',1.72,.17,.051,.174]],
   // Each pair shares one timbre with the passive so it reads as one character.
+  fanCast:[['lever',1.83,.39],['wind',1.31,.39,.035,.23],['nick',1.23,.35,.092],['crystal',1.71,.36,.203,.23]],
   skill0:[['lever',1.36,.66],['lever',1.73,.61,.103],['sword',.88,.44,.23]],
   skill1:[['drum',.68,.68],['lever',.67,.62,.11],['bells',1.49,.4,.28,.95]],
   passive0:[['click',1.78,.43],['coins',1.84,.3,.043,.19]],
@@ -230,7 +231,7 @@ const Sound=(()=>{
   axeFall:[['clank',.94,.2,0,.128],['woodchip',.9,.18,.012,.14]],
   plowIce:[['frost',1.23,.19,0,.145],['grit',1.74,.16,.042,.089]],
   lotusClose:[['swish',1.37,.16,0,.135],['peal',1.59,.16,.056,.152]],
-  cast120:ShotVoices.get(120),cast121:ShotVoices.get(121)
+  cast120:ShotVoices.get(120),cast121:ShotVoices.get(121),cast122:ShotVoices.get(122)
  };
  for(const [cue,parts] of Object.entries(friendlyFX)){
   voices[cue]=parts.map(([sample,...row])=>[ImpactVoices.fallback[sample]||sample,...row])

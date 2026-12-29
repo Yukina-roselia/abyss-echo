@@ -21,14 +21,14 @@
 .ef-foot small{font-size:clamp(12px,2.1vh,16px);color:#a6c3d9}
 #panel .ef-foot button{min-height:28px;height:clamp(30px,6.1vh,49px);font-size:clamp(12px,2.2vh,18px)}
 #panel .ef-access {display:block;margin:10px auto 12px;min-height:33px;padding:.32em 1em;color:#b6fbfa;background:#123858;border:1px solid #41768c;border-radius:4px;font-size:clamp(14px,2.14vmin,17px)}
-#panel .rack-grid.spotlight{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);grid-auto-rows:unset;align-content:stretch;overflow:visible}
-#panel .spotlight button{height:auto;padding:8% 4%;gap:clamp(5px,2vh,18px);justify-content:center;background:radial-gradient(ellipse at 50% 34%,color-mix(in srgb,var(--tone) 16%,#101532),transparent 72%),#0d2036;border-color:#28435e}
+#panel .rack-grid.spotlight{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));align-content:stretch;overflow:visible}
+#panel .spotlight button{display:grid;grid-template-columns:36% 1fr auto;grid-template-rows:repeat(2,minmax(0,1fr));align-content:center;justify-items:start;height:auto;padding:1% 4% 1% 1%;gap:1px 2%;background:radial-gradient(ellipse at 50% 34%,color-mix(in srgb,var(--tone) 16%,#101532),transparent 72%),#0d2036;border-color:#28435e}
 #panel .spotlight button[aria-pressed=true]{border-color:var(--tone);box-shadow:inset 0 0 0 1px var(--tone),inset 0 -3px #111631}
 #panel .spotlight button::after{background:var(--tone)}
-#panel .spotlight span{font-size:clamp(14px,3vh,22px);color:var(--tone);font-weight:800}
-#panel .spotlight .pic{width:95%;height:min(15vh,40%);flex:none;min-height:0;filter:drop-shadow(0 6px #050c21)}
-.spotlight small{font-size:clamp(11px,2.04vh,16px);color:#b6cede}
-.spotlight i{font:700 clamp(10px,1.83vh,14px) var(--numerals);letter-spacing:.07em;color:#83a1bd}
+#panel .spotlight span{grid-area:1/2;align-self:end;font-size:clamp(12px,2.95vh,21px);color:var(--tone);font-weight:800}
+#panel .spotlight .pic{grid-area:1/1/3/2;justify-self:center;width:86%;height:86%;flex:none;min-height:0;filter:drop-shadow(0 6px #050c21)}
+.spotlight small{grid-area:2/2/3/4;align-self:start;font-size:clamp(11px,2.04vh,16px);color:#b6cede}
+.spotlight i{grid-area:1/3;align-self:end;font:700 clamp(10px,1.83vh,14px) var(--numerals);letter-spacing:.07em;color:#83a1bd}
 @media (max-height:530px){
  #panel[data-view=effects]{width:min(96vw,166vh)}
  .effect-wall span{padding:.39em .33em}
@@ -39,7 +39,8 @@
 }
 @media (max-height:360px){
  .effect-wall canvas{max-height:23.5vh}
- #panel .spotlight button{gap:5px}
+ #panel .spotlight button{gap:2px;padding:0 3% 0 0}
+ .spotlight i{letter-spacing:0}
 }
 @media (orientation:portrait){
  #panel[data-view=effects]{width:95vw}

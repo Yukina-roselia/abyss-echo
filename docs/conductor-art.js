@@ -50,6 +50,14 @@ const ConductorArt=(()=>{
  }
  function draw(g,r,t){
   for(const l of r.buffs.lamps||[])lamp(g,l,t,r);
+  for(const e of r.enemies)if(e.hp>0&&e.featherPins?.length){
+   for(let j=0;j<e.featherPins.length;j++){
+    g.save();g.translate(e.x,e.y);g.rotate(e.quillDir+(j?-.32:.32));g.translate(5-e.r,0);
+    path(g,'#102539',5.5,[[-17,0],[0,0]]);path(g,'#ffda68',2.4,[[-17,0],[0,0]]);
+    path(g,'#82ffc0',3,[[-22,-5],[-13,0],[-22,5]]);path(g,'#fffadc',2,[[-10,-2],[-10,2]]);
+    g.restore()
+   }
+  }
   for(const e of r.enemies)if(e.lightCount>0&&e.lightUntil>t){
    const n=Math.min(e.lightCount,5);
    g.save();g.translate(e.x,e.y+e.r+7);

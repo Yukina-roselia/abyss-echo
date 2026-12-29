@@ -16,8 +16,8 @@ class Constellation extends Workshop{
   const k=this.buffs;
   if(k.wardAfter>this.time)return;
   k.wards=(k.wards||0)+1;
-  if(k.wards<(this.hard?6:4))return;
-  k.wards=0;k.wardAfter=this.time+.85;
+  if(k.wards<(this.hard?7:5))return;
+  k.wards=0;k.wardAfter=this.time+1.25;
   this.signature();this.restoreShield(1);
   this.quake(this.p,118,42)
  }
@@ -47,7 +47,8 @@ class Constellation extends Workshop{
   const k=this.buffs,p=this.p,id=this.hero*2+(this.variant||0);
   this.crest('ultimate',p,.56,101,id);
   if(id===2||id===13)this.effects.at(-1).a=a;
-  this.sound('skill'+id);
+  if(Quiver.special(this))this.effects.at(-1).fan=true;
+  else this.sound('skill'+id);
   super.castActive(a);
   switch(id){
    case 12:

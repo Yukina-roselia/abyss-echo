@@ -2,7 +2,7 @@
 // Continuous exploration. Local coordinates are rebased only after the entire character
 // has passed the next threshold. The camera and scenery always use global positions.
 class Expedition extends Treasure{
- get activeSkill(){return HEROES[this.hero].skills[this.variant||0]}
+ get activeSkill(){return Quiver.special(this)?Quiver.scatter:HEROES[this.hero].skills[this.variant||0]}
  get levelRooms(){return this.rooms.filter(r=>sector(r)===sector(this.room))}
  get clearedFloor(){return this.rooms.filter(r=>r.floor===this.floor&&r.clear&&(r.kind==='fight'||r.kind==='elite')).length}
  get exploring(){return this.room.clear&&this.clearDelay<=0}
@@ -238,7 +238,7 @@ class Expedition extends Treasure{
   this.route=null;this.chestFx=null;this.chestBirth=-10;this.confirmSell=0;this.walkEntry=!!walk;this.trialHit=false;this.buffs={};this.casts=[];this.lure=null;
   this.grid=null;this.pathTimer=0;this.step=0;this.wave=0;this.chordUntil=0;this.noteTime=0;this.clearDelay=0;this.boss=null;
   this.transition=0;this.onDoor=-1;this.gateBorn=null;this.resetBuffer();
-  p.recoverMax=this.hard?(this.perks.battery?5:7):(this.perks.battery?3:5);p.recover=p.shield<p.cap?p.recoverMax:0;p.bash=0;
+  p.recoverMax=this.shieldDelay;p.recover=p.shield<p.cap?p.recoverMax:0;p.bash=0;
   Object.assign(p,{x:CX,y:CY,iframe:1.3,dash:0,wait:0,double:0,chain:0,combo:0,walk:0,shake:0,wave:0,parry:0,morph:0,evade:0,shots:0});
   if(from!==-1){
    // A map return should not re-activate the door behind the player
@@ -305,7 +305,7 @@ class Expedition extends Treasure{
   for(const k of ['skillCD','wait','double','combo','dash','dashCD','evade','shots','chain','shake','wave','bash','parry','walk','iframe'])this.p[k]=0;
   this.p.x=319;this.p.y=CY;this.p.a=0;this.p.shield=this.p.cap;this.p.mana=this.maxMana;this.windup=null;this.p.focusCD=0;this.p.swing=null;
   this.noteTime=this.shake=this.flash=this.hit=this.chordUntil=0;
-  this.guns.forEach(w=>{w.wait=w.fired=0});this.p.morph=0;
+  this.guns.forEach(w=>{w.wait=w.fired=0;delete w.stock});this.p.morph=0;
   this.blades=[];this.streak=this.stop=this.cutTime=this.cutChain=0;this.rangeDmg=0;this.rangeTime=0;this.lastRange=0;this.chords=0;
   for(let [x,y] of [[this.weapon.mag?556:this.p.x+72,CY],[703,CY+94],[703,CY-94]]){
    this.createEnemy({id:8,x,y});const e=this.enemies.at(-1);e.dummy=true;e.elite=false;e.hp=e.max=1e7

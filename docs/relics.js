@@ -11,7 +11,7 @@ const RELICS=[
  ['暴食魔典',2,39,.42,4,'tome',1,633,'吞掉前方最多三发敌弹，每发变成一枚追踪咒文。','#d37aff'],
  ['冻海三叉戟',2,80,.49,0,'blade',1,525,'沿三路同时前刺。首次减速，短时间内再次刺中会冻结。','#7deaff'],
  ['蜂巢工坊',3,51,.79,9,'hive',1,557,'落地部署蜂巢，自动发射追踪蜂刺。最多两座。','#ffb434'],
- ['脉冲唱片',3,27,.58,7,'disc',1,492,'黑胶唱片来回弹射，每次命中激起环形音浪。','#fc74e5'],
+ ['脉冲唱片',3,27,.58,7,'disc',1,492,'命中激起音浪。瞄准墙边，反弹后可再打同一目标。','#fc74e5'],
  ['镜湖双铳',3,19,.24,3,'mirror',1,798,'开火留下一面镜子。绕到侧翼，镜中的枪会从原位与你夹击。','#89eeff'],
  ['绯莲伞',3,53,.46,0,'blade',1,537,'开伞弹反，随后收伞前刺。挡到敌弹会强化这次反击。','#ff6786'],
  ['观星仪',4,28,.39,6,'stars',3,628,'召出三颗卫星，绕身一周后自动追敌。','#ffe898'],
@@ -149,7 +149,8 @@ class Relics extends Battlecraft{
     }
    }
   }
-  if(b.w===39&&b.record&&b.t>.25){b.t=0;b.ignore=[]}
+  // A record can hit the same foe after it rebounds. Elapsed time
+  // alone never resets the contacts while it crosses a large target.
   if(b.w===43&&(b.geyser-=dt)<=0){
    b.geyser=.173;
    this.mark(b,'surf',69*this.area,.17,b.color,q=>{

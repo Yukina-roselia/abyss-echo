@@ -2,7 +2,7 @@
 
 // Mark the encounters with heavy strikes in the in-game field guide.
 for(const i of [8,10,19,...BOSS_IDS]){
- FOES[i].desc+=' 逆潮下标有「重击」的招式造成 2 点伤害，护盾可挡住溢出伤害。'
+ FOES[i].desc+=(i===8?' 逆潮下':' ')+'标有「重击」的招式造成 2 点伤害，护盾可挡住溢出伤害。'
 }
 
 // A shuffled hand per wave avoids rooms filled entirely with snipers or miners.
@@ -54,10 +54,10 @@ class EncounterRun extends Run{
  createEnemy(s){
   super.createEnemy(s);
   const e=this.enemies.at(-1),intro=this.room.kind==='fight'&&this.index===0&&this.floor===0;
-  const hp=e.boss?[1.30,1.49,1.61][this.floor]:e.guard?1.32:e.elite?1.34:intro?1.1:1.23;
+  const hp=e.boss?[1.58,1.88,2.08][this.floor]:e.guard?1.32:e.elite?(this.floor?1.5:1.66):intro?1.1:[1.48,1.38,1.28][this.floor];
   e.max=e.hp=Math.round(e.max*hp);
-  e.speed*=e.boss?1.54:e.elite?1.46:intro?1.25:1.39;
-  e.cd=e.boss?.39:(intro?.5:.2)+Math.random()*.34;
+  e.speed*=e.boss||e.elite?1.61:intro?1.25:1.57;
+  e.cd=e.boss?.34:(intro?.5:.15)+Math.random()*.30;
   e.first=e.boss||e.guard||intro?0:Math.floor(Math.random()*2);
   e.orbit=Math.sin(e.phase)<0?-1:1;
   e.moveName='';e.stagger=e.backstep=e.sequence=0;
@@ -128,8 +128,22 @@ class EncounterRun extends Run{
  chooseMove(e,p,d,los){
   const n=e.pattern+e.first,odd=n%2,cycle=(...moves)=>moves[n%moves.length];
   if(e.boss)return Dominion.choose(this,e,p,d,los);
-  if(e.formation){const choice=Formation.choose?.(this,e,p,d,los);if(choice)return choice}
-  if(e.id>=26)return Bestiary.choose(this,e,p,d,los);
+  const choice=e.formation&&Formation.choose?.(this,e,p,d,los);
+  if(e.id>=26){
+   const move=choice||Bestiary.choose(this,e,p,d,los);
+   // A narrow line of sight through columns can be too small for the
+   // drill or even for either claw. Reposition before locking in a tell.
+   if(e.id===31&&d>=88){
+    const a=angle(e,p);
+    if(move==='crusherBore'&&!this.sight(e,p,e.r,false)&&this.lane(e,a,d)<d-37)return '';
+    if(move==='viceGrip'&&![-58,58].some(k=>{
+     const q={...onFloor(toward(e,a+Math.PI/2,k),21),r:21,id:31};
+     return this.lane(q,angle(q,p),dist(q,p))>dist(q,p)-26
+    }))return ''
+   }
+   return move
+  }
+  if(choice)return choice;
   const tactic=Counterplay.choose(this,e,d,los)||Tactics.choose(this,e,p,d,los);
   if(tactic)return tactic;
   switch(e.id){
@@ -175,7 +189,10 @@ class EncounterRun extends Run{
   const p=this.enemyGoal(e),[name,seconds]=MOVES[key];
   const lead=key==='bow'?121:['snipe','stampede','lunge','ram','rush','tackle'].includes(key)?64:
    ['pounce','swoop','charge'].includes(key)?36:['thorns','volley','spores','briar','nettle','cinder','curse','flare'].includes(key)?93:0;
-  const goal=this.lead(p,lead),a=angle(e,goal),d=dist(e,goal);
+  // Read steady movement before committing. Once the cue appears, the lane
+  // is fixed. Baiting a shot and turning still works at every difficulty.
+  const track=!!lead&&!!this.index&&this.room.kind!=='range'&&!e.guard;
+  const goal=this.lead(p,track?lead*(1.16+.08*this.floor):lead),a=angle(e,goal),d=dist(e,goal);
   const m=e.plan={key,goal,a,repeat};
   e.aim=e.a=a;e.tx=goal.x;e.ty=goal.y;
   e.moveName=name;e.act=key;
@@ -247,7 +264,7 @@ class EncounterRun extends Run{
   }
   m.echoes?.forEach((q,index)=>{q.move=key;q.origin=index});
   if(Counterplay.active(this,e))Counterplay.prepare(this,e,m,d);
-  if(this.hard&&(e.boss||e.elite)&&(m.radius||m.length)){
+  if((e.boss||(this.hard||this.floor>0)&&e.elite)&&(m.radius||m.length)){
    m.heavy=true;e.moveName='重击 ×2 · '+name;
    e.wait=e.duration=seconds+.11;
    const pos=m.length?toward(e,a,m.length*.54):e;
@@ -338,7 +355,7 @@ class EncounterRun extends Run{
   const m=e.plan,{a,goal,key}=m;
   const hot=e.rage||e.charged;
   e.wait=0;e.act='';e.lastCast=key;if(!m.repeat)e.pattern++;e.plan=null;
-  const cooldown=e.boss?(hot?.6:.81):e.elite?.68:e.guard?.82:.84+Math.random()*.46;
+  const cooldown=e.boss?(hot?.49:.65):e.elite?.51:e.guard?.8:(this.floor===0&&this.index!==0?.56:.69)+Math.random()*.34;
   e.cd=cooldown*Ordnance.recovery(this,e)/(this.hard?1.17:1)/(e.charged?1.15:1);
   if(e.charged&&!m.repeat&&e.pattern%2){
    if(this.index!==0&&this.time>=this.nextTide)this.tide(e);
@@ -497,8 +514,8 @@ class EncounterRun extends Run{
    if(!e.stagger)e.moveName='';
    return
   }
-  if(e.ice>0&&!e.boss)return;
-  const t=e.slow>0?dt*(e.boss?.8:.55):dt,heavy=e.rush?.heavy,leaping=e.rush?.retreat;
+  if((e.ice>0||e.launched>this.time)&&!e.boss)return;
+  const t=e.slow>0?dt*(e.boss?.86:e.elite?.7:.55):dt,heavy=e.rush?.heavy,leaping=e.rush?.retreat;
   if(e.burst>0){
    const stride=e.v*Math.min(e.burst,t);
    this.move(e,Math.cos(e.aim)*stride,Math.sin(e.aim)*stride,fly);
@@ -516,10 +533,10 @@ class EncounterRun extends Run{
     if(key){
      this.telegraph(e,key);
      // Small groups can still combine attacks, but not on the same frame.
-     this.callAt=this.time+(e.boss?.23:this.hard?.095:.142)
+     this.callAt=this.time+(e.boss?.23:this.hard?.085:.116)
     }
    }
-   if(!e.plan)this.reposition(e,p,d,los,t)
+   if(!e.plan&&!(e.pinned>this.time))this.reposition(e,p,d,los,t)
   }
   if(!leaping&&!e.rush?.retreat&&dist(this.p,e)<this.p.r+e.r-2)this.contact(e,heavy)
  }

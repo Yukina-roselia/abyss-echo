@@ -8,7 +8,7 @@ const Foundry=(()=>{
    deck:[['kilnDive','stampede','cinder','quakes','furnace','eruption','slagPress'],
          ['kilnDive','kilnFork','stampede','cinder','quakes','furnace','eruption','slagPress']]},
   22:{style:'过热反击',hint:'停火让炮膛降温，绕到蓝管一侧反击。',
-   desc:'正面连击使炮膛积热。喷流预警时停火可让它哑火，绕背击破蓝色冷却管能泄压并打断射击。',phase:'红膛',at:.41,
+   desc:'左右齐射时，金色粗线预示重弹。正面连击使炮膛积热。喷流预警时停火可让它哑火，绕背击破蓝色冷却管能泄压并打断射击。',phase:'红膛',at:.41,
    deck:[['fortBank','fortGuns','fortSiege','fortSalvo','fortVent','fortPurge'],
          ['fortBank','fortGuns','fortSiege','fortSalvo','fortVent','fortPurge','fortSplit']]},
   23:{style:'钩链牵引',hint:'被钩住时横移、闪避或挥刀断链。',
@@ -27,7 +27,7 @@ const Foundry=(()=>{
  const cross=(q,a,d)=>toward(q,a+half,d);
  const cap=(x,s)=>clamp(x,-s,s);
  function init(r,e){
-  e.foundry={nose:angle(e,r.p),heat:21,lastHit:-10,locks:0,lockUntil:0,seen:{},bore:null,tie:null};
+  e.foundry={nose:angle(e,r.p),heat:21,lastHit:-10,locks:0,lockUntil:0,seen:{},turn:0,bore:null,tie:null};
   e.veil=0
  }
  function awaken(r,e){
@@ -36,17 +36,19 @@ const Foundry=(()=>{
  // Score variety, distance and the arena, not a phase counter. Longer
  // cooldowns on the signature moves leave space to use a different answer.
  function choose(r,e,p,d,los,list){
-  const z=e.foundry,n=e.pattern,age=key=>n-(z.seen[key]??-7);
-  if(e.id===12&&age('kilnDive')>=3&&(!n||d>159&&d<760))return 'kilnDive';
+  // Count attempted moves too. Breaking the turret during its opener
+  // must not restart the same warning when it recovers.
+  const z=e.foundry,n=z.turn,age=key=>n-(z.seen[key]??-7);
+  if(e.id===12&&age('kilnDive')>=4&&(!n||d>159&&d<760))return 'kilnDive';
   if(e.id===22){
-   if(z.heat>=99&&age('fortPurge')>1)return 'fortPurge';
+   if(z.heat>=99&&age('fortPurge')>=3)return 'fortPurge';
    if(!n)return 'fortBank'
   }
-  if(e.id===23&&age('jailTow')>=3&&los&&d<780&&d>105)return 'jailTow';
+  if(e.id===23&&age('jailTow')>=4&&los&&d<780&&d>105)return 'jailTow';
   let best=-100,choice;
   for(const key of list){
-   if(key==='fortPurge'||key===e.lastCast||age(key)<2)continue;
-   let score=Math.min(5,age(key))*.26+Math.sin(e.phase+1.71*n+list.indexOf(key)*4.73);
+   if(key==='fortPurge'||age(key)<3)continue;
+   let score=Math.min(8,age(key))*.32+Math.sin(e.phase+1.71*n+list.indexOf(key)*4.73);
    switch(key){
     case 'kilnDive':case 'jailTow':continue;
     case 'stampede':score+=d<680&&d>165&&los?.91:-5;break;
@@ -80,11 +82,12 @@ const Foundry=(()=>{
  }
  function prepare(r,e,m,a,d,p){
   const z=e.foundry,key=m.key,hot=e.rage;
-  z.seen[key]=e.pattern;
+  z.seen[key]=z.turn++;
   if(e.id===22){
    // The vent is on the hull, not the rotating gun. A rear attack never
    // becomes a frontal one just because the turret turned to telegraph.
-   m.guard=false
+   m.guard=false;
+   if(key==='fortSiege')m.open=0
   }
   if(key==='stampede'){m.walled=m.length+4<Math.min(609,d+147);return}
   if(key!=='kilnDive'&&key!=='kilnFork'&&key!=='fortPurge'&&key!=='fortBank'&&key!=='fortSplit'&&key!=='jailFence'&&key!=='jailTow'&&key!=='jailRake')return;
@@ -105,7 +108,7 @@ const Foundry=(()=>{
    m.open=jam?1.56:.6;return
   }
   if(key==='kilnFork'){
-   const center=onFloor(m.goal,24);
+   const center=onFloor(Sovereigns.intercept(r,p,127),24);
    // A fork opens behind the marked slab. Retreating along the approach
    // lane is safe, running all the way down either fissure is not.
    disk(0,center,74,'shell');
@@ -132,14 +135,14 @@ const Foundry=(()=>{
   if(key==='fortBank'){
    for(const j of sides){
     const port=cross(e,a,j*67),o=r.sight(e,port,8,false)?port:e;
-    const b=angle(o,j===e.orbit?r.lead(p,129):m.goal);
+    const b=angle(o,j===e.orbit?Sovereigns.intercept(r,p,183):m.goal);
     volley(j===e.orbit?0:.42,o,b,hot?[-.39,-.26,-.13,0,.13,.26,.39]:[-.34,-.17,0,.17,.34],hot?367:324,'gun')
    }
    return
   }
   if(key==='fortSplit'){
    // Alternating breaches in a two-row walking barrage.
-   const center=onFloor(m.goal,126);
+   const center=onFloor(Sovereigns.intercept(r,p,133),126);
    for(let j=0;j<2;j++)for(let i=-2;i<=2;i++){
     if(i===(j?e.orbit:0))continue;
     const o=cross(toward(center,a,j*116-58),a,91*i);
@@ -150,7 +153,7 @@ const Foundry=(()=>{
   if(key==='jailTow'){
    // Predict steady movement once. After the tell starts, the marked
    // chains can never swivel to catch a sidestep.
-   const aim=angle(e,r.lead(p,151));
+   const aim=angle(e,Sovereigns.intercept(r,p,151));
    e.aim=e.a=aim;
    rail(0,e,limit(r,e,aim,Math.min(823,d+127),12),17,'chain');
    if(hot){
@@ -160,12 +163,16 @@ const Foundry=(()=>{
    return
   }
   if(key==='jailFence'){
-   const h=hot?187:158,o=onFloor(m.goal,15);
-   rail(0,limit(r,o,a+half,h,11),limit(r,o,a-half,h,11),11,'chain');return
+   // Lay the chain across a committed run. The line is fixed for the
+   // whole tell, so turning back or cutting through it remains safe.
+   const h=hot?187:158,o=onFloor(Sovereigns.intercept(r,p,193),15);
+   const heading=dist(p,o)>70?angle(p,o):a;
+   rail(0,limit(r,o,heading+half,h,11),limit(r,o,heading-half,h,11),11,'chain');return
   }
   if(key==='jailRake'){
+   const target=onFloor(Sovereigns.intercept(r,p,125),127);
    for(let j of sides){
-    const o=cross(onFloor(m.goal,127),a,j*108);
+    const o=cross(target,a,j*108);
     rail(0,limit(r,o,a+pi,125,17),limit(r,o,a,125,17),14,'chain');
     const end=limit(r,o,a-j*half,107,17);
     rail(.62,o,end,22,'chain')
@@ -221,10 +228,10 @@ const Foundry=(()=>{
  // from behind count even when the player is in front of the hull.
  function rear(e,b){
   const a=Number.isFinite(b.x+b.y)&&dist(e,b)>1?angle(e,b):b.a+pi;
-  return Math.cos(a-e.foundry.nose)<-.32
+  return Math.cos(a-e.foundry.nose)<-.62
  }
  function modify(r,e,d,crit,b,dot){
-  if(e.id===22&&b&&(!b.fragment||b.blade)&&!dot&&e.stagger<=0&&rear(e,b))return d*1.24
+  if(e.id===22&&b&&(!b.fragment||b.blade)&&!dot&&e.stagger<=0&&e.foundry.lockUntil<=r.time&&rear(e,b))return d*1.24
  }
  function hit(r,e,loss,b,dot){
   // Split fragments spawned inside the hull are not flank attacks.
@@ -255,7 +262,7 @@ const Foundry=(()=>{
   }
   if(e.id!==22)return;
   const z=e.foundry,a=angle(e,p),diff=a-z.nose;
-  z.nose+=cap(Math.atan2(Math.sin(diff),Math.cos(diff)),dt*(e.rage?1.28:.93));
+  z.nose+=cap(Math.atan2(Math.sin(diff),Math.cos(diff)),dt*(z.lockUntil>r.time?1.67:e.rage?1.28:.93));
   e.a=z.nose;
   // The tracks keep the rear vent away from the wall.
   const dir=dist(e,{x:CX,y:CY})>202?angle(e,{x:CX,y:CY}):a+e.orbit*half;
@@ -329,6 +336,7 @@ const Foundry=(()=>{
    return '引到墙边 · 横移诱它卡钻'
   }
   if(e.id===22){
+   if(m==='fortSplit')return '穿过缺口，再换到邻列';
    if(m==='fortPurge')return z.heat<84?'压强已降 · 准备反击':'马上停火 · 可使喷流哑火';
    if(z.lockUntil>r.time)return '冷却管闭合 · 正面会积热';
    if(z.heat>78)return '快过热了 · 停火或打蓝管';

@@ -1597,6 +1597,20 @@ const WeaponArt=(()=>{
      l(cyan,2,14,3,12,1,12,4,9);
      stormStar({p,l,d,dot},24,10,false,false,true);
      star(35,16,cyan,2);l(lilac,29,20,33,18,31,18,35,14);break;
+    case 122: // 雨燕翎针 · 三枚翠羽金针以朱绳束成燕尾
+     for(const s of [-1,1]){
+      const y=n=>12+s*n;
+      p(pine,1,y(10),14,y(7),23,y(2),14,y(1),6,y(4));
+      p(mint,1,y(10),12,y(8),20,y(3),8,y(6));
+      l(white,1,y(10),10,y(6),17,y(5));l(teal,8,y(6),9,y(8),12,y(5),13,y(7));
+      p(brass,12,12,26,y(7),35,y(10),29,y(6),21,y(3));
+      l(cream,13,12,24,y(6),35,y(10));l(gold,19,y(4),29,y(7))
+     }
+     p(teal,0,10,7,8,16,12,7,16,0,15,6,12);
+     p(gold,7,11,29,9,39,12,29,15,7,13);
+     p(pine,16,12,29,10,36,12,28,14);l(white,20,12,39,12);
+     r(wine,8,10,8,6);l(red,8,15,11,10,11,15,14,10,14,15,8,19,5,22);
+     l(flame,14,15,8,18,5,22);gem(16,12,mint,brass,4);star(32,10,white,1);break;
    }
   },ink)
  }
@@ -2345,6 +2359,13 @@ const WeaponArt=(()=>{
      star(39,22,ice||mint,2);break;
     case 121: // A detached storm star spinning about its magnetic core.
      stormStar({p,l,d,dot},32,22,echo,!!variant);break;
+    case 122:
+     for(const s of [-1,1]){
+      p(ink,9,22+s*8,20,22+s*5,26,22,18,22);
+      p(ice||(variant?flame:mint),10,22+s*7,19,22+s*4,26,22,18,22+s);
+      l(white,10,22+s*7,17,22+s*3,24,22)
+     }
+     d(variant?gold:teal,30,22,10,2);l(white,22,22,39,22);r(ice||red,22,20,3,5);break;
    }
   },null)
  }
@@ -2370,7 +2391,8 @@ const WeaponArt=(()=>{
    case 69:variant=b.car||0;break;
    case 116:variant=b.cat||0;break;
    case 120:variant=quiet?1:[0,1,2,1][Math.floor((b.age??t)*19)&3];break;
-   case 121:variant=+!!b.pin;break
+   case 121:variant=+!!b.pin;break;
+   case 122:variant=+!!b.back;break
   }
   const key=tint?id+':'+variant+tint:id+(echo?count:0)+variant*count*2;
   let art=ammo.get(key);

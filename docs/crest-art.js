@@ -69,6 +69,14 @@ const CrestArt=(()=>{
   g.lineJoin='bevel';
   if(f.kind==='sigil'){sigil(g,i,c,v);return}
   if(i===0||i===1||i===2||i===12||i===13)g.rotate(f.a);
+  if(f.fan){
+   for(let j=-2;j<=2;j++)at(g,9,0,j*(.34-.23*k),()=>{
+    const x=18+(54-7*Math.abs(j))*k;
+    poly(g,j%2?'#ffc662':'#74efd2',x-38,-1,x,-4,x+23,0,x,4,x-38,1);
+    line(g,white,2,x-19,0,x+15,0)
+   });
+   return
+  }
   switch(i){
    case 0: // Two parallel muzzle flashes draw apart.
     for(let side of [-1,1])at(g,4+45*k,(10+14*k)*side,side*.075,()=>{

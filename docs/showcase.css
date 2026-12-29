@@ -1,5 +1,5 @@
 /* Reserve a wider track for the three-character form filter. */
-.rack-tabs{grid-template-columns:1fr 1fr 1.35fr 1fr 1fr 1fr 1fr 1fr}
+.rack-tabs{grid-template-columns:1fr 1fr 1.42fr repeat(6,1fr)}
 .rack-tabs button{padding-inline:.16em;min-width:0}
 .rack-tabs button:last-child:not([aria-pressed=true]){
  color:#ffd786;border-color:#ab7842;background:linear-gradient(#433040,#291d32)
@@ -13,7 +13,7 @@
 .arm-cinema>span em{display:none;font-style:normal}
 .arm-stats i{font-variant-numeric:tabular-nums}
 @media(max-width:800px){
- .rack-tabs{gap:3px}
+ .rack-tabs{gap:2px}
  .rack-tabs button{font-size:clamp(11px,2.1vw,14px);padding-inline:0}
  .rack-grid button{font-size:clamp(11px,1.93vw,13px)}
  .arm-heading button{padding-inline:.42em}
@@ -22,6 +22,8 @@
  .arm-cinema>span em{display:inline}
 }
 @media(max-width:580px){
+ .rack-tabs button{font-size:clamp(10px,1.91vw,11px)}
+ .rack-tabs{gap:1px}
  .arm-heading{gap:3px}
  .arm-heading button{font-size:11px}
  .arm-heading b{font-size:14px}

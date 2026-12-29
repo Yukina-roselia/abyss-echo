@@ -65,7 +65,10 @@ class Battlecraft extends Arsenal{
   if((this.streakTime-=dt)<=0)this.streak=0;
   if((this.cutTime-=dt)<=0)this.cutChain=0;
   if(p.swing&&p.swing.end<=this.time)p.swing=null;
-  for(const gun of this.guns)if(gun.wait>0)gun.wait=Math.max(0,gun.wait-dt)
+  for(const gun of this.guns){
+   if(gun.wait>0)gun.wait=Math.max(0,gun.wait-dt);
+   Quiver.tick(this,gun,dt)
+  }
  }
  // Damage follows the visible arc. A blade can intercept a projectile that
  // enters the sector between two frames, but never one behind a solid pillar.
@@ -150,7 +153,7 @@ class Battlecraft extends Arsenal{
   e.kickA=a;e.recoil=heavy?1:.65;
   const f=this.effects,w=(credit&&Ballistics.idOf(credit))??this.held.id,alt=!!(credit?.alt??(credit?.w==null&&this.held.alt));
   const echo=!!credit?.echo,blade=!!credit?.blade,ice=e.ice>0;
-  if(!(e.nextSpark>this.time)||killed||e.sparkId!==w||e.sparkAlt!==alt){
+  if(credit?.quillPull||!(e.nextSpark>this.time)||killed||e.sparkId!==w||e.sparkAlt!==alt){
    e.sparkId=w;e.sparkAlt=alt;
    e.nextSpark=this.time+.054;
    f.push({kind:'strike',x:e.x-Math.cos(a)*e.r*.6,y:e.y-Math.sin(a)*e.r*.6,a,
