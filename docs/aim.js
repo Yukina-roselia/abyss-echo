@@ -34,7 +34,9 @@ const Aim=(()=>{
   for(let e of r.enemies){
    if(e.hp<=0||e.shielded)continue;
    const d=dist(e,p),delta=Math.abs(norm(angle(p,e)-dir)),snap=Math.atan2(e.r+4,Math.max(20,d)),isOld=e===old;
-   const can=weapon.id===25||r.sight(p,e,blade&&d<80?1:weapon.id===10?9:4);
+   const reach=weapon.id===98?298:weapon.id===111?470:weapon.id===94?575:weapon.id===110?529:Infinity;
+   if(free&&d>reach+e.r)continue;
+   const can=weapon.id===25||weapon.id===117||r.sight(p,e,blade&&d<80?1:weapon.id===10?9:4);
    if(!can)continue;
    let near=d-e.r-(isOld?Math.min(45,d*.19):0);
    if(near<range){range=near;closest=e}

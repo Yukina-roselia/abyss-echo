@@ -147,8 +147,65 @@ const Arena=(()=>{
  // collision, projectiles and effects use exactly the live fixed-step code.
  const racks=[
   ['近战',w=>!w.mag],['蓄力',w=>w.charge||FORMS[w.id]?.charge],
-  ['双形态',w=>FORMS[w.id]],['远程',w=>w.mag],['全部',()=>true]
+  ['双形态',w=>FORMS[w.id]],['远程',w=>w.mag],['全部',()=>true],
+  ['新增',w=>w.id>=70]
  ];
+ const workshopRack=racks.length-1;
+ // Distances and framing are in world pixels. A pose is a 60 Hz offset
+ // from the first release, never a substituted illustration. A different
+ // pose can be selected for a tap or for the other form of the same tool.
+ const sets={
+  6:{depth:244},17:{gap:105,depth:316},22:{depth:224},25:{pose:32,tap:19},27:{depth:228},
+  30:{gap:118},37:{gap:136,dx:-14,dy:50},41:{depth:240},45:{gap:133,tapGap:80,depth:214},
+  50:{gap:146,pose:3},58:{gap:192},60:{gap:108},62:{depth:236},67:{gap:135},
+  70:{span:267,depth:162,pose:5},71:{span:308,depth:145,pose:7},
+  72:{span:318,depth:184,pose:9,dx:0,dy:37},73:{span:337,depth:175,pose:16},
+  74:{span:338,depth:211,pose:19,tap:5,dx:52,dy:69},
+  75:{span:369,depth:194,pose:12,dx:6,dy:48},
+  76:{span:316,depth:193,pose:17,dx:11,dy:48},
+  77:{span:276,depth:165,pose:19,beat:2},78:{span:390,depth:275,pose:14,tap:8},
+  79:{span:317,depth:204,pose:15,dx:0,dy:54},
+  80:{span:312,depth:160,pose:9},81:{span:349,depth:233,pose:23,tap:11,dx:9,dy:56},
+  82:{gap:238,span:415,depth:158,pose:10,beat:1},83:{gap:142,span:438,depth:168,pose:21,dx:96,dy:36},
+  84:{gap:348,span:528,depth:173,pose:27,tap:25},
+  85:{gap:172,span:389,depth:204,pose:22,beat:1},
+  86:{gap:146,span:438,depth:232,pose:14,dx:63,dy:52},
+  87:{gap:204,span:422,depth:172,pose:29},
+  88:{gap:166,span:386,depth:192,pose:40},
+  89:{gap:179,span:403,depth:211,pose:20,crate:-48},
+  90:{gap:221,span:417,depth:192,pose:15},91:{gap:165,span:435,depth:226,pose:16,beat:1,aim:true,dx:76,dy:61},
+  92:{gap:206,span:409,depth:176,pose:14,tap:10},93:{gap:223,span:433,depth:203,pose:21},
+  94:{gap:215,span:469,depth:250,pose:5,dy:69},
+  95:{gap:184,span:431,depth:220,pose:11,beat:1,dx:-49,dy:60},
+  96:{gap:183,span:391,depth:200,pose:29,dx:-52,dy:52},
+  97:{gap:154,span:436,depth:225,pose:20,beat:2,aim:true,dx:81,dy:58},
+  98:{gap:209,span:477,depth:176,pose:29},
+  99:{gap:237,span:468,depth:244,pose:23,dx:-65,dy:68},
+  100:{gap:178,span:436,depth:253,pose:15,tap:7,dx:-31,dy:72},
+  101:{gap:178,span:437,depth:272,pose:17,beat:2,aim:true,dx:53,dy:58},
+  102:{gap:184,span:427,depth:220,pose:26,beat:2,dx:51,dy:58},
+  '102b':{gap:179,span:451,depth:239,pose:26},
+  103:{gap:242,span:469,depth:201,pose:43},
+  104:{gap:231,span:487,depth:194,pose:15,tap:10,wall:85},
+  105:{gap:211,span:455,depth:267,pose:30,dx:25,dy:56},
+  106:{gap:202,span:423,depth:179,pose:23},
+  107:{gap:206,span:508,depth:303,pose:33},
+  108:{gap:206,span:561,depth:260,pose:35,dx:67,dy:37},
+  109:{gap:231,span:455,depth:228,pose:8},
+  '109b':{gap:216,span:493,depth:208,pose:29,tap:9,wall:91},
+  110:{gap:229,span:506,depth:219,pose:35,tap:14,wall:101},
+  111:{gap:219,span:477,depth:252,pose:9,dy:77},
+  112:{gap:180,span:437,depth:239,pose:28,tail:82},
+  113:{gap:183,span:421,depth:214,pose:21,beat:2},
+  114:{gap:209,span:448,depth:216,pose:12},
+  '114b':{gap:216,span:481,depth:211,pose:18,wall:83},
+  115:{gap:195,span:505,depth:301,pose:25,tap:13,tail:92},
+  116:{gap:243,span:462,depth:211,pose:36,tail:78},
+  117:{gap:250,span:490,depth:248,pose:25},
+  118:{gap:201,span:474,depth:212,pose:37},
+  '118b':{gap:199,span:463,depth:266,pose:32},
+  119:{gap:194,span:528,depth:269,pose:18,tap:7,dx:72,dy:28}
+ };
  let film=null;
  window.addEventListener('resize',()=>film?.resize());
  let slot='primary',rack=0,focusId=0,secondForm=false,light=false,paused=false;
@@ -156,42 +213,60 @@ const Arena=(()=>{
   const c=$('#arm-demo');
   const r=new EncounterRun(setup.hero,null,()=>{},null,null,setup.variant,focusId);
   r.held.alt=secondForm;
-  const w=r.weapon,id=w.id;
-  const gap=w.mag?191:({17:105,30:118,37:136,45:light?80:133,50:146,58:192,60:108,67:135})[id]||77;
-  const many=[16,18,23,26,27,29,31,33,37,40,42,46,51,62,66,67,68].includes(id);
-  const span=w.mag?430:gap>130?385:334;
-  const depth=({6:244,17:316,22:224,27:228,41:240,45:214,62:236})[id]||(many?189:139);
+  const w=r.weapon,id=w.id,set=sets[secondForm?id+'b':id]||sets[id]||{};
+  const gap=(light&&set.tapGap)||set.gap||w.gap||(w.mag?191:77);
+  const many=set.dy||set.aim||w.crowd||[16,18,23,26,27,29,31,33,37,40,42,46,51,62,66,67,68,78].includes(id);
+  const span=set.span||(w.mag?430:gap>130?385:334);
+  const depth=set.depth||(many?189:139);
+  const shot=(x,y,s=230)=>r.bullet({x:r.p.x+x,y:CY+y},Math.PI,s,1,5,'#ff5e75',-1,false,1.7);
   function reset(){
    r.resetRange();
    r.showcase={ax:r.p.x+gap*.5,ay:CY,span,depth};
    r.blocks=[];
    if(!many)r.enemies.length=1;
    r.enemies.forEach((e,j)=>{
-    e.x=r.p.x+gap+(j?(id===37?-14:27):0);e.y=CY+(j?(j===1?1:-1)*(id===37?50:52):0)
+    e.x=r.p.x+gap+(j?(set.dx??27):0);e.y=CY+(j?(j===1?1:-1)*(set.dy??52):0)
    });
    if(id===50)r.blocks.push({x:r.p.x+70,y:CY,w:17,h:17,box:true,hp:38});
    if(id===51)r.blocks.push({x:r.p.x+250,y:CY,w:16,h:40,hp:Infinity});
-   if([36,41].includes(id))r.bullet({x:r.p.x+162,y:CY},Math.PI,230,1,6,'#ff5e75',-1,false,1.7);
+   if(set.crate)r.blocks.push({x:r.p.x+gap+set.crate,y:CY,w:16,h:16,box:true,hp:36});
+   if(set.wall)r.blocks.push({x:r.p.x+gap+set.wall,y:CY,w:10,h:46,hp:Infinity});
+   if([36,41,70].includes(id))shot(id===70?144:162,0);
    r.effects.length=0
   }
   reset();
   let step=0,acc=0,prev=0;
   const draw=w.charge?(light?3:Math.ceil(w.charge*60)+7):0;
-  const stop=draw?13+draw:Math.max(90,Math.ceil(w.delay*60*2)+14);
+  const gapFrames=Math.ceil(w.delay*60-1e-6),release=13+draw;
+  const stop=draw?release:Math.max(90,15+gapFrames*2);
+  const end=stop+(set.tail||(id===49&&secondForm?110:55));
   function tick(){
-   if(++step>stop+(id===49&&secondForm?110:55)){step=0;reset()}
+   if(++step>end){step=0;reset()}
    if(id===49&&secondForm&&!light&&step===stop+22){
     for(let j=0;j<4;j++)r.bullet({x:r.p.x+248,y:CY+(j-1.5)*32},Math.PI,146,1,5,'#ff5a77',-1,false,1.1)
+   }
+   if(id===112&&step===release+10||id===111&&step===release+gapFrames*2-5||id===117&&step===release||id===118&&!secondForm&&step===release+11){
+    for(let j=-1;j<=1;j++)shot(gap+59,j*(id===117?13:34),157)
    }
    const fire=step>=13&&step<stop;
    const input={x:0,y:0,aim:0,fire,heldFire:fire,ground:r.enemies[0]};
    if(id===25&&w.mag)input.lockTarget=r.enemies[0];
+   if(set.aim)input.lockTarget=r.enemies[(r.held.fired||0)%r.enemies.length];
+   if(id===93)input.aim=(step-release)%gapFrames<15?-.23:.22;
    r.tick(1/60,input)
   }
-  if(paused){
-   const peak=draw?stop+(id===25?32:id===49&&secondForm&&!light?38:9):id===13?15:20;
-   while(step<peak)tick()
+  // Start mid-action, then continue normally. A complete loop includes the
+  // grip, draw, release and recovery. Reduced motion freezes the opening pose.
+  const pose=(light&&set.tap)||set.pose||(id===49&&secondForm&&!light?38:id===13?2:draw?9:7);
+  const peak=Math.min(end,release+gapFrames*(set.beat||0)+pose);
+  while(step<peak)tick();
+  // A single tiny projectile in empty space disappears at phone scale.
+  // Follow it to the first real collision if no larger effect was staged.
+  if(w.mag&&(!set.pose||light||id===82)&&!r.rangeDmg){
+   while(!r.rangeDmg&&step<Math.min(end-3,peak+60))tick();
+   if(r.rangeDmg){tick();tick()}
   }
+  r.stop=Math.max(.105,r.stop||0);
 
   let raf=0;
   const drawPreview=()=>Paint.preview(c,r,false);
@@ -236,10 +311,11 @@ const Arena=(()=>{
   const w=armOf(focusId,secondForm),next=armOf(focusId,!secondForm);
   const form=FORMS[focusId]?`<button data-go="armForm" aria-label="切换到${next.mode}">⇄ ${next.mode}</button>`:'';
   const short=w.charge?`<button data-go="armPower" aria-label="演示${light?'满蓄':'轻点'}">演示${light?'满蓄':'轻点'}</button>`:'';
+  const badge=w.charge?`<span>${w.mode?'<em>'+w.mode+' · </em>':''}${light?'轻点':'满蓄'}</span>`:'';
   const tray=$('.arm-preview');
   tray.innerHTML=`<div class="arm-heading"><b style="color:${COLORS[w.q]}">${w.name}</b><small>${w.mode||RARITY[w.q]}</small>${form}${short}</div>
    <button class="arm-cinema" data-go="armPause" aria-label="${paused?'播放':'暂停'}招式演示">
-    <canvas id="arm-demo" width="560" height="232"></canvas>${w.charge?'<span>'+(light?'轻点':'满蓄')+'</span>':''}${ico(paused?'play':'pause')}
+    <canvas id="arm-demo" width="560" height="232"></canvas>${badge}${ico(paused?'play':'pause')}
    </button>
    <small class="arm-stats">${armStats(w)}</small><p>${w.desc}</p>`;
   decorate(tray);
@@ -280,6 +356,8 @@ const Arena=(()=>{
   switch(cmd){
    case 'duel':open();break;
    case 'duelArms':openArms(i);break;
+   case 'newArms':
+    slot='primary';paused=reduced;rack=workshopRack;previewId(74);armList();break;
    case 'rack':rack=i;previewId(GUNS.find(racks[rack][1]).id);armList();break;
    case 'demo':previewId(i);loadoutPreview();break;
    case 'armPower':light=!light;loadoutPreview();break;

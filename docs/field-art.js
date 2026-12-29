@@ -172,7 +172,7 @@ function fieldArt(kit){
    line(g,o.x-u,o.y-v,o.x+u,o.y+v,col,width)
   };
   for(let o of r.hazards){
-   if(!o.color)continue;
+   if(!o.color||o.work)continue;
    const v=1-o.life/o.max;
    if(o.kind==='cross'||o.kind==='rift'){
     let bad=o.kind==='cross';

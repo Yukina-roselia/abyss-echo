@@ -7,9 +7,9 @@ for(const i of [8,10,19,...BOSS_IDS]){
 
 // A shuffled hand per wave avoids rooms filled entirely with snipers or miners.
 const PACKS=[
- [[0,1,0,2],[0,1,2,3,0,1]],
- [[4,5,6,7,2,4],[4,5,6,7,4,6]],
- [[14,15,16,17,6,15],[14,15,16,17,14,17]]
+ [[0,1,2,3,0,26],[0,1,2,3,26,27]],
+ [[4,5,6,7,29,4],[4,5,6,7,29,30]],
+ [[14,15,16,17,32,15],[14,15,16,17,32,33]]
 ];
 const ROUTINES=[
  // The two halves open differently. Heavy attacks end in an opening.
@@ -39,7 +39,7 @@ const arcAngles=(n,spread)=>Array.from({length:n},(_,i)=>(i-(n-1)*.5)*spread);
 const radialAngles=n=>Array.from({length:n},(_,i)=>TAU*i/n);
 const toward=(o,a,d)=>({x:o.x+Math.cos(a)*d,y:o.y+Math.sin(a)*d});
 const onFloor=(o,r)=>({x:clamp(o.x,L+r,R-r),y:clamp(o.y,T+r,B-r)});
-const flyingFoe=id=>id===2||id===6||id===14||id===17||id===21||id===24||id===25;
+const flyingFoe=id=>id===2||id===6||id===14||id===17||id===21||id===24||id===25||id===32||id===34;
 
 class EncounterRun extends Run{
  startWave(){
@@ -48,7 +48,7 @@ class EncounterRun extends Run{
   super.startWave()
  }
  rollEnemy(){
-  if(!this.packOrder?.length)this.packOrder=shuffle(PACKS[this.floor][this.room.depth<=1?0:1]);
+  if(!this.packOrder?.length)this.packOrder=shuffle(PACKS[this.floor][this.room.stage>0?1:0]);
   return this.packOrder.pop()
  }
  createEnemy(s){
@@ -73,7 +73,9 @@ class EncounterRun extends Run{
     this.sparks(toward(e,e.aim,e.r+5),'#ffe982',6);this.sound('ward')
    }
   }
+  const health=e.hp;
   super.damage(e,d,crit,source,dot);
+  if(e.id>=26&&e.hp>0)Bestiary.hit(this,e,health-e.hp,dot);
   if(e.boss&&e.hp<=0&&this.room.kind==='boss'){
    // End danger on the lethal hit, even inside a projectile or cast sweep.
    // The summoned helpers fade without kill rewards.
@@ -83,7 +85,7 @@ class EncounterRun extends Run{
    for(const b of this.bullets)if(!b.friend)b.life=0;
    this.hazards=[];this.casts=[];this.pending=[]
   }
-  if(e.elite&&e.hp>0&&e.hp<=e.max*.5&&!e.countered){
+  if(e.id<26&&e.elite&&e.hp>0&&e.hp<=e.max*.5&&!e.countered){
    e.countered=true;
    const across=angle(e,this.p)+Math.PI*.5;
    if(e.id===8)this.lineFall(this.p,across,2,112,46,.96);
@@ -110,6 +112,7 @@ class EncounterRun extends Run{
  chooseMove(e,p,d,los){
   const n=e.pattern+e.first,odd=n%2,cycle=(...moves)=>moves[n%moves.length];
   if(e.boss)return Dominion.choose(this,e,p,d,los);
+  if(e.id>=26)return Bestiary.choose(this,e,p,d,los);
   const tactic=Tactics.choose(this,e,p,d,los);
   if(tactic)return tactic;
   switch(e.id){
@@ -210,7 +213,7 @@ class EncounterRun extends Run{
    case 'orbit':m.angles=radialAngles(24).filter((v,i)=>i%8<5);m.speed=187;break;
    case 'nova':zone(377,158);break
   }
-  (e.boss?Dominion:Tactics).prepare(this,e,m,a,d,p);
+  (e.boss?Dominion:e.id>=26?Bestiary:Tactics).prepare(this,e,m,a,d,p);
   if(this.hard&&(e.boss||e.elite)&&(m.radius||m.length)){
    m.heavy=true;e.moveName='重击 ×2 · '+name;
    e.wait=e.duration=seconds+.11;
@@ -309,7 +312,7 @@ class EncounterRun extends Run{
   if(m.angles)this.salvo(e,a,m.angles,m.speed);
   if(m.beams)for(const offset of m.beams)this.cut(e,a+offset,1,10,false,'#ff527d');
   if(m.radius)this.waveHit(e,m);
-  if((e.boss?Dominion:Tactics).fire(this,e,m))return;
+  if((e.boss?Dominion:e.id>=26?Bestiary:Tactics).fire(this,e,m))return;
   const next=(dt,offsets,velocity,turn=0)=>this.follow(e,dt,()=>this.salvo(e,a+turn,offsets,velocity));
   const fan=(dt,n,spacing,speed)=>next(dt,arcAngles(n,spacing),speed);
   const ring=(dt,n,speed,turn=0)=>next(dt,radialAngles(n),speed,turn);
@@ -392,6 +395,7 @@ class EncounterRun extends Run{
   const m=e.rush;
   e.burst=0;e.rush=null;e.backstep=.17;
   if(e.boss&&Dominion.endRush(this,e,m))return;
+  if(e.id>=26&&Bestiary.endRush(this,e,m))return;
   if(m.key==='lunge'&&!m.repeat){
    e.backstep=0;this.telegraph(e,'lunge',true);return
   }
@@ -411,7 +415,7 @@ class EncounterRun extends Run{
  reposition(e,p,d,los,t){
   if(e.boss&&e.anchorUntil>this.time)return;
   const fly=flyingFoe(e.id),a=e.a=angle(e,p);
-  const spacing=[1,3,5,6,9,14,16,17,18].includes(e.id)?232:e.boss?Dominion.spacing(e):0;
+  const spacing=e.id>=26?Bestiary.spacing(e):[1,3,5,6,9,14,16,17,18].includes(e.id)?232:e.boss?Dominion.spacing(e):0;
   let dir=a,speed=e.speed;
   if(e.backstep>0){
    e.backstep-=t;dir+=Math.PI+e.orbit*.37;speed*=1.86
@@ -421,7 +425,7 @@ class EncounterRun extends Run{
    dir+=d<spacing*.59?Math.PI+e.orbit*.5:e.orbit*1.43;speed*=.83
   }else if(d>150&&e.id===0)dir+=e.orbit*.37;
   if(e.id===2||e.id===17)dir+=Math.sin(this.time*4+e.phase)*.68;
-  if(!e.boss)dir=Tactics.steer(this,e,p,d,los,dir,t);
+  if(!e.boss)dir=(e.id>=26?Bestiary:Tactics).steer(this,e,p,d,los,dir,t);
   let vx=Math.cos(dir)*speed,vy=Math.sin(dir)*speed;
   for(const other of this.enemies)if(other!==e&&other.hp>0){
    const len=dist(other,e)||.1,push=other.r+e.r+6-len;
@@ -527,6 +531,7 @@ function drawThreats(g,r,t,{circle,line,scene}){
   }
   if(m.beams)for(const offset of m.beams)stripe(e,m.a+offset,Math.hypot(ROOM_W,ROOM_H),20,progress,'#ff517f');
   if(m.echoes)Tactics.draw(g,m,progress,line,circle,stripe);
+  if(e.id>=26)Bestiary.draw(g,e,m,progress,line,circle,stripe);
   if(m.angles){
    const len=m.key==='bow'?580:e.boss?127:e.elite?91:68;
    for(const offset of m.angles){

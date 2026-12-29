@@ -1,6 +1,6 @@
 'use strict';
 // Hero-specific effects use the room clock. They can never strike across a doorway.
-class Constellation extends Masterwork{
+class Constellation extends Workshop{
  crest(kind,o,life,r,id=this.hero){
   this.effects.push({kind,x:o.x,y:o.y,life,max:life,r,id,a:o.a||0,color:HEROES[this.hero].color})
  }

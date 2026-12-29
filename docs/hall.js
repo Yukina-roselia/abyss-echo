@@ -12,7 +12,7 @@ function mealMenu(){
 }
 function musicMenu(){
  const track=Sound.zone();
- const tracks=Object.entries(Sound.soundtrack).map(([k,title],i)=>`<button class="track" aria-pressed="${k===track}" data-go="music/${k}">${ico(['fire','leaf','forge','star','crown'][i])}<b>${title}</b><small>${['余火营地',...THEMES,'首领战'][i]}</small><span>${k===track&&audioOn&&Sound.levels.music?'播放中':'试听'}</span></button>`).join('');
+ const tracks=Object.entries(Sound.soundtrack).map(([k,title],i)=>`<button class="track" aria-pressed="${k===track}" data-go="music/${k}">${ico(['fire','leaf','echo','forge','settings','star','mana','crown'][i])}<b>${title}</b><small>${['余火营地',...BIOMES,'首领战'][i]}</small><span>${k===track&&audioOn&&Sound.levels.music?'播放中':'试听'}</span></button>`).join('');
  modal('music','营地留声机',`<div class="songlist">${tracks}</div><label class="volume-strip">音乐<input type="range" aria-label="背景音乐" min="0" max="100" value="${Sound.levels.music}" data-mix="music"><output>${Sound.levels.music}%</output></label><div class="buttons">${btn('musicMute',audioOn?'静音':'打开声音')}${btn('back','返回营地','gold')}</div>`,'small gramophone')
 }
 function campMode(m){
@@ -36,7 +36,7 @@ function campMode(m){
 function returnCamp(){
  if(!waitingCamp)return;
  run=waitingCamp;waitingCamp=null;
- run.vision=Controls.vision;choice=run.hero;variant=run.variant;mapFloor=run.floor;
+ run.vision=Controls.vision;choice=run.hero;variant=run.variant;mapFloor=sector(run.room);
  hardMode=run.hard;lastHud='';needsHUD=true;acc=0;
  activePlay(true);run.resume();run.message('已返回营地',.93);updateHUD()
 }

@@ -46,14 +46,15 @@ class Treasure {
  }
  get station(){
   const r=this.room;
-  if(r.kind==='boss'&&this.nextRegion)return 'stairs';
+  if(this.portalFor())return 'stairs';
   if(r.kind==='shop'||!r.used&&(r.kind==='event'||r.kind==='trial'&&!r.started))return r.kind;
   return null
  }
  get targets(){
   if(!this.exploring)return [];
   const a=[],r=this.room;
-  if(this.station)a.push({kind:this.station,x:CX,y:CY});
+  const station=this.station;
+  if(station)a.push(station==='stairs'?this.portalFor():{kind:station,x:CX,y:CY});
   for(const box of r.chests||[]){
    if(!box.open)a.push({kind:'chest',box,x:box.x,y:box.y});
    else if(box.ground)a.push({kind:'pickup',box,x:box.drop.x,y:box.drop.y})
@@ -66,7 +67,7 @@ class Treasure {
   for(const obj of this.targets){
    let d=dist(obj,this.p);
    // A discarded gun is always recoverable, without following you round the room.
-   if(d>110&&obj.box?.swapped||obj.label&&d>100)continue;
+   if(obj.kind==='stairs'&&obj.back&&d>145||d>110&&obj.box?.swapped||obj.label&&d>100)continue;
    if(obj.box&&!obj.box.swapped&&d<=100)d-=110;
    if(d<best){near=obj;best=d}
   }
@@ -75,20 +76,22 @@ class Treasure {
  get interaction(){return this.target?.kind||null}
  get focus(){return this.target||{x:CX,y:CY}}
  canReach(o){
-  return !!o&&dist(o,this.p)<=100&&this.sight(this.p,o,5)
+  return !!o&&dist(o,this.p)<=(o.kind==='stairs'?64:100)&&this.sight(this.p,o,5)
  }
  // Combat rewards land in a clear patch beside the player. Check both ends
  // of the toss, including on obstacle-heavy trial layouts and on return visits.
  landing(origin,other=null){
   let best=null,top=-Infinity;
+  const gate=this.portalFor(),station=gate||(this.station?{x:CX,y:CY}:null);
   for(const radius of [82,64,103,126,164,210,258]){
    for(let n=0;n<20;n++){
     const a=n*TAU/20,x=Math.round(origin.x+Math.cos(a)*radius),y=Math.round(origin.y+Math.sin(a)*radius);
     const spot={x,y};
     if(x<L+54||y<T+60||x>R-54||y>B-54||this.collision(x,y,32))continue;
     const d=dist(spot,this.p);
-    if(other&&(d<46||this.station&&dist(spot,{x:CX,y:CY})<73))continue;
-    const score=-(Math.abs(78-radius)+Math.abs(76-d))-(this.station?Math.max(0,120-dist(spot,{x:CX,y:CY})):0)+(this.sight(this.p,spot,8)?155:0)
+    if(gate&&(dist(spot,gate)<128||Math.abs(x-gate.x)<88&&y<gate.y&&y>gate.y-165))continue;
+    if(other&&(d<46||station&&dist(spot,station)<73))continue;
+    const score=-(Math.abs(78-radius)+Math.abs(76-d))-(station?Math.max(0,120-dist(spot,station)):0)+(this.sight(this.p,spot,8)?155:0)
        +(this.sight(origin,spot,8)?80:0)-Math.max(0,145-dist(spot,{x:CX,y:CY}))*0.036;
     if(score>top&&this.trace(this.p,spot)){best=spot;top=score}
    }
@@ -140,7 +143,8 @@ class Treasure {
    this.p.dash=0;return
   }
   this.route=null;
-  if(obj.kind==='chest')this.openChest(obj.box);
+  if(obj.kind==='stairs')this.askGate(obj.id);
+  else if(obj.kind==='chest')this.openChest(obj.box);
   else if(obj.kind==='pickup')this.exchange(obj.box);
   else if(obj.kind==='hero'&&!this.predeparture)this.message('本次远征已经出发',1.3);
   else if(obj.kind==='meal'&&!this.predeparture&&this.prep==null)this.message('只能在出发前用餐',1.3);

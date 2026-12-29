@@ -107,6 +107,7 @@ function guardian(hot,step){
 }
 function monster(id,step=0,awake=false,wind=false){
  let key='e'+id+'-'+step+(id>=20?'-'+Number(awake)+Number(wind):'');if(sprites[key])return sprites[key];
+ if(id>=26)return sprites[key]=bestiarySprite(id,step,wind,edge);
  if(id>=20)return sprites[key]=lordSprite(id,step,awake,wind,edge);
  if(id>=13)return sprites[key]=art.monster(id,step);
  if(id>=11)return sprites[key]=guardian(id===12,step);
@@ -352,6 +353,7 @@ function tileArt(game){
  for(let x of [22,58,185,272,374,458,582,618]){
   for(let k=0;k<4;k++){let a=x+r(8)-4;p(moss,a,354,2,4+r(10));p(leaf,a,353,2,2)}
  }
+ Landscapes.floor(g,game.room);
  g.restore();return c
 }
 function torch(g,x,y,t,hot){
@@ -556,7 +558,7 @@ const toolKit={rect,line,circle,glow,weapon,ink,milk,gold,calm,aqua,get scene(){
 function drawHero(g,p,id,hero,t,echo=false,hit=0,alt=false,draw=0,marker=0){
  const swing=p.swing?.id===id&&p.swing.end>t?p.swing:null,dir=swing?swing.a:p.a;
  let flip=Math.cos(dir)<0,stride=Math.sin(p.walk||0),step=Math.round(stride);
- const recoil=clamp((p.shake||0)/.11,0,1),sword=!armOf(id,alt).mag,heavy=[2,5,9,11,20,25,29,43,45,46,49,56,59,63,69].includes(id)||alt&&id===47;
+ const recoil=clamp((p.shake||0)/.11,0,1),sword=!armOf(id,alt).mag,heavy=[92,93,100,108,110,115,117,118,119,2,5,9,11,20,25,29,43,45,46,49,56,59,63,69].includes(id)||alt&&id===47;
  const shove=!calm&&!sword?recoil*recoil*(heavy?2.6:1.4):0;
  const x=Math.round(p.x-Math.cos(p.a)*shove),y=Math.round(p.y-Math.abs(stride)*2-Math.sin(p.a)*shove);
  const pic=person(hero,step,echo);
@@ -603,9 +605,10 @@ function drawHero(g,p,id,hero,t,echo=false,hit=0,alt=false,draw=0,marker=0){
   muzzle(g,26-kick*.5,-9,recoil,true,false)
  }
  const extension=sword?recoil*7:-kick;
- const length=sword?(id===22||id===17?57:51):[0,3,15].includes(id)?39:[9,11,20,28,29,43,46,49,51,55,56,63,69].includes(id)||alt?51:45;
+ const length=sword?(id===22||id===17?57:51):[0,3,15].includes(id)?39:[9,11,20,28,29,43,46,49,51,55,56,63,69,84,92,99,100,104,110,115,117,118,119].includes(id)||alt?51:45;
  g.drawImage(gun,-length*.215+5+extension,-length*.31,length,length*26/42);
  rect(g,2+extension,-1,7,6,'#f0b68c');
+ if(id>=82&&draw)crafts.nock(g,id,draw,alt);
  if(!sword)muzzle(g,length*.736+5-kick,-1,recoil,echo,heavy);
  }
  g.restore();
@@ -626,7 +629,7 @@ function enemy(g,e,t){
  const step=Math.round(Math.sin(e.id>=20?t*(e.id===21?9:5)+e.phase:e.walk)),pic=monster(e.id,step,awake,wind),w=e.boss?(e.id===21?177:e.id===25?145:157):e.elite?Math.max(86,Math.min(112,18/scene.cam.s)):Math.max(e.id===2?53:e.id===7?71:56,Math.min(80,13.5/scene.cam.s));
  let fly=flyingFoe(e.id),y=Math.round(e.y+e.r+3-(fly?10+Math.sin(6*t+e.phase)*5:Math.abs(step)*1.5));
  shadow(g,e.x,e.y+e.r,Math.round(w*.41),w*.135);
- if(e.elite||e.boss)glow(g,e.x,e.y,66,e.boss?FOES[e.id].aura:e.id>=13?'#b966ff':'#ff642a',awake?.48:.34);
+ if(e.elite||e.boss)glow(g,e.x,e.y,66,FOES[e.id].aura|| (e.id>=13?'#b966ff':'#ff642a'),awake?.48:.34);
  g.save();g.translate(Math.round(e.x),y);
  if(!calm&&e.hit>0){
   const k=clamp(e.hit/.066,0,1)*(e.recoil||.6),d=scene.facing(e.kickA||0),push=(e.boss?3:7)*k;
@@ -885,6 +888,7 @@ function effects(g,r,t,foreground){
  friendlyFire(g,r,t);
  if(foreground)scene.upright(g,r.p.x,r.p.y,foreground);
  combat.beams(g,r,t);
+ devices.alert(g,r,scene.cam);
  let hostile=0;
  for(const b of r.bullets)if(!b.friend){dangerBolt(g,b);hostile++}
  // At crossings, neighbouring rims must not erase an incoming projectile's core.
@@ -898,7 +902,7 @@ function effects(g,r,t,foreground){
 // texture drawing while the game is at rest. A bitmap is 800 x 520 RGBA.
 const murals=new Map(),waiting=new Set();
 function mural(floor,room){
- const key=floor+'_'+room.seed;
+ const key=terrain(room)+'_'+room.kind+'_'+room.seed;
  if(!murals.has(key)){
   if(murals.size>=10)murals.delete(murals.keys().next().value);
   murals.set(key,tileArt({floor,room}))
@@ -906,7 +910,7 @@ function mural(floor,room){
  return murals.get(key)
 }
 function prepaint(floor,room){
- const key=floor+'_'+room.seed;
+ const key=terrain(room)+'_'+room.kind+'_'+room.seed;
  if(waiting.has(key)||murals.has(key))return;
  waiting.add(key);
  const paint=()=>{waiting.delete(key);mural(floor,room)};
@@ -919,6 +923,8 @@ function ahead(run){
 }
 const scene=createScenery({rect,pts,canvas,ink,milk,gold,aqua,circle,line,words,shadow,glow,torch,pillar,shrine,chest,groundGun,mural,gateColors,calm});
 const combat=battleArt({rect,circle,glow,line,ink,milk,gold,calm,scene});
+const crafts=workshopArt({rect,line,glow,circle,milk,ink,calm});
+const devices=terrainArt({rect,circle,glow,line,ink,milk,calm});
 const art=fieldArt({canvas,rect,pts,edge,glow,circle,line,words,shadow,ink,gold,milk,aqua});
 function preview(c,r,touch){scene.still(()=>render(c,r,r.time,touch,true))}
 function render(c,run,t,touch,sample=false){
@@ -930,7 +936,7 @@ function render(c,run,t,touch,sample=false){
  scene.abyss(g,run,t);
  g.save();g.translate(cam.x,cam.y);g.scale(cam.s,cam.s);if(cam.turn)g.rotate(-Math.PI*.5);
  scene.draw(g,run,t);
- g.save();g.beginPath();g.rect(L-6,T-16,R-L+12,B-T+20);g.clip();art.field(g,run,t,scene.label);warnings(g,run,t);drawThreats(g,run,t,{rect,circle:threatRing,line:threatLine,glow,words,ink,milk,gold,scene});g.restore();
+ g.save();g.beginPath();g.rect(L-6,T-16,R-L+12,B-T+20);g.clip();devices.draw(g,run,t);crafts.draw(g,run,t);art.field(g,run,t,scene.label);warnings(g,run,t);drawThreats(g,run,t,{rect,circle:threatRing,line:threatLine,glow,words,ink,milk,gold,scene});g.restore();
  Kinetic.preview(g,run,t,toolKit);
  BowArt.field(g,run,t,toolKit);
  combat.ground(g,run,t);ReplayUI.path(g,run);dashWake(g,run);
@@ -970,6 +976,7 @@ function render(c,run,t,touch,sample=false){
    if(!b.drone){rect(g,x-12,y+5,24,6,ink);line(g,x,y,x+Math.cos(b.a)*16,y+Math.sin(b.a)*16,'#ffc65d',5)}
   }
  }
+ crafts.raised(g,run,t);
  Kinetic.field(g,run,t,toolKit);
  effects(g,run,t,crowded?player:null);
  for(let i=0;i<63;i++){
@@ -994,7 +1001,7 @@ function map(c,run){
  for(let o of rooms)if(visited(o)){
   let [x,y]=center(o);
   for(let i in o.links){
-   const n=run.rooms[o.links[i]];if(n.floor!==run.floor||!visited(n))continue;
+   const n=run.rooms[o.links[i]];if(isThreshold(n,o)||!visited(n))continue;
    let [a,b]=center(n);line(g,x,y,a,b,o.clear&&n.clear?'#9cbccf':'#495973',3)
   }
  }
@@ -1004,12 +1011,16 @@ function map(c,run){
   g.save();g.translate(Math.round(x),Math.round(y));g.scale(size,size);
   rect(g,-9,-7,18,14,ink);rect(g,-7,-5,14,10,here?'#fff':o.clear?'#557c87':o.kind==='fight'?'#485d75':gateColors[o.kind]);
   if(here)rect(g,-5,-3,10,6,'#07c3ff');
+  if(o.keeper){
+   g.save();g.translate(-6,-4);g.rotate(Math.PI*.25);
+   rect(g,-6,-6,12,12,ink);rect(g,-4,-4,8,8,o.clear?'#75ffec':'#ff9566');rect(g,-2,-2,4,4,ink);g.restore()
+  }
   if(o.chests?.some(b=>!b.open||b.ground&&!b.swapped)){rect(g,1,-9,9,8,ink);rect(g,3,-7,5,4,gold)}
   g.restore()
  }
  if(run.inPassage!==-1){
   const d=run.inPassage,n=run.rooms[run.room.links[d]];
-  if(n.floor===run.floor){
+  if(!isThreshold(n,run.room)){
    const [x,y]=center(run.room),[endX,endY]=center(n),[a,b]=DOORS[d],progress=clamp(Math.hypot(run.p.x-a,run.p.y-b)/BRIDGE,0,1);
    circle(g,x+(endX-x)*progress,y+(endY-y)*progress,4,'#ffdf89',true)
   }

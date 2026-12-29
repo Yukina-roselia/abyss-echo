@@ -92,19 +92,9 @@ function createScenery(kit){
   const w=cam.w,h=cam.h,z=cam.s,size=Math.max(1.3,z*1.62);
   const x=cam.turn?cam.wy:cam.wx,y=cam.turn?-cam.wx:cam.wy;
   const ox=w*.5-x*z*.32,oy=h*.5-y*z*.32,d=512*size,l=384*size;
-  const layer=(f,alpha)=>{
-   if(alpha<=0)return;
-   const tile=voidTile(f);g.globalAlpha=alpha;
-   for(let a=ox-Math.ceil(ox/d)*d;a<w;a+=d)for(let b=oy-Math.ceil(oy/l)*l;b<h;b+=l)g.drawImage(tile,Math.floor(a),Math.floor(b),Math.ceil(d)+1,Math.ceil(l)+1);
-   rect(g,0,0,w,h,biomes[f][0]+'65');g.globalAlpha=1
-  };
-  layer(run.floor,1);
-  const pass=run.inPassage,neighbor=pass<0?null:run.rooms[run.room.links[pass]];
-  if(neighbor&&neighbor.floor!==run.floor){
-   const [u,v]=DIRS[pass],[a,b]=DOORS[pass];
-   const z=clamp(((run.p.x-a)*u+(run.p.y-b)*v)/BRIDGE,0,1);
-   layer(neighbor.floor,z*z*(3-2*z))
-  }
+  const tile=voidTile(run.floor);
+  for(let a=ox-Math.ceil(ox/d)*d;a<w;a+=d)for(let b=oy-Math.ceil(oy/l)*l;b<h;b+=l)g.drawImage(tile,Math.floor(a),Math.floor(b),Math.ceil(d)+1,Math.ceil(l)+1);
+  rect(g,0,0,w,h,biomes[run.floor][0]+'65');
   for(let i=0;i<45;i++){
    const px=((i*113.42-x*z*.55)%w+w)%w,py=((i*61.38-y*z*.55-t*(5+i%4))%h+h)%h;
    rect(g,px,py,2,i%4?2:4,i%4?mist:ray)
@@ -117,14 +107,13 @@ function createScenery(kit){
   }
  }
  // A bridge never changes its stonework. Cache the deck and railings for
- // each floor pair, leaving only the pulse and wayfinding arrows animated.
- function bridgePlate(a,b){
-  const key='bridge'+a.floor+b.floor;
+ // each biome, leaving only the pulse and wayfinding arrows animated.
+ function bridgePlate(k){
+  const key='bridge'+k;
   if(cache.has(key))return cache.get(key);
-  const len=BRIDGE,change=a.floor!==b.floor;
+  const len=BRIDGE;
   const c=canvas(len+8,184),g=c.getContext('2d');
-  const k=a.floor,[night,air,haze,mist,ray,high,deep,rock,rim]=biomes[k];
-  const trim=change?'#ffdb82':ray;
+  const colors=biomes[k],[,air,,,trim,high,deep,rock,rim]=colors;
   g.translate(4,92);
   for(const sign of [-1,1]){
    g.save();g.scale(1,sign);
@@ -137,7 +126,7 @@ function createScenery(kit){
   }
   rect(g,-2,-57,len+4,114,ink);
   for(let j=0;j<len/32;j++){
-   const q=j*32,level=change&&q>len*.5?b.floor:k,colors=biomes[level];
+   const q=j*32;
    for(let h=0;h<3;h++){
     const row=-48+h*32;
     rect(g,q,row,32,32,colors[6]);rect(g,q+1,row+1,30,30,colors[(j+h)%4?7:6]);
@@ -165,9 +154,9 @@ function createScenery(kit){
   cache.set(key,c);return c
  }
  function bridge(g,a,b,d,t,hot){
-  const [x,y]=DOORS[d],len=BRIDGE,trim=a.floor!==b.floor?'#ffdb82':biomes[a.floor][4];
+  const [x,y]=DOORS[d],len=BRIDGE,trim=biomes[a.floor][4];
   g.save();g.translate(x,y);g.rotate(d*Math.PI/2);
-  g.drawImage(bridgePlate(a,b),-4,-92);
+  g.drawImage(bridgePlate(a.floor),-4,-92);
   glow(g,len/2,0,46,trim,.25+Math.sin(t*3)*.09);
   if(hot){
    const dir=hot===b?1:-1;
@@ -180,9 +169,7 @@ function createScenery(kit){
   g.restore()
  }
  function gate(g,r,q,d,t,blocked,known,inside){
-  const [x,y]=DOORS[d],[dx,dy]=DIRS[d];
-  const next=q.floor!==r.floor;
-  let col=next?gold:q.clear?'#92baca':gateColors[q.kind];
+  const [x,y]=DOORS[d],col=q.clear?'#92baca':gateColors[q.kind];
   g.save();g.translate(x,y);g.rotate(d*Math.PI/2);
   if(!known){
    for(let j=0;j<6;j++)line(g,2+(j%2)*9,-19+j*6,2+((j+1)%2)*9,-13+j*6,'#b288fd',3);
@@ -764,6 +751,140 @@ function createScenery(kit){
   }
   g.restore();words(g,used?'已完成':forge?'星火锻炉':'无伤试炼',CX,CY-79,col,18)
  }
+ // The colours, crown and orbiting fragments identify the destination even
+ // with the HUD hidden. The base of the arch is the walk-to point.
+ const gateTints=[
+  ['#061631','#0a3546','#065860','#0b9274','#17d899','#80ffc8','#e2ffb2'],
+  ['#270f32','#5f1740','#a9242e','#e6441a','#ff8123','#ffce52','#fff69c'],
+  ['#110f3a','#25205e','#5035aa','#765cff','#839aff','#77edff','#ffe3ff']
+ ];
+ function gateSprite(floor){
+  const key='arch'+floor;
+  if(cache.has(key))return cache.get(key);
+  const tint=gateTints[floor],[,deep,shade,spark,ray,lit,high]=tint;
+  // A single pixel texture rotates behind the masonry. Its separate radial
+  // and angular bands stay in perspective as the inner disc becomes an oval.
+  const swirl=canvas(45),m=swirl.getContext('2d');
+  for(let y=-22;y<=22;y++)for(let x=-22;x<=22;x++){
+   const r=Math.hypot(x,y)/22;
+   if(r>1)continue;
+   const a=Math.atan2(y,x)*3+12*r+Math.sin(7*r);
+   const v=.45+Math.cos(a)*.28+Math.cos(2*a+1)*.17+Math.sin(a+28*r)*.1;
+   const band=clamp(Math.floor((r-.14)*3+v*2.9),0,5);
+   rect(m,x+22,y+22,1,1,tint[band])
+  }
+  const plate=canvas(82,80),g=plate.getContext('2d');
+  g.translate(41,65);
+  const p=(c,...a)=>pts(g,c,...a),iron='#24334e',slate='#526582',silver='#91abc2',bronze='#8b4530',brass='#e29334';
+  function gem(x,y,w,h,c){
+   for(let j=-h;j<=h;j++){
+    const u=Math.ceil(w*(1-Math.abs(j/h)));
+    rect(g,x-u,y+j,2*u+1,1,c)
+   }
+  }
+  // Bevelled arch. The dark breaks split the gilded rim into rune stones.
+  for(let y=-30;y<=28;y++)for(let x=-27;x<=27;x++){
+   const radius=Math.hypot(x,y*.89);
+   if(radius>27.5||radius<18)continue;
+   const a=Math.atan2(x,-y*.89);
+   const bevel=radius>26?ink:radius>25?brass:radius>24?bronze:radius>21?(y<0?slate:iron):radius>20?ink:radius>19?lit:high;
+   const cut=radius>=21&&Math.sin(8*a)**2>.967;
+   rect(g,x,y-21,1,1,cut?ink:bevel)
+  }
+  for(let j=-3;j<=3;j++){
+   const a=j*Math.PI/8,x=23*Math.sin(a),y=-21-25.8*Math.cos(a);
+   p(ink,x-1,y-1,3,3);p(lit,x,y-1,1,3,x-1,y,3,1);p(milk,x,y,1,1)
+  }
+  // Broad stairs, brass nosings and a luminous inlay at the threshold.
+  for(let j=0;j<3;j++){
+   const u=38-4*j,y=7-4*j;
+   p(ink,-u,y,2*u,6,-u+2,y-1,2*u-4,1);
+   p(iron,-u+1,y+1,2*u-2,3);p(slate,-u+2,y+1,2*u-4,1);
+   p(silver,-u+3,y,2*u-6,1);p(deep,-17,y,34,3);p(ray,-16,y,32,1);
+   for(let k of [-1,1])p(brass,k*(u-4)-1,y,2,4)
+  }
+  for(const side of [-1,1]){
+   g.save();g.scale(side,1);
+   p(ink,20,-20,12,20,18,-6,16,8,17,1,19,6,22,-33,10,15);
+   p(iron,21,-18,10,15,19,-5,14,7,18,2,17,4);
+   p(slate,22,-17,5,11,20,-4,10,4,19,3,13,2);p(silver,22,-17,1,9,20,-4,7,1);
+   p(bronze,18,1,17,3,19,-8,14,3,20,-22,13,5,23,-35,8,15);
+   p(brass,19,1,15,1,20,-8,12,1,20,-21,12,2);p(gold,20,-21,7,1,20,-8,6,1,19,1,10,1);
+   p(ink,24,-17,4,8);p(ray,25,-16,2,5);p(high,25,-16,1,3);
+   // Winged finials change silhouette from leaves to furnace teeth to spires.
+   const rise=[8,4,12][floor];
+   for(let j=0;j<8;j++){
+    const top=-31-Math.floor(j*rise/7);
+    p(ink,24+j,top,3,-23-top);p(j<4?brass:bronze,24+j,top+2,1,-25-top);
+    p(gold,24+j,top+1,1,1)
+   }
+   if(floor===0)for(let j=0;j<6;j++){
+    p('#123941',29+j,-26-j,4,8);p('#3b995e',30+j,-25-j,2,5);p('#a5e96b',30+j,-25-j,2,1)
+   }
+   if(floor===1)p(ink,27,-38,7,8,29,-40,3,3,21,-33,5,5);
+   if(floor===2)p(silver,31,-41,1,10,28,-33,1,4);
+   gem(26,-24,5,7,ink);gem(26,-24,4,5,brass);gem(26,-24,3,4,spark);gem(26,-24,2,3,lit);
+   p(milk,25,-26,1,3,26,-25,1,3);
+   p(ink,14,-47,5,4,16,-49,3,6);p(gold,16,-47,2,3);
+   g.restore()
+  }
+  gem(0,-49,9,12,ink);gem(0,-49,7,10,brass);gem(0,-49,6,9,gold);
+  gem(0,-49,5,8,deep);gem(0,-49,4,6,spark);gem(0,-49,3,4,lit);
+  p(high,-2,-51,2,4,0,-53,1,7);p(milk,0,-52,1,6,-2,-50,5,1);
+  const result={plate,swirl};cache.set(key,result);return result
+ }
+ function starGate(g,o,t,age=1){
+  if(calm){t=.36;age=1}
+  const {x,y,floor}=o,[,,,spark,ray,lit,high]=gateTints[floor];
+  const {plate,swirl}=gateSprite(floor);
+  const open=clamp(age/.58,0,1),rise=1-(1-open)**3,pulse=.5+.5*Math.sin(t*3);
+  g.save();g.translate(x,y);
+  shadow(g,0,13,82,19);
+  glow(g,0,-39,143,ray,.21+open*.12+.06*pulse);
+  g.save();g.scale(1,.29);
+  circle(g,0,18,78+19*(1-open),ray+'9e',false,3);
+  glow(g,0,12,121,lit,.38+.19*pulse);
+  if(open<1){
+   g.globalAlpha*=1-open;
+   circle(g,0,0,24+128*open,high,false,4)
+  }
+  g.restore();
+  g.scale(2,2);
+  g.save();g.beginPath();g.rect(-41,-64*rise,82,79);g.clip();
+  g.drawImage(plate,-41,-65);
+  g.save();g.translate(0,-21);g.scale(.83,.94);g.rotate(-t*.79);
+  g.drawImage(swirl,-22.5,-22.5);g.restore();
+  const p=(color,...a)=>pts(g,color,...a);
+  const star=(x,y,h,c)=>{
+   p(c,x-h,y,2*h+1,1,x,y-h-1,1,2*h+3);p(milk,x,y,1,1)
+  };
+  for(let i=0;i<16;i++){
+   const a=i*2.7-t*(1+i%3*.31),r=5+(i*7.17+t*3)%12;
+   p(i%3?high:lit,r*Math.cos(a),-21+r*1.14*Math.sin(a),1,1)
+  }
+  glow(g,0,-21,15,ray,.34+.24*pulse);
+  star(0,-21,3,lit);p(milk,0,-23,1,5,-1,-21,3,1);
+  glow(g,0,-49,13,ray,.44+.24*pulse);
+  for(let s of [-1,1]){
+   glow(g,26*s,-24,12,lit,.34+.21*pulse);
+   if(floor===1)for(let j=-2;j<=2;j++){
+    const h=Math.max(3,Math.floor(6+2*Math.cos(t*7+j*2)-Math.abs(j)*1.5));
+    p(spark,s*30+j,-34-h,1,h);p(lit,s*30+j,-32-h,1,h-2)
+   }
+  }
+  g.restore();
+  if(open<1){
+   glow(g,0,-62*rise,44,lit,.95*(1-open));
+   rect(g,-32,-62*rise,64,1,high)
+  }
+  for(let i=0;i<20;i++){
+   const z=(t*.42+i*.358)%1,a=t*.86+i*4.1;
+   const x=(i%2?-1:1)*(28+Math.sin(a)*9),y=5-z*66;
+   if(i%5===0)star(x,y,1,lit);
+   else p(i%3?lit:high,x,y,1,i%3===1?2:1)
+  }
+  g.restore()
+ }
  function roomDecor(g,r,run,t){
   if(r.kind==='camp'){
    camp(g,t);
@@ -784,12 +905,11 @@ function createScenery(kit){
   upright(g,CX,CY,()=>{
    if(['shop','event'].includes(thing))shrine(g,t,thing==='shop');
    if(r.kind==='forge'||r.kind==='trial'&&!r.started)relic(g,t,r.kind,r.used);
-   if(thing==='stairs'){
-    const col=gold;
-    for(let j=0;j<3;j++)circle(g,CX,CY,27+j*8+Math.sin(t*3+j)*3,col+'9e',false,2);
-    if(r.clear)words(g,'通往'+THEMES[run.nextRegion?.floor],CX,CY-53,col,17)
-   }
   });
+  if(r.clear&&(!cur||run.exploring)){
+   const portal=run.portalFor(r);
+   if(portal)upright(g,portal.x,portal.y,()=>starGate(g,portal,t,cur?run.gateAge:1))
+  }
   for(const b of r.chests||[]){
    upright(g,b.x,b.y,()=>chest(g,b,t,run,cur));
    if(b.ground)groundGun(g,b,t,run,cur)
@@ -830,12 +950,14 @@ function createScenery(kit){
   const seen=follow.seen||(follow.seen=new WeakMap());
   const opacity=r=>calm||r===current?1:clamp((t-seen.get(r))/.22,0,1);
   for(const r of run.rooms){
+   // Cross-floor links are star gates, not neighbouring rooms in world space.
+   if(isThreshold(r,current))continue;
    // A normal room becomes visible one link from a visited room. A hidden
    // room, and both ends of its bridge, require an actual discovery.
    let open=r===current||r.visited;
    if(!open)for(const key in r.links){
     const n=run.rooms[r.links[key]];
-    if(n.visited&&(r.kind!=='secret'||n.revealed)){open=true;break}
+    if(!isThreshold(n,r)&&n.visited&&(r.kind!=='secret'||n.revealed)){open=true;break}
    }
    if(!open){seen.delete(r);continue}
    if(!seen.has(r))seen.set(r,first||r.visited?t-1:t);
@@ -849,6 +971,7 @@ function createScenery(kit){
    if(r.kind!=='camp'){
     const pic=mural(r.floor,r);
     g.drawImage(pic,80,68,640,384,L-48,T-80,ROOM_W+96,ROOM_H+160);
+    Landscapes.live(g,r,t,calm);
     for(let a of [64,274,686,896])upright(g,a,T-27,()=>torch(g,a,T-27,t,r.floor))
    }
    roomDecor(g,r,run,t);
@@ -878,7 +1001,7 @@ function createScenery(kit){
    g.save();g.translate(x,y);
    for(const key in r.links){
     const d=+key,n=run.rooms[r.links[d]],ok=run.visible(d,r),[a,b]=DOORS[d];
-    if(!intersects(x+a-85,y+b-85,170,170))continue;
+    if(isThreshold(r,n)||!intersects(x+a-85,y+b-85,170,170))continue;
     if(!known.has(n)&&(r!==current||ok))continue;
     g.globalAlpha=ok?Math.min(opacity(r),opacity(n)):opacity(r);
     gate(g,r,n,d,t,r===current&&!run.exploring,ok,r===current)
@@ -900,7 +1023,97 @@ function createScenery(kit){
  let markers=[];
  function exitAt(run,x,y){
   if(!run.exploring||run.inPassage!==-1)return;
-  return markers.find(m=>m.room===run.room&&Math.abs(x-m.x)<(m.half+8)&&Math.abs(y-m.y)<23)?.id
+  return markers.find(m=>m.room===run.room&&Math.abs(x-m.x)<(m.half+8)&&Math.abs(y-m.y)<(m.hh||23))?.id
+ }
+ // Cache the user's actual control layout, including relocated touch pads.
+ // Read geometry only on a HUD change and occasionally while exploring.
+ let plaqueLayout=null;
+ function plaqueBounds(run){
+  const el=id=>document.getElementById(id);
+  const key=[cam.w,cam.h,run.index,run.age,run.vision?.roam,el('game').className,el('hud').className,
+    el('loot').hidden,el('gain').hidden,el('boon').hidden,el('sell').hidden,
+    el('dropinfo').hidden,el('dropinfo').dataset.item,el('alerts').style.opacity].join('/');
+  if(plaqueLayout?.key===key&&Math.abs(run.time-plaqueLayout.time)<.4)return plaqueLayout.boxes;
+  const boxes=[];
+  for(const n of document.querySelectorAll('#hud button,#hud .stick,#vitals,#roomtitle,#alerts,#tip,#dropinfo,#memory-track,#tools button')){
+   if(n.hidden||n.id==='alerts'&&getComputedStyle(n).opacity==='0')continue;
+   const b=n.getBoundingClientRect();
+   if(b.width&&b.height&&getComputedStyle(n).visibility!=='hidden')boxes.push(b)
+  }
+  plaqueLayout={key,time:run.time,boxes};return boxes
+ }
+ function plaqueSpot(run,o,half,top,bottom){
+  const {w,s}=cam,left=half+16,right=w-left,cy=o.y-44*s;
+  const edge=o.x<0||o.x>w,above=o.y-125*s-22;
+  const gap=half+79*s+11,sign=o.x<w/2?-1:1;
+  let x=clamp(o.x,left,right),y=above;
+  if(edge)y=cy;
+  else if(above<top){
+   x=o.x+sign*gap;
+   if(x<left||x>right)x=o.x-sign*gap;
+   y=cy
+  }
+  x=Math.round(clamp(x,left,right));y=Math.round(clamp(y,top,bottom));
+  // The portal label is also a button. Its centre must not land on a chest,
+  // a discarded weapon, an ordinary door sign or a HUD interaction.
+  const blocks=[];
+  function avoid(l,t,r,b,weight=10){
+   const a=Math.floor(l-half-7),z=Math.ceil(r+half+7),
+         c=Math.floor(t-20),d=Math.ceil(b+20);
+   if(a<right&&z>left&&c<bottom&&d>top)blocks.push({a,z,c,d,weight})
+  }
+  for(const b of plaqueBounds(run))avoid(b.left,b.top,b.right,b.bottom);
+  for(const m of markers)avoid(m.x-m.half,m.y-18,m.x+m.half,m.y+18);
+  const hero=point(run.p.x,run.p.y),r=Math.max(24,24*s);
+  avoid(hero.x-r,hero.y-r*1.6,hero.x+r,hero.y+r*.66,4);
+  for(const b of run.room.chests||[]){
+   for(const t of b.ground?[b,b.drop]:[b]){
+    const p=point(t.x,t.y),a=Math.max(30,43*s);
+    avoid(p.x-a,p.y-Math.max(33,62*s),p.x+a,p.y+Math.max(24,36*s))
+   }
+  }
+  avoid(o.x-71*s,o.y-122*s,o.x+71*s,o.y+24*s,1);
+  // For an obstructed preferred position the closest free point lies on a
+  // horizontal or vertical boundary, including a corner shared by two boxes.
+  const xs=[x],ys=[y];
+  for(const b of blocks){
+   if(b.a>left)xs.push(b.a);if(b.z<right)xs.push(b.z);
+   if(b.c>top)ys.push(b.c);if(b.d<bottom)ys.push(b.d)
+  }
+  let best=Infinity,px=x,py=y;
+  for(const a of xs)for(const b of ys){
+   let cost=(a-x)**2+(b-y)**2;
+   if(cost>=best)continue;
+   for(const q of blocks)if(a>q.a&&a<q.z&&b>q.c&&b<q.d){
+    cost+=q.weight*1e6*Math.min(a-q.a,q.z-a,b-q.c,q.d-b)
+   }
+   if(cost<best){best=cost;px=a;py=b}
+  }
+  return {x:px,y:py}
+ }
+ function gateSign(g,run,portal,top,bottom,small){
+  const {s}=cam,{id,floor}=portal,o=point(portal.x,portal.y);
+  const [,,shade,,,lit,high]=gateTints[floor];
+  const half=small?48:56,size=small?13:15;
+  const {x,y}=plaqueSpot(run,o,half,top,bottom);
+  // The visible arch and the floating destination plaque are both usable.
+  // Keep the plaque on screen when the camera follows the player off-axis.
+  markers.push({room:run.room,x:o.x,y:o.y-46*s,half:Math.max(14,63*s),hh:Math.max(22,72*s),id});
+  markers.push({room:run.room,x,y,half,id});
+  g.save();g.translate(x,y);
+  rect(g,2-half,-14,2*half-4,30,ink);rect(g,-half,-12,2*half,26,ink);
+  rect(g,2-half,-11,2*half-4,22,'#14243d');
+  rect(g,3-half,-11,2*half-6,1,shade);rect(g,3-half,11,2*half-6,2,lit);
+  rect(g,4-half,-9,small?26:31,18,lit);
+  g.font='bold '+size+'px monospace';g.fillStyle=ink;g.textAlign='center';
+  g.fillText(portal.finish?'归营':portal.labelCode,small?17-half:19-half,5);
+  words(g,portal.finish?'冒险结算':portal.name,small?14:16,5,high,size);
+  const dx=o.x-x,dy=o.y-44*s-y,side=Math.abs(dx)>Math.abs(dy);
+  g.translate(side?Math.sign(dx)*(half+3):0,side?0:Math.sign(dy)*17);
+  g.rotate(side?dx<0?Math.PI:0:Math.sign(dy)*Math.PI/2);
+  for(let j=-3;j<=3;j++)rect(g,2-2*Math.abs(j),j*2-2,6,4,ink);
+  for(let j=-2;j<=2;j++)rect(g,3-2*Math.abs(j),j*2-1,3,2,lit);
+  g.restore()
  }
  function signs(g,run,touch){
   markers=[];
@@ -911,8 +1124,9 @@ function createScenery(kit){
   for(let k in run.room.links){
    if(!run.visible(k))continue;
    const n=run.rooms[run.room.links[k]],goal=DOORS[k],v=DIRS[k];
-   const col=n.floor!==run.floor?gold:n.clear?'#adc1d8':gateColors[n.kind];
-   const text=n.floor!==run.floor?'跨层':n.clear&&isBattle(n)?'已清理':n.kind==='boss'?FOES[bossFor(n)].name:TYPES[n.kind];
+   if(isThreshold(n,run.room))continue;
+   const col=n.clear?'#adc1d8':gateColors[n.kind];
+   const text=n.clear&&isBattle(n)?'已清理':n.kind==='boss'?FOES[bossFor(n)].name:TYPES[n.kind];
    const half=text.length>3?37:29;
    const dx=cam.turn?v[1]:v[0],dy=cam.turn?-v[0]:v[1];
    const u=point(goal[0]+v[0]*66,goal[1]+v[1]*66);
@@ -927,6 +1141,8 @@ function createScenery(kit){
    for(let j=-2;j<=2;j++)rect(g,4-2*Math.abs(j),j*3-1,3,3,col);
    g.restore()
   }
+  const portal=run.portalFor();
+  if(portal)gateSign(g,run,portal,y0,y1,small)
  }
  function still(drawSample){
   const oldCamera=cam,oldFollow=follow;

@@ -28,14 +28,14 @@ function heroes(){
 function difficulties(){
  const card=(hard,key,icon,name,desc,unlock,win,time)=>`<button class="mission" data-go="mode/${key}" aria-pressed="${hardMode===hard}">${ico(icon)}<div><b>${name}</b><small>${desc}</small><span>${unlock}</span><small>${win?'通关 '+win+' 次'+(time?'　最快 '+dur(time):''):'尚未通关'}</small></div></button>`;
  modal('difficulty','选择难度',`<div class="modes">
- ${card(false,0,'shield','标准冒险','清场后护盾回满。自由探索三层地牢，熟悉武器、技能和回响合击。','首次通关解锁副武器 · 贯日轨炮',record.win-(record.hardWins||0),record.fast)}
+ ${card(false,0,'shield','标准冒险','清场后护盾回满。探索三层九关、六种地形，熟悉武器、技能和回响合击。','首次通关解锁副武器 · 贯日轨炮',record.win-(record.hardWins||0),record.fast)}
  ${card(true,1,'trial','逆潮挑战','敌人行动更快。带红色印记的敌人死亡时反击，首领战追加交错光束。普通清场只恢复 1 格护盾。','通关额外解锁副武器 · 复写机',record.hardWins,record.fastHard)}
  </div><div class="buttons">${btn('back','返回选角')}</div>`,'modes-panel')
 }
 function rangeKit(){
- const groups=Array.from({length:5},(_,i)=>GUNS.slice(i*14,(i+1)*14));
+ const groups=Array.from({length:Math.ceil(GUNS.length/14)},(_,i)=>GUNS.slice(i*14,(i+1)*14));
  const h=HEROES[run.hero];
- modal('kits','试武场',`<div class="kit-line"><div class="tabs">${groups.map((_,i)=>`<button data-go="page/${i}" class="${loadoutPage===i?'active':''}">${['经典','秘藏','奇物','异构','圣物'][i]}</button>`).join('')}</div>
+ modal('kits','试武场',`<div class="kit-line"><div class="tabs">${groups.map((_,i)=>`<button data-go="page/${i}" class="${loadoutPage===i?'active':''}">${['经典','秘藏','奇物','异构','圣物','百工','巧械','奇术','神机'][i]}</button>`).join('')}</div>
  <div class="tabs">${h.skills.map((o,i)=>`<button class="${run.variant===i?'active':''}" data-go="trySkill/${i}">${o.name}</button>`).join('')}</div></div>
  <div class="armory">${groups[loadoutPage].map(w=>`<button class="${run.held.id===w.id?'equipped':''}" data-go="testGun/${w.id}" style="--tone:${COLORS[w.q]}">${pic('gun',w.id)}<b>${w.name}</b></button>`).join('')}</div>
  <div class="current-kit"><b style="color:${COLORS[run.weapon.q]}">${run.weapon.name}${run.weapon.mode?' · '+run.weapon.mode:''}</b><span>${run.weapon.desc}</span></div>
@@ -46,32 +46,53 @@ function trialMenu(){
  <div class="stack">${btn('trialStart','开始试炼','gold')}${btn('back','暂时离开')}</div>`,'small')
 }
 function atlas(){
- const rooms=run.rooms.filter(o=>o.floor===mapFloor),turn=innerHeight>innerWidth*1.4;
+ const rooms=run.rooms.filter(o=>sector(o)===mapFloor),turn=innerHeight>innerWidth*1.4;
  const {cols,rows,cell}=Paint.gridCoords(rooms,turn),pos=o=>{const [x,y]=cell(o);return 'grid-area:'+(y+1)+'/'+(x+1)};
  const show=o=>o.kind!=='secret'||o.visited||rooms.some(n=>n.revealed);
  const symbols={fight:'blade',elite:'skull',boss:'crown',shop:'coin',chest:'chest',event:'altar',secret:'echo',forge:'forge',trial:'trial',camp:'fire'};
  const html=rooms.filter(show).map(o=>{
   const here=run.index===o.id,can=!here&&run.canGo(o.id),near=Object.values(run.room.links).includes(o.id);
-  const links=(turn?[1,2]:[0,1]).filter(d=>o.links[d]!=null&&show(run.rooms[o.links[d]])&&run.rooms[o.links[d]].floor===mapFloor).map(d=>{
+  const links=(turn?[1,2]:[0,1]).filter(d=>o.links[d]!=null&&show(run.rooms[o.links[d]])&&sector(run.rooms[o.links[d]])===mapFloor).map(d=>{
    let n=run.rooms[o.links[d]],lit=(here&&run.canGo(n.id))||(n.id===run.index&&can);
    return `<div class="bridge ${(turn?d===2:d===1)?'v':''} ${lit?'lit':o.clear&&n.clear?'known':''}" style="${pos(o)}"></div>`
   }).join('');
   const treasure=o.chests?.some(b=>!b.open||b.ground&&!b.swapped);
-  const label=here?'当前':can?o.clear?'传送':'步行':o.clear?'已探索':'';
+  const label=here?'当前':can?isThreshold(o,run.room)?'星门':o.clear?'传送':'步行':o.clear?'已探索':'';
   const cls=here?'here':o.clear?'known':can?'frontier':'distant';
-  return links+`<button aria-label="${TYPES[o.kind]} ${label}" class="${cls}${treasure?' has-treasure':''}" style="${pos(o)};--room:${Paint.gateColors[o.kind]}" data-go="go/${o.id}" ${can?'':'disabled'}>${ico(here?'echo':symbols[o.kind])}<span>${TYPES[o.kind]}</span>${label?'<small>'+label+'</small>':''}</button>`
+  return links+`<button aria-label="${TYPES[o.kind]} ${label}" class="${cls}${o.keeper?' keeper':''}${treasure?' has-treasure':''}" style="${pos(o)};--room:${Paint.gateColors[o.kind]}" data-go="go/${o.id}" ${can?'':'disabled'}>${ico(here?'echo':symbols[o.kind])}<span>${TYPES[o.kind]}</span>${label?'<small>'+label+'</small>':''}</button>`
  }).join('');
- const floors=THEMES.map((name,i)=>{
-  const unlocked=run.rooms.some(r=>r.floor===i&&(r.visited||run.canGo(r.id)));
-  return `<button class="${i===mapFloor?'active':''}" data-go="level/${i}" ${unlocked?'':'disabled'}>${i+1}F ${name}</button>`
+ const source=rooms.find(r=>r.kind!=='camp')||rooms[0],region=terrain(source);
+ const floors=Array.from({length:9},(_,i)=>{
+  const room=run.rooms.find(r=>sector(r)===i);
+  const unlocked=room&&run.rooms.some(r=>sector(r)===i&&(r.visited||run.canGo(r.id)));
+  return `<button class="${i===mapFloor?'active':''}" aria-current="${sector(run.room)===i?'step':'false'}" data-go="level/${i}" ${unlocked?'':'disabled'}>${Math.floor(i/3)+1}-${i%3+1}</button>`
  }).join('');
- const lord=rooms.find(o=>o.kind==='boss');
- const exit=run.nextRegion&&run.canGo(run.nextRegion.id)&&mapFloor===run.floor?btn('go/'+run.nextRegion.id,'前往'+THEMES[run.floor+1],'gold'):'';
- modal('map','地牢地图',`<div class="tabs floors">${floors}</div><div id="atlas" style="--cols:${cols};--rows:${rows}">${html}</div><p class="routehint">${lord?'<b class="sun">'+FOES[bossFor(lord)].name+(lord.clear?' · 已击败':'')+'</b>　':''}${run.exploring?'沿亮线步行，已探索房可传送。金色标记处还有宝物。':'此处正在战斗，清场后可选择路线。'}</p><div class="buttons">${exit}${btn('back',run.exploring?'继续探索':'返回战场')}</div>`)
+ const lord=rooms.find(o=>o.kind==='boss'),gate=run.portalFor(),same=mapFloor===sector(run.room);
+ const exit=gate&&run.canGo(gate.id)&&same?btn('go/'+gate.id,gate.finish?'归营星门':(gate.back?'返回 ':'星门 · ')+gate.labelCode+' '+gate.name,gate.back?'':'gold'):'';
+ const tip=!run.exploring?'清场后可选路':!same?'点房间后确认传送':lord?FOES[bossFor(lord)].name+(lord.clear?' · 已击败':''):'◆ 守门房　金点为宝物';
+ modal('map',chapter(source)+'　'+regionName(source),`<div class="tabs floors chapters">${floors}</div><div id="atlas" style="--cols:${cols};--rows:${rows}">${html}</div><p class="routehint"><b style="color:${Terrain.color[region]}">${TRAPS[region]}</b>　${tip}</p><div class="buttons">${exit}${btn('back',run.exploring?'继续探索':'返回战场')}</div>`)
 }
 function nextMenu(){
- const f=run.floor,n=run.nextRegion;
- modal('stairs',FOES[bossFor(run.room)].name+'已击败',`<p>石桥通往${THEMES[f+1]}，首次抵达恢复 3 点生命。</p><p class="teal">出发副武器已解锁 · ${GUNS[[3,5][f]].name}</p>${stats()}<div class="stack">${btn('next','沿桥前往'+THEMES[f+1],'gold')}${btn('back','继续探索本层')}</div>`,'small')
+ const n=run.destGate;
+ if(!n)return run.resume();
+ const floor=n.floor,first=!n.visited&&sector(n)>sector(run.room),fresh=first&&floor>run.floor,home=run.returnHome;
+ const room=n.kind==='camp'?'余火营地':n.kind==='boss'?FOES[bossFor(n)].name+' · 首领房':TYPES[n.kind]+'房';
+ const missing=run.room.chests?.find(b=>!b.price&&(!b.open||b.ground&&!b.swapped));
+ const left=[missing?(missing.open?'地上还有武器':'宝箱尚未开启'):'',run.readyUps?run.readyUps+' 次强化待领取':''].filter(Boolean);
+ const notice=left.length?left.join('　·　'):home?'返回营地后结束本次冒险。':first?TRAP_HELP[terrain(n)]:'各关的探索进度与掉落都会保留。';
+ const stats=home?`<span>${ico('crown')}三层首领已击败</span><span>${ico('skull')}${run.kills} 敌人</span>`:
+  fresh?`<span>${ico('heart')}生命 +3</span><span>${ico('shield')}护盾回满</span><span>${ico('mana')}魔力回满</span>`:
+  first?`<span>${ico('mana')}魔力 +25%</span><span>${ico('blade')}${n.stage===2?'首领关':'精英关'}</span>`:
+  `<span>${ico('altar')}${room}</span><span>已清理</span>`;
+ modal('stairs',home?'归营星门':fresh?'跨层星门':'关卡星门',`<div class="gate-card gate-tone-${floor}">
+  <div class="gate-window"><canvas id="gate-vista" width="840" height="180" aria-hidden="true"></canvas>
+   <div class="gate-location"><span>${home?'冒险完成':chapter(n)+'  ·  '+TRAPS[terrain(n)]}</span><strong>${regionName(n)}</strong></div>
+  </div>
+  <div class="gate-boons"><b>${home?'战绩':first?'首次抵达':'传送落点'}</b>${stats}</div>
+  <p class="gate-note${left.length?' unclaimed':''}">${notice}</p>
+  <div class="gate-actions">${btn('back','暂不离开')}${btn('next',ico('echo')+(home?'返回并结算':'启动传送')+(touch?'':'<kbd>'+Controls.label('use')+'</kbd>'),'gold')}</div>
+ </div>`,'gate-panel');
+ Rift.preview($('#gate-vista'),floor,terrain(n),home)
 }
 function practicePause(){
  modal('pause','试武场',`<p class="sub">${HEROES[run.hero].name} · ${run.activeSkill.name}</p><h3>${run.weapon.name}</h3><p>${run.weapon.desc}</p>

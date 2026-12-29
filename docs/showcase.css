@@ -1,0 +1,38 @@
+/* Reserve a wider track for the three-character form filter. */
+.rack-tabs{grid-template-columns:1fr 1fr 1.24fr 1fr 1fr 1fr}
+.rack-tabs button{padding-inline:.16em;min-width:0}
+.rack-tabs button:last-child:not([aria-pressed=true]){
+ color:#ffd786;border-color:#ab7842;background:linear-gradient(#433040,#291d32)
+}
+.rack-grid button{overflow:hidden}
+.rack-grid .pic.gun{height:auto;min-height:0;flex:1 1 0}
+.rack-grid span{max-width:100%;line-height:1.27;flex:none}
+.arm-heading{min-width:0;white-space:nowrap}
+.arm-heading small{min-width:0}
+.arm-heading button{padding-inline:.55em}
+.arm-cinema>span em{display:none;font-style:normal}
+.arm-stats i{font-variant-numeric:tabular-nums}
+@media(max-width:800px){
+ .rack-tabs{gap:3px}
+ .rack-tabs button{font-size:clamp(11px,2.1vw,14px);padding-inline:0}
+ .rack-grid button{font-size:clamp(11px,1.93vw,13px)}
+ .arm-heading button{padding-inline:.42em}
+ .arm-heading:has(button+button) small{display:none}
+ .arm-heading:has(button+button) b{margin-right:auto}
+ .arm-cinema>span em{display:inline}
+}
+@media(max-width:580px){
+ .arm-heading{gap:3px}
+ .arm-heading button{font-size:11px}
+ .arm-heading b{font-size:14px}
+ .arm-stats i{font-size:clamp(10px,1.93vw,11px)}
+ .rack-grid button{font-size:clamp(10px,1.9vw,11px)}
+}
+@media(max-width:529px){
+ #panel[data-view=duelArms]{--cols:3}
+ .rack-grid button{font-size:11px}
+ .arm-heading button{padding-inline:3px}
+ .arm-heading b{font-size:13px}
+ .arm-heading small{font-size:11px}
+ #panel .arm-preview p{font-size:11px}
+}

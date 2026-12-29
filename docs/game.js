@@ -6,8 +6,7 @@ class Run extends Constellation{
   if(saved){
    // Continue from an isolated checkpoint. A failed attempt must not mutate
    // the rooms, reward state or resources of the resumable copy in memory.
-   saved=JSON.parse(JSON.stringify(saved));
-   if(saved.rooms[0].floor==null)migrateMap(saved);
+   saved=checkpointCopy(saved);
    for(const r of saved.rooms)if(r.kind==='boss')r.bossId=bossFor(r);
    Object.assign(this,saved);
    if(this.sideChoice==null&&this.predeparture){
@@ -100,19 +99,25 @@ class Run extends Constellation{
   this.grant(this.options[i].id);this.options=null;
   this.resume()
  }
- resume(){this.setMode('play');if(this.room.clear&&!this.clearDelay)this.save()}
+ resume(){if(this.warp)return;this.destGate=null;this.returnHome=false;this.setMode('play');if(this.room.clear&&!this.clearDelay)this.save()}
  rollEnemy(){
   if(!this.floor)return pick(this.room.depth<=1?[0,0,1,2]:[0,0,1,1,2,2,3,3]);
   return this.floor===1?pick([4,4,5,6,6,7,2,5]):pick([14,14,15,15,16,17,17,6])
  }
  startWave(){
   let r=this.room;this.wave++;
-  let ids=Array.from({length:Math.min(8,3+this.floor+Math.floor((r.depth+this.wave)/2.6))},()=>this.rollEnemy());
+  const stage=r.stage||0,kind=26+3*this.floor,step=r.depth%3;
+  const teaching=r.kind==='fight'&&this.wave===1&&(!stage&&step===1||stage===1&&!step);
+  const size=Math.min(7,3+this.floor+Math.floor((step+this.wave+stage)/3));
+  let ids=Array.from({length:size},()=>this.rollEnemy());
   if(r.kind==='boss')ids=[bossFor(r)];
-  else if(r.kind==='trial')ids=this.wave===1?[this.rollEnemy(),this.rollEnemy(),this.rollEnemy(),this.rollEnemy()]:[[8,9,18][this.floor],[9,10,19][this.floor],this.rollEnemy()];
-  else if(r.kind==='elite'&&this.wave===this.waves)ids=[this.floor===2?pick([18,19]):this.floor?pick([9,10]):pick([8,9]),this.rollEnemy(),this.rollEnemy(),this.rollEnemy()];
-  else if(r.depth===6&&this.wave===this.waves)ids[0]=[8,10,19][this.floor];
-  else if(!this.floor&&this.index===0)ids=this.wave===1?[0,0,1]:[2,1,0,0];
+  else if(r.kind==='trial')ids=this.wave===1?[this.rollEnemy(),this.rollEnemy(),this.rollEnemy(),this.rollEnemy()]:[[9,9,18][this.floor],kind+2,this.rollEnemy()];
+  else if(r.kind==='elite'&&this.wave===this.waves){
+   ids=[stage===1?kind+2:[8,10,19][this.floor],this.rollEnemy(),this.rollEnemy()];
+   if(this.floor)ids.push(this.rollEnemy())
+  }else if(!this.floor&&this.index===0)ids=this.wave===1?[0,0,1]:[2,1,0,0];
+  else if(teaching)ids=[kind+stage,[0,4,14][this.floor],[1,5,15][this.floor]];
+  else if(stage===2&&step===1&&this.wave===this.waves)ids[0]=[9,10,18][this.floor];
   if(!this.floor&&this.index===0&&r.kind==='fight'&&this.wave===1&&this.p.x<=385){
    // The first three silhouettes fit even a narrow portrait view. The melee
    // pair approaches from different sides before the archer opens fire.
@@ -121,7 +126,7 @@ class Run extends Constellation{
     const delay=.62+i*.24;
     this.pending.push({x:x+Math.random()*24-12,y:CY+(y+Math.random()*30-15)*side,id:ids[i],delay,original:delay})
    })
-  }else ids.forEach((id,i)=>this.spawn(id,(r.kind==='boss'?1.15:this.wave===1?.86:.60)+i*.095));
+  }else ids.forEach((id,i)=>this.spawn(id,(r.kind==='boss'?1.15:this.wave===1?.86:.60)+i*.095+(teaching&&i?.92:0)));
   if(this.hard&&r.kind!=='boss'&&this.pending.length){
    this.pending[0].charged=true;
    if(this.floor>0&&this.pending.length>4)this.pending.at(-1).charged=true
@@ -152,7 +157,7 @@ class Run extends Constellation{
   this.enemies.push(e);if(boss)this.boss=e;this.ring(e,'#ff7972',f.r+10)
  }
  victory(){
-  let r=this.room;r.clear=true;this.count++;this.clearDelay=.65;this.gold+=r.kind==='elite'?9:r.kind==='boss'?18:3;
+  let r=this.room;r.clear=true;this.traps=[];this.p.mire=0;this.count++;this.clearDelay=.65;this.gold+=r.kind==='elite'?9:r.kind==='boss'?18:3;
   this.resetBuffer();this.windup=null;
   this.bullets=[];this.pending=[];this.hazards=[];this.echoes=[];this.flying=[];this.lure=null;this.casts=[];this.buffs={};this.bots=[];this.p.evade=0;this.p.shield=this.hard&&r.kind!=='boss'?Math.min(this.p.cap,this.p.shield+1):this.p.cap;this.p.skillCD=this.p.dashCD=this.p.double=this.p.combo=this.p.dash=this.p.recover=0;
   this.blades=[];this.p.swing=null;this.mana(Math.ceil(this.maxMana*.36)+this.orbs.reduce((n,o)=>n+o.n,0));this.orbs=[];this.guns.forEach(w=>{w.wait=w.fired=0});
@@ -160,12 +165,14 @@ class Run extends Constellation{
  }
  reward(){
   let r=this.room;
-  if(r.kind==='boss'&&this.floor===THEMES.length-1){this.finish(true);return}
+  const complete=r.kind==='boss'&&this.floor===THEMES.length-1;
+  if(complete&&!this.rooms.some(q=>q.kind==='camp')){this.finish(true);return}
   const elite=r.kind==='elite',boss=r.kind==='boss',trial=r.kind==='trial';
   // Keep the battlefield active after the last wave. Perks wait for a safe
   // moment of the player's choosing, independent of the weapon on the floor.
   if(boss){
-   this.notify('unlock',this.floor+1);this.placeReward(this.rollWeapon(true,this.dropTier(true,false,false)))
+   if(!complete)this.notify('unlock',this.floor+1);
+   this.placeReward(this.rollWeapon(true,complete?5:this.dropTier(true,false,false)))
   }else if(trial){
    r.flawless=!this.trialHit;
    this.placeReward(this.rollWeapon(true,this.dropTier(false,true,r.flawless)))
@@ -174,14 +181,22 @@ class Run extends Constellation{
   }else this.placeReward(null,{coins:3,heal:this.p.hp<=this.p.max*.5&&Math.random()<.35});
   // Count rooms on this floor, so taking branches and saving at the boss
   // cannot create back-to-back extra rolls or penalize a trial detour.
-  const roomsWon=this.levelRooms.filter(q=>q.clear&&(q.kind==='fight'||q.kind==='elite')).length;
-  const perk=!trial&&(boss||[1,3,6].includes(roomsWon));
+  const roomsWon=this.clearedFloor;
+  const perk=!complete&&!trial&&(boss||[1,3,6].includes(roomsWon));
   if(perk){
    this.readyUps++;this.gainTime=4.2;this.sound('ascend');
    this.ring(this.p,'#ffd166',96,.72,'ascend');this.sparks(this.p,'#fff3a1',20,135)
   }
   const quality=GUNS[r.chests[0].gun]?.q;
   this.message(quality===5?'神话降临 · 血晶宝箱':trial?r.flawless?'无伤试炼成功 · 传说宝箱':'试炼成功 · 武器宝箱':boss?'首领已击败 · 传说宝箱':perk?'强化就绪':'房间已清理',1.45);
+  const gate=this.portalFor();
+  if(gate){
+   this.gateBorn=this.time;
+   if(!gate.back){
+    this.message(gate.finish?'深渊已净化 · 归营星门已开启':gate.labelCode+' '+gate.name+' · 星门已开启',2.45);
+    this.sound('gateOpen')
+   }
+  }
   this.save();this.notify('room')
  }
  finish(win){this.notify('end',win);this.setMode(win?'win':'dead');this.sound(win?'win':'dead')}
@@ -233,12 +248,17 @@ class Run extends Constellation{
  path(e){
   if(this.sight(e,this.p,e.r))return angle(e,this.p);
   const cols=ROOM_W/16,rows=ROOM_H/16;
-  if(!this.grid){
+  // Large elites need wider paths than scouts. Otherwise the cheapest
+  // square can sit inside the corner of a pillar for the moving body.
+  const pad=Math.max(20,e.r+1); // keep the steering target off a tangent
+  const maps=this.grid??=new Map();
+  if(!maps.has(pad)){
    let h=new Int16Array(cols*rows);h.fill(9999);
    const cell=(x,y)=>({x:L+8+x*16,y:T+8+y*16});
    let start=0,min=1e6;
    for(let i=0;i<h.length;i++){
-    let v=cell(i%cols,Math.floor(i/cols));if(this.collision(v.x,v.y,20)){h[i]=-1;continue}
+    let v=cell(i%cols,Math.floor(i/cols));
+    if(v.x<L+pad||v.x>R-pad||v.y<T+pad||v.y>B-pad||this.collision(v.x,v.y,pad)){h[i]=-1;continue}
     let d=dist(v,this.p);if(d<min){min=d;start=i}
    }
    let q=[start];h[start]=0;
@@ -246,11 +266,12 @@ class Run extends Constellation{
     const i=q[j]+k;if(h[i]!==9999||Math.abs(i%cols-q[j]%cols)>1)continue;
     h[i]=h[q[j]]+1;q.push(i)
    }
-   this.grid=h
+   maps.set(pad,h)
   }
+  const grid=maps.get(pad);
   let x=Math.floor((e.x-L)/16),y=Math.floor((e.y-T)/16),best=Infinity,a=angle(e,this.p);
   for(let i=x-2;i<=x+2;i++)for(let j=y-2;j<=y+2;j++){
-   let c=this.grid[i+j*cols],pt={x:L+i*16+8,y:T+j*16+8};
+   let c=grid[i+j*cols],pt={x:L+i*16+8,y:T+j*16+8};
    if(i<1||i>=cols-1||j<1||j>=rows-1||c<0||c>=9999||!this.sight(e,pt,e.r-.1))continue;
    let k=c+dist(e,pt)/20;if(k<best){a=angle(e,pt);best=k}
   }return a
@@ -427,12 +448,14 @@ class Run extends Constellation{
   for(let j=0;j<n;j++){
    const x=b.x,y=b.y;
    b.x+=Math.cos(b.a)*b.s*delta/n;b.y+=Math.sin(b.a)*b.s*delta/n;
-   let box=this.collision(b.x,b.y,b.r),wall=b.x<L||b.x>R||b.y<T||b.y>B;
+   let box=b.air?null:this.collision(b.x,b.y,b.r),wall=b.x<L||b.x>R||b.y<T||b.y>B;
    if(box||wall){
+    if(b.w===89)b.wall=wall||box?.box;
     if(box?.box&&b.friend)this.breakBox(box,b.dmg);
     if(wall&&b.friend)this.searchWall(b);
     if(b.returning&&!b.back){b.x=x;b.y=y;b.timeOut=0;this.returnBlade(b,0);break}
     if(b.bounce>0){
+     if(b.w===86){b.s=Math.min(1140,b.s*1.22);b.ignore=[];this.ring(b,b.color,26,.18)}
      if(b.w===39){b.ignore=[];this.ring(b,b.color,48,.26)}
      if(b.w===18){b.dmg*=1.18;b.ignore=[]}
      b.bounce--;b.a=b.x<L||b.x>R||this.collision(b.x,y,b.r)?Math.PI-b.a:-b.a;
@@ -459,7 +482,7 @@ class Run extends Constellation{
  searchWall(b){
   let r=this.room;
   for(let d in r.links){
-   let [x,y]=DOORS[d];if(!this.visible(d)&&Math.hypot(x-b.x,y-b.y)<48){r.revealed=true;this.message('发现密室');this.sound('reward');this.notify('room')}
+   let [x,y]=DOORS[d];if(!this.visible(d)&&Math.hypot(x-b.x,y-b.y)<48){r.revealed=true;this.message('发现密室');this.sound('reward');this.notify('room');this.save()}
   }
  }
  reflect(o,r,a=null){
@@ -540,6 +563,7 @@ class Run extends Constellation{
   const third=g.fired%3===0;
   let crit=w.id===0&&g.fired%6===0||p.evade>0||k.opening&&(w.mag?(g.fired===1||g.fired%6===0):third),a=p.a;
   p.wait=w.delay/(this.buffs.wind>0?1.4:1)/(k.haste?1.22:1)/(w.id===3?1+Math.min(.45,p.chain*.5):1);
+  if(w.id===98&&this.buffs.caught>=this.time){p.wait*=.82;this.buffs.caught=0}
   this.frame.shot={id:w.id,a,crit,third,alt:!!g.alt,power,double:p.double>0,assisted:this.frame.assisted};
   if(sites)this.frame.shot.sites=sites;
   this.shoot(p,a,w.id,this.bonus,crit,false,third,!!g.alt,power);
@@ -807,7 +831,7 @@ class Run extends Constellation{
    p.dash=Math.max(0,p.dash-dt);this.movePlayer(Math.cos(p.dashA)*stride,Math.sin(p.dashA)*stride);
    this.sparks(p,'#9cfaff',2,72);if(k.parry)this.reflect(p,72)
   }else if(moving){
-   let speed=(this.exploring?(this.inPassage>=0?394:314):226)*(k.speed?1.22:1)*(this.hero===4?1.1:1)*dt*amount,x=p.x,y=p.y;
+   let speed=(this.exploring?(this.inPassage>=0?394:314):226)*(k.speed?1.22:1)*(this.hero===4?1.1:1)*(p.mire>0?.72:1)*dt*amount,x=p.x,y=p.y;
    this.movePlayer(Math.cos(a)*speed,Math.sin(a)*speed);
    p.walk+=Math.hypot(p.x-x,p.y-y)*.077
   }else p.walk=0;
@@ -837,12 +861,8 @@ class Run extends Constellation{
   if(this.exploring)input=this.steering(input,dt);
   this.playerTick(dt,input);
   this.tickEchoes(dt);Stances.tick(this,dt);this.tickAbilities(dt);this.tickHazards(dt);
-  if(!this.room.clear&&this.floor===1&&this.room.kind!=='boss'&&this.room.depth>=2&&this.step%363===0){
-   const count=this.room.depth>=4?3:2;
-   for(let i=0;i<count;i++)this.bomb(this.p.x+(i===0?0:(i===1?102:-102)),this.p.y,50,1.3+i*.17)
-  }
+  Terrain.tick(this,dt);
   if(this.hard&&!this.room.clear&&this.room.kind==='boss'&&this.step%391===0&&this.boss&&!this.boss.shielded)this.hostileCross(this.p.x,this.p.y,this.step%782?Math.PI/4:0,1.35);
-  if(!this.room.clear&&this.floor===2&&this.room.kind!=='boss'&&this.room.depth>=2&&this.step%482===0)this.hostileCross(this.p.x,this.p.y,this.step%964?0:Math.PI/4,1.28);
   for(let b of this.bullets.slice()){if(this.busy)return;if(b.life>0&&(!this.blades.length||!this.intercept(b)))this.tickBullet(b,dt)}
   this.bullets=this.bullets.filter(b=>b.life>0);
   const r=this.room;

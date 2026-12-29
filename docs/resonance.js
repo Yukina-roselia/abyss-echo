@@ -4,7 +4,8 @@
 const Sound=(()=>{
  let audition='',ctx,music,fxBus,master,limiter,bank,want='',active=null,paused=false,low=false;
  const pending=new Set(),meta={},encoded={},played={},loaded=new Map(),errors=[];
- const soundtrack={camp:'炉边晚风',moss:'苔庭来信',forge:'铜心沸点',astral:'群星航线',boss:'裂隙之王'};
+ const soundtrack={camp:'炉边晚风',moss:'苔庭来信',marsh:'浮萤夜话',forge:'铜心沸点',foundry:'发条纪元',astral:'群星航线',mirror:'镜中余月',boss:'裂隙之王'};
+ const fieldTunes=['moss','marsh','forge','foundry','astral','mirror'];
  const levels={music:42,fx:76};
  const voices={
   // Sample, rate, gain, delay, max length. Transients precede their tails.
@@ -56,6 +57,12 @@ const Sound=(()=>{
   echo:[['void',1.93,.51],['bells',1.38,.23,.09,.8]],coin:[['coins',2.05,.24,0,.24]],
   ascend:[['chest',1.63,.36],['bells',1.19,.5,.103,1.46]],reward:[['crystal',.98,.58],['coins',1.49,.26,.07,.32]],
   win:[['sword',.84,.32],['crystal',1.23,.39,.09]],room:[['wood',.78,.32],['void',2.05,.19,.01,.45]],
+  gateOpen:[['lever',.56,.26,.18],['wisp',.85,.29,.29,.84]],
+  gateTune:[['crystal',.88,.45],['orb',.72,.26,.035,.42]],
+  gateIn:[['void',.69,.59,0,.95],['wind',.68,.49,.12,.69],['rift',.95,.4,.24,.53]],
+  gateOut0:[['wood',.91,.37],['wisp',1.05,.42,.08,.68]],
+  gateOut1:[['thump',.75,.38],['great',.98,.27],['wind',1.22,.34,.13,.64]],
+  gateOut2:[['orb',.88,.32],['bells',.82,.37,.07,.96],['wisp',1.55,.28,.11,.72]],
   unlockBox:[['chest',1.1,.62],['coins',1.24,.42,.15,.76]],pickup:[['lever',1.87,.34,0,.23],['crystal',1.36,.55,.048]],
   focus:[['wisp',2.59,.33,0,.47],['crystal',1.07,.54,.16]],mote:[['crystal',2.2,.24,0,.16]],
   depleted:[['click',.74,.5],['orb',.74,.37,.019]],spark:[['orb',1.87,.36]],
@@ -79,6 +86,74 @@ const Sound=(()=>{
   ravens:[['blade',.79,.44],['wisp',1.74,.29,.032,.41]],goldblade:[['sword',.95,.58],['blade',1.56,.43,.117]],
   compass:[['lever',1.62,.42],['crystal',1.73,.39,.06],['orb',.81,.44,.16]],
   locomotive:[['cannon',.86,.65],['lever',.59,.46,.044],['great',.88,.35,.16],['drum',.83,.4,.35]],
+  // Workshop tools. Contact, charge release and finishing blows have their
+  // own cues, so leave room for them in the dry swing. The rake, top and
+  // chain have a quieter second transient at their reversal.
+  strike70:[['thump',1.25,.47],['sword',.79,.33,.014,.28],['bells',.69,.16,.028,.27]],
+  strike71:[['wood',1.61,.3,0,.077],['click',.86,.35,.033],['click',1.09,.28,.066],['nick',1.44,.34,.099,.12]],
+  strike72:[['wood',.92,.27,0,.18],['lever',1.28,.28,.018,.18],['tear',.83,.33,.175,.23]],
+  strike73:[['whip',1.14,.28],['orb',1.18,.36,.044,.27],['wind',.7,.29,.295,.25],['nick',1.28,.21,.49,.08]],
+  strike74:[['lever',1.61,.29,0,.26],['beam',.84,.19,0,.26],['laser',1.26,.14,.11,.18]],
+  strike75:[['lever',.79,.38,0,.27],['coins',.72,.28,.018,.25],['lever',1.42,.29,.315,.19]],
+  strike76:[['wood',1.08,.31,0,.19],['wind',.69,.37,.017,.24],['glass',1.4,.16,.13,.14]],
+  strike77:[['blade',.9,.27,0,.17],['punch',1.53,.29,.014,.14],['whip',1.28,.27,.132,.14]],
+  strike78:[['drum',.65,.41],['bells',.63,.46,.009,.69],['sword',.57,.18,.031,.4]],
+  strike79:[['click',.7,.32],['click',.85,.3,.096],['blade',.66,.26,.128,.25],['smash',.84,.2,.209,.26]],
+  strike80:[['tear',.86,.32,0,.26],['drum',1.84,.32,.012,.12],['wood',1.56,.23,.164,.32]],
+  strike81:[['chest',1.65,.34],['wisp',1.62,.26,.019,.48],['bells',1.23,.32,.115,.55],['blade',.95,.19,.21,.26]],
+  // Pneumatic darts, ricochets, liquids and early mechanical launchers.
+  cast82:[['wind',1.4,.28,0,.155],['orb',1.84,.24,0,.088],['orb',1.99,.25,.052,.09],['orb',2.45,.28,.106,.101]],
+  cast83:[['whip',.82,.34],['wood',1.14,.31,.027,.18],['drum',1.72,.23,.23,.16]],
+  cast84:[['wood',1.85,.26,0,.14],['whip',1.08,.33,.015],['wind',1.14,.28,.063]],
+  cast85:[['glass',.85,.25,0,.23],['orb',.78,.36,.018,.31],['tear',1.23,.22,.116,.19]],
+  cast86:[['wood',1.78,.28,0,.15],['nick',.87,.42,.021],['click',1.26,.24,.105]],
+  cast87:[['orb',.68,.33,0,.31],['lever',1.12,.25,.055,.19],['wisp',1.82,.21,.124,.34]],
+  cast88:[['orb',1.6,.32,0,.108],['tear',1.79,.22,.023,.115]],
+  cast89:[['thump',.9,.42],['wind',.77,.38,.029],['break',1.37,.21,.215,.17]],
+  cast90:[['orb',1.58,.35,0,.184],['orb',1.09,.29,.049,.21],['glass',.72,.17,.102,.16]],
+  cast91:[['punch',1.71,.39,0,.14],['laser',.78,.19,.01,.143],['click',1.3,.18,.082]],
+  cast92:[['lever',.73,.37,0,.28],['sword',.69,.28,.035,.3],['wind',1.42,.31,.076]],
+  cast93:[['bang',.82,.4],['great',1.76,.41,.01,.44],['beam',1.36,.17,.076,.32]],
+  // Camera shutter, planted traps, clockwork and charged ranged weapons.
+  cast94:[['click',.58,.48],['lever',1.7,.31,.019,.133],['click',1.38,.32,.105],['crystal',1.24,.24,.129,.154]],
+  cast95:[['wood',.79,.36,0,.21],['break',1.69,.23,.079,.21],['nick',1.14,.23,.19]],
+  cast96:[['lever',1.49,.34,0,.23],['click',.83,.34,.109],['click',.68,.33,.194],['drum',1.45,.25,.207]],
+  cast97:[['tear',1.76,.32,0,.144],['nick',1.42,.25,.038],['laser',1.1,.17,.056,.129]],
+  cast98:[['blade',1.02,.32],['wind',.82,.36,.054],['wind',1.38,.32,.282]],
+  cast99:[['thump',1.45,.4],['whip',.91,.32,.022],['rift',1.42,.19,.095,.26]],
+  cast100:[['punch',.8,.39],['wood',1.1,.23,.031,.24],['boom',1.35,.2,.085,.47]],
+  cast101:[['sword',1.09,.33,0,.21],['rift',1.28,.23,.021,.263],['beam',.64,.15,.079,.21]],
+  cast102:[['orb',2.12,.29,0,.121],['glass',1.1,.21,.027,.127]],
+  cast102b:[['tear',.71,.37,0,.31],['orb',.82,.32,.047,.32],['smash',1.32,.22,.14,.21]],
+  cast103:[['wind',.71,.43],['wind',1.24,.31,.137],['chest',1.46,.27,.208,.27]],
+  cast104:[['whip',1.31,.25],['orb',1.28,.19,.01,.19],['beam',1.53,.19,.026,.26],['crystal',1.07,.25,.124,.25]],
+  cast105:[['lever',.88,.36,0,.22],['lever',1.47,.28,.137,.24],['nick',.69,.24,.282,.137]],
+  cast106:[['tear',.92,.33,0,.213],['growl',1.38,.2,.03,.36],['bells',.86,.25,.137,.41]],
+  cast107:[['glass',.7,.3,0,.31],['orb',1.01,.26,.026],['crystal',.83,.27,.16,.32]],
+  cast108:[['nick',1.12,.37],['orb',1.98,.26,.021,.118],['orb',1.98,.23,.176,.118],['great',1.28,.38,.21,.42]],
+  cast109:[['laser',1.07,.21,0,.17],['orb',1.66,.28,.02,.152],['glass',1.46,.14,.038,.12]],
+  cast109b:[['punch',.93,.38],['rift',.91,.24,.01,.33],['beam',1.22,.2,.138,.265]],
+  // Heavy and legendary gear. Keep tails quiet enough for attack warnings.
+  cast110:[['wind',.81,.38],['growl',.96,.2,.046,.54],['whip',.8,.31,.145]],
+  cast111:[['orb',.94,.32,0,.22],['wisp',1.51,.26,.031,.34],['orb',1.15,.29,.195,.22]],
+  cast112:[['blade',1.15,.28,0,.2],['wisp',1.26,.34,.038,.52],['coins',.91,.28,.129,.29]],
+  cast113:[['bang',.96,.37,0,.183],['wood',1.29,.21,.014,.155],['boom',1.87,.16,.033,.2]],
+  cast114:[['orb',1.29,.33,0,.22],['wind',.79,.28,.027],['orb',.86,.29,.122,.25]],
+  cast114b:[['wind',.64,.4],['smash',.72,.28,.045,.38],['tear',.97,.27,.289,.31]],
+  cast115:[['void',1.36,.48,0,.59],['orb',.69,.3,0,.33],['rift',.81,.21,.24,.39]],
+  cast116:[['chest',1.04,.43],['growl',2.03,.21,.058,.24],['wisp',1.97,.24,.143,.33],['nick',1.65,.25,.354]],
+  cast117:[['beam',.89,.21,0,.46],['crystal',.94,.28,.061],['bells',1.47,.34,.124,.56]],
+  cast118:[['thump',.77,.36],['drum',.87,.31,.116],['break',.74,.25,.225,.34],['cannon',1.48,.18,.233,.48]],
+  cast118b:[['great',.85,.56,0,.58],['wind',.68,.36,.037],['wind',.91,.31,.126],['smash',.68,.3,.265,.33]],
+  cast119:[['sword',.75,.31,0,.29],['whip',.87,.32,.027],['orb',1.4,.28,.087],['bells',1.15,.36,.17,.62]],
+  // All six traps use the same short double warning before distinct impacts.
+  trapWarn:[['orb',1.9,.31,0,.112],['orb',1.9,.27,.134,.107],['click',.92,.18,.134]],
+  trap0:[['lever',1.5,.28,0,.13],['sword',1.09,.28,.03,.182]],
+  trap1:[['orb',.74,.26,0,.224],['wind',1.37,.28,.066,.15]],
+  trap2:[['boom',1.58,.19,0,.28],['tear',1.06,.26,.025,.246]],
+  trap3:[['thump',.76,.35],['smash',.93,.24,.013,.235]],
+  trap4:[['glass',.84,.26,0,.24],['nick',1.17,.23,.057,.145]],
+  trap5:[['beam',1.35,.21,0,.25],['rift',1.72,.17,.051,.174]],
   // Each pair shares one timbre with the passive so it reads as one character.
   skill0:[['lever',1.36,.66],['lever',1.73,.61,.103],['sword',.88,.44,.23]],
   skill1:[['drum',.68,.68],['lever',.67,.62,.11],['bells',1.49,.4,.28,.95]],
@@ -116,7 +191,7 @@ const Sound=(()=>{
   if(loaded.has(k)||pending.has(k))return;
   if(!encoded[k]){
    const s=document.createElement('script');
-   pending.add(k);s.src='score-'+k+'.js?v=2.4';s.async=true;
+   pending.add(k);s.src='score-'+k+'.js?v=2.5';s.async=true;
    s.onerror=()=>fail(k);s.onload=()=>{pending.delete(k);if(encoded[k])decode(k);s.remove()};
    document.head.append(s);return
   }
@@ -143,6 +218,7 @@ const Sound=(()=>{
   ramp(music.gain,levels.music*.009*(paused?.47:1),.23);ramp(fxBus.gain,levels.fx*.011)
  }
  function zone(){
+  if(run?.warp)return run.rooms[run.warp.id]?.kind==='camp'?'camp':fieldTunes[run.warp.biome??run.warp.to*2];
   if(run?.mode==='music'&&soundtrack[audition])return audition;
   if(!run||run.room.kind==='camp'||run.practice||screen==='home'||screen==='win'||screen==='dead')return 'camp';
   const p=run.inPassage;
@@ -151,10 +227,10 @@ const Sound=(()=>{
    if(dist(run.p,{x,y})>BRIDGE*.48){
     if(next.kind==='boss'&&!next.clear)return 'boss';
     if(next.kind==='camp')return 'camp';
-    return ['moss','forge','astral'][next.floor]
+    return fieldTunes[terrain(next)]
    }
   }
-  return run.room.kind==='boss'&&!run.room.clear?'boss':['moss','forge','astral'][run.floor]
+  return run.room.kind==='boss'&&!run.room.clear?'boss':fieldTunes[terrain(run.room)]
  }
  function change(name){
   if(!ctx||!audioOn||document.hidden||active?.name===name||!levels.music)return;
@@ -198,7 +274,8 @@ const Sound=(()=>{
  function fx(name){
   if(!ctx||!bank||!audioOn||document.hidden||!levels.fx)return;
   const t=ctx.currentTime;
-  const limit=({confirm:.07,foe:.104,kill:.068,boom:.104,edge:.081,warn:.16,beam:.122,slam:.13,combo:.35,mote:.17,critical:.091,box:.1})[name]||.043;
+  if(name==='gateOut')name+=run?.floor??0;
+  const limit=({confirm:.07,foe:.104,kill:.068,boom:.104,edge:.081,warn:.16,beam:.122,slam:.13,combo:.35,mote:.17,critical:.091,box:.1,trapWarn:.31})[name]||(name.startsWith('trap')?.14:.043);
   if(played[name]!=null&&t-played[name]<limit)return;
   played[name]=t;
   const arr=voices[name];if(!arr)return;
@@ -207,7 +284,7 @@ const Sound=(()=>{
    let n=music.gain,normal=levels.music*.009*(paused?.47:1);
    ramp(n,normal*.46,.045);n.linearRampToValueAtTime(normal,t+.55)
   }
-  if(activeCount>32&&!featured)return;
+  if(activeCount>32&&!featured&&name!=='trapWarn')return;
   const rand=.969+Math.random()*.061;
   for(const [k,rate,amp,at=0,dur=5] of arr){
    const [pos,len]=meta.fx[k],s=ctx.createBufferSource(),g=bus(fxBus,amp);

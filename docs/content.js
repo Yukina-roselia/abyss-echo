@@ -71,7 +71,7 @@ function talentPath(key){
 const TALENTS=[
  ['power','强力打击','攻击伤害提高 28%。','blade'],
  ['haste','高速扳机','攻击速度提高 22%。','haste'],
- ['twin','多重射击','额外发射两枚侧弹，各造成 33% 伤害。','twin'],
+ ['twin','多重射击','追加两枚侧弹，各造成 24%～33% 伤害。天陨星图改为增伤 27%。','twin'],
  ['split','星屑分裂','弹丸第一次命中时分裂出两枚碎片。','split'],
  ['bounce','折射弹道','普通弹丸撞墙后可反弹两次。','bounce'],
  ['pierce','穿甲','普通弹丸可额外穿透 2 名敌人。','pierce'],
@@ -152,7 +152,7 @@ const L=CX-ROOM_W/2,R=CX+ROOM_W/2,T=CY-ROOM_H/2,B=CY+ROOM_H/2;
 const DOORS=[[R,CY],[CX,B],[L,CY],[CX,T]];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x),TAU=Math.PI*2;
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function shuffle(a,rng=Math.random){a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function seeded(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 // Layout coordinates are anchored at the room centre. Uppercase are solid pillars.
 const LAYOUTS=[
@@ -215,11 +215,11 @@ function joinRooms(a,b){
  if(d<0||a.links[d]!=null||b.links[(d+2)%4]!=null)throw Error('Invalid passage');
  a.links[d]=b.id;b.links[(d+2)%4]=a.id
 }
-function dungeon(first=planFloor(0),base=0){
+function dungeon(first=planFloor(0),base=0,rng=Math.random){
  const rooms=[];
  let dx=0,dy=0,prior=null;
  for(let f=base;f<THEMES.length;f++){
-  const list=f===base?first:planFloor(f),offset=rooms.length;
+  const list=f===base?first:planFloor(f,rng),offset=rooms.length;
   for(let r of list){
    r.floor=f;r.id+=offset;r.x+=dx;r.y+=dy;
    for(const k in r.links)r.links[k]+=offset;
@@ -240,7 +240,7 @@ function migrateMap(saved){
   }
   saved.entry=flip(saved.entry)
  }
- saved.rooms=dungeon(first,saved.floor)
+ saved.rooms=dungeon(first,saved.floor,seeded(first[0].seed^0xe907))
 }
 function roomBlocks(r){
  if(!['fight','elite','trial'].includes(r.kind))return [];
@@ -259,53 +259,71 @@ function roomBlocks(r){
   const wings=[[[12,-5],[-12,5]],[[11,4],[-11,4],[0,-5]],[[11,0],[-11,0],[5,-5],[-5,5]],[[10,4],[10,-4],[-10,4],[-10,-4]]];
   for(const [i,j] of wings[motif(r)]){
    const x=CX+i*39*mx,y=CY+j*44*my;
+   if((r.keeper||r.depth%3===0)&&Math.abs(y-CY)<88&&Math.min(Math.abs(x-(R-108)),Math.abs(x-L-108))<90)continue;
    if(result.every(o=>Math.hypot(x-o.x,y-o.y)>101)&&DOORS.every(([u,v])=>Math.hypot(x-u,y-v)>105))result.push({x,y,w:24,h:20,box:false,hp:Infinity,obelisk:true})
   }
  }
  return result
 }
-function planFloor(floor){
- const rooms=[],fy=pick([-1,1]),order=shuffle(LAYOUTS.slice(1));
- function add(x,y,kind,depth,...parents){
-  let room={id:rooms.length,x,y:fy*y,kind,depth,floor,wide:true,links:{},seed:Math.floor(Math.random()*4294967296),clear:false,visited:false,layout:depth===0&&!floor?LAYOUTS[0]:order.pop()};
-  if(kind==='boss')room.bossId=bossFor(room);
-  for(let r of parents)joinRooms(r,room);
-  rooms.push(room);return room
+// Terrain ids are stable across a checkpoint. Map sections, rather than
+// world-space gaps, partition each region into three short encounters.
+const BIOMES=['苔藓遗迹','荧菌湿地','熔岩矿洞','锈铁铸城','星海圣殿','镜月虚空'];
+const TRAPS=['机关地刺','孢子喷泉','岩浆喷口','锻造重锤','霜晶冰锥','镜隙光线'];
+const TRAP_HELP=['踏板亮起就离开，地刺也会扎伤追兵。','避开鼓起的菌环，孢子会减速。','熔缝变亮后会喷发，离开橙色圆圈。','红灯沿轨亮起时，横向离开锤印。','冰锥将落在雪花标记处，保持移动。','光线会依次扫过两列，提前穿过虚线。'];
+const sector=r=>(r.floor||0)*3+(r.stage||0);
+const chapter=r=>(1+(r.floor||0))+'-'+(1+(r.stage||0));
+const terrain=r=>r.biome??(r.floor||0)*2;
+const regionName=r=>r.kind==='camp'?'余火营地':BIOMES[terrain(r)];
+const isThreshold=(a,b)=>!!a&&!!b&&sector(a)!==sector(b);
+function planFloor(floor,rng=Math.random){
+ const rooms=[],order=shuffle(LAYOUTS.slice(1),rng);
+ let x=0,y=0;
+ // Room ids stay compatible with the previous saves. Each section keeps a
+ // main path of three rooms plus two or three optional rooms. No side route
+ // may connect around a guardian or skip a gate.
+ for(let stage=0;stage<3;stage++){
+  const side=rng()<.5?-1:1,bend=rng()<.52,biome=floor*2+(stage===2?Math.floor(rng()*2):stage);
+  const add=(id,dx,dy,kind,depth,...neighbours)=>{
+   const r={id,floor,stage,biome,x:x+dx,y:y+dy*side,kind,depth,links:{},wide:true,
+    seed:Math.floor(rng()*4294967296),layout:depth===0&&!floor?LAYOUTS[0]:order.pop()||LAYOUTS[1],clear:false,visited:false};
+   if(kind==='boss')r.bossId=bossFor(r);
+   rooms[id]=r;for(let n of neighbours)joinRooms(n,r);return r
+  };
+  const i=stage*3,first=add(i,0,0,'fight',i);
+  if(stage)joinRooms(rooms[i-1],first);
+  const mid=add(i+1,1,0,'fight',i+1,first);
+  const last=add(i+2,bend?1:2,bend?1:0,stage===2?'boss':'elite',i+2,mid);
+  last.keeper=true;
+  const flank=add(9+stage,0,-1,['chest','event','shop'][stage],i+1,first);
+  const extra=add([13,12,14][stage],1,-1,['secret','shop','forge'][stage],i+1,mid);
+  if(stage!==0&&rng()<.75)joinRooms(flank,extra);
+  if(stage===1)add(15,0,1,'trial',i+2,first);
+  if(!stage&&!floor)add(16,-1,0,'camp',0,first);
+  x=last.x+1;y=last.y
  }
- const start=add(0,0,'fight',0),split=Math.random()<.5,extras=shuffle(['shop','event','chest']);
- // The terraced approach leads to a late forge; the flooded gallery loops
- // through the centre. All patterns retain a western entrance and eastern exit.
- const pattern=Math.floor(Math.random()*3);
- if(pattern===1){
-  const a=add(1,0,'fight',1,start),b=add(2,0,split?'elite':'fight',2,a),c=add(1,1,split?'fight':'elite',2,a);
-  const d=add(2,1,'fight',3,b,c),e=add(3,1,'fight',4,d),f=add(3,0,'fight',5,e),g=add(4,0,'fight',6,f);
-  add(5,0,'boss',7,g);
-  add(0,1,extras[0],1,start,c);
-  const z=add(1,-1,extras[1],2,a);add(3,2,extras[2],4,e);
-  add(4,1,'shop',6,e,g);add(2,2,'secret',3,d);
-  add(2,-1,'forge',3,z,b);add(4,-1,'trial',6,g)
- }else if(pattern===2){
-  const a=add(0,1,'fight',1,start),b=add(1,1,split?'elite':'fight',2,a),c=add(0,2,split?'fight':'elite',2,a);
-  const d=add(1,2,'fight',3,b,c),e=add(2,2,'fight',4,d),f=add(3,2,'fight',5,e),g=add(4,2,'fight',6,f);
-  add(5,2,'boss',7,g);
-  add(1,0,extras[0],1,start,b);add(2,1,extras[1],3,b,e);add(3,3,extras[2],5,f);
-  const shop=add(4,1,'shop',6,g);
-  add(1,3,'secret',3,d);add(3,1,'forge',5,f,shop);add(2,3,'trial',4,e)
- }else{
- const a=add(1,0,'fight',1,start);
- const b=add(1,-1,split?'elite':'fight',2,a),c=add(2,0,split?'fight':'elite',2,a);
- const d=add(2,-1,'fight',3,b,c),e=add(3,-1,'fight',4,d);
- const v=pick([-1,1]),bend=Math.random()<.5,f=add(bend?3:4,bend?-1+v:-1,'fight',5,e),g=add(4,-1+v,'fight',6,f);
- add(5,-1+v,'boss',7,g);
- add(0,-1,extras[0],1,b,start);
- const left=Math.random()<.5;
- add(left?1:2,1,extras[1],2,left?a:c);
- add(3,-1-v,extras[2],4,e);
- if(bend)add(4,-1,'shop',6,e,g);else add(5,-1,'shop',6,f);
- add(2,-2,'secret',3,d);
- add(left?2:1,1,'forge',2,left?c:a,rooms[10]);
- add(1,-2,'trial',3,b);
- }
- if(!floor)add(-1,0,'camp',0,start);
  return rooms
+}
+function checkpointCopy(saved){
+ const copy=JSON.parse(JSON.stringify(saved));
+ if(copy.rooms[0].floor==null)migrateMap(copy);
+ updateChapters(copy);
+ return copy
+}
+// Existing 2.x runs keep every room's contents, combat flags, equipment,
+// boss roll and local pickup coordinates. Replace only the corridor graph.
+function updateChapters(saved){
+ const old=saved.rooms;
+ if(old.length!==49||old.some(r=>r.stage!=null)||old[16]?.kind!=='camp')return;
+ // Reopening an unaccepted legacy save must preview the same gates and biomes.
+ const rng=seeded(old[0].seed^0x2509),fresh=dungeon(planFloor(0,rng),0,rng);
+ if(!fresh.every((q,i)=>q.kind!=='boss'||old[i]?.kind==='boss'))return;
+ const known=old.filter(r=>r.kind==='secret'&&Object.values(r.links).some(i=>old[i]?.revealed));
+ for(const q of fresh){
+  const r=old[q.id];
+  Object.assign(r,{x:q.x,y:q.y,links:q.links,stage:q.stage,biome:q.biome,depth:q.depth,keeper:q.keeper});
+  if(q.id!==saved.index&&!r.visited&&!r.clear&&['fight','elite'].includes(r.kind))r.kind=q.kind
+ }
+ for(const r of old)if(r.revealed)delete r.revealed;
+ for(const r of known)for(const i of Object.values(r.links))old[i].revealed=true;
+ if(!old[saved.index].links.hasOwnProperty(saved.entry))saved.entry=-1
 }

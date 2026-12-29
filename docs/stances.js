@@ -10,8 +10,31 @@ const Stances=(()=>{
  };
  for(const id of [1,6,14,17,22,27])GUNS[id].color=BLADES[id].color;
  const autoReach=id=>reaches[id]??BLADES[id]?.reach??0;
+ // Snap a placed weapon to depth, never sideways. Stop at the first pillar;
+ // the delay on the anchor and sundial is intentional, not a homing attack.
+ function socket(r,o,a,min,max,half){
+  const dx=Math.cos(a),dy=Math.sin(a);
+  let depth=max;
+  for(const e of r.enemies){
+   if(e.hp<=0||e.shielded)continue;
+   const x=e.x-o.x,y=e.y-o.y,d=x*dx+y*dy;
+   if(d<=0||d>=depth||Math.abs(x*dy-y*dx)>half+e.r||!r.sight(o,e))continue;
+   depth=Math.max(min,d)
+  }
+  depth=Math.min(depth,(dx>0?R-o.x:o.x-L)/Math.max(1e-7,Math.abs(dx)),(dy>0?B-o.y:o.y-T)/Math.max(1e-7,Math.abs(dy)));
+  const point=d=>({x:o.x+dx*d,y:o.y+dy*d});
+  if(r.blocks.length&&!r.sight(o,point(depth),3)){
+   let lo=0,hi=depth;
+   for(let n=0;n<8;n++){
+    const mid=(lo+hi)/2;
+    if(r.sight(o,point(mid),3))lo=mid;else hi=mid
+   }
+   depth=lo
+  }
+  return Math.max(0,depth)
+ }
  // Charge previews consume the same world-space lengths as the live parts.
- function preview(r,id,u){
+ function preview(r,id,u,o=r.p,a=o.a){
   const z=r.area;
   if(id===6)return {reach:(96+19*u)*z,half:1.27,turns:1+Math.floor(u*2.02)};
   if(id===22){
@@ -19,12 +42,19 @@ const Stances=(()=>{
    return {reach:(63+32*u)*z,radius,wave:radius*1.38}
   }
   if(id===45)return {reach:(73+83*u)*z,radius:(23+17*u)*z,center:132*z,boom:u>=.99?109*z:0}
+  if(id===74)return {reach:(86+79*u)*z,radius:(11+7*u)*z,teeth:2+Math.floor(u*3.02),boom:u>=.99?43*z:0};
+  if(id===78)return {reach:(105+97*u)*z,shell:55*z,rings:1+Math.floor(u*2.02)};
+  if(id===81){
+   const reach=socket(r,o,a,55*z,(86+48*u)*z,26*z);
+   return {reach,radius:(58+28*u)*z,buds:3+Math.floor(u*3.02),boom:u>=.99?86*z:0}
+  }
  }
  // Gate hands-free attacks on the actual first strike. A weapon-independent
  // bonus made the short spinning blade start a full draw well out of reach.
  // Never count a late shockwave or the player's forward step as guaranteed.
  function autoRange(r){
   const {id,charge}=r.weapon;
+  if(id===81)return autoReach(id)*r.area;
   if(charge){
    const q=preview(r,id,1);
    if(q)return q.reach+(q.radius||0)
@@ -70,7 +100,7 @@ const Stances=(()=>{
  function contains(r,s,q,extra){
   // Launched swords can still intercept at their old position after the
   // wielder dashes in the opposite direction.
-  if(s.id!==67&&(Math.abs(s.origin.x-q.x)>s.range+extra||Math.abs(s.origin.y-q.y)>s.range+extra))return false;
+  if(s.id!==67&&s.id!==73&&s.id!==75&&(Math.abs(s.origin.x-q.x)>s.range+extra||Math.abs(s.origin.y-q.y)>s.range+extra))return false;
   for(const part of s.parts)if(part.guard&&covers(part,q,extra))return visible(r,s,q,part);
   return false
  }
@@ -92,14 +122,26 @@ const Stances=(()=>{
    case 58:return .212;
    case 60:return .249;
    case 62:return .412;
-   case 67:return .516
+   case 67:return .516;
+   case 70:return .253;
+   case 71:return .239;
+   case 72:return .392;
+   case 73:return .584;
+   case 74:return .19+.205*power;
+   case 75:return .526;
+   case 76:return .431;
+   case 77:return third?.393:.281;
+   case 78:return .368+.116*Math.floor(power*2.02);
+   case 79:return .47;
+   case 80:return .574;
+   case 81:return .44+.23*power
   }
  }
  // A punch travels only part of its reach. Stop short of bodies and cover,
  // never move the live character for a replay or a bonus copy.
  function advance(r,s){
   if(s.echo||s.o!==r.p||s.power<.38||s.progress>.42||r.p.dash||r.room.clear||r.practice)return;
-  const target=39*s.power*Math.min(1,s.progress*3);
+  const target=(s.id===80?87:39)*s.power*Math.min(1,s.progress*3);
   const step=target-(s.travel||0);
   if(step<.01)return;
   const q=along(s.o,s.a,step);
@@ -133,6 +175,145 @@ const Stances=(()=>{
    const f=Math.min(1,age/.226),at=along(start,dir,f*184*area);
    line(s,'sword',at,along(at,dir,(66+Math.sin(f*pi)*25)*area),13,1,j);
    s.parts.at(-1).from=from
+  }
+ }
+ // These tools articulate in a basis aligned with the recorded heading.
+ // Part keys are damage beats, independent of the number of teeth or links.
+ function mechanism(r,s,t){
+  const {o,a,area:z,base,flip,progress:f,draw:q}=s;
+  const dx=Math.cos(a)*z,dy=Math.sin(a)*z;
+  const at=(x,y=0,p=o)=>({x:p.x+dx*x-dy*y,y:p.y+dy*x+dx*y});
+  const clamp01=x=>clamp(x,0,1),ease=x=>1-(1-clamp01(x))**3;
+  switch(s.id){
+   case 70:{
+    // A narrow front, not a parry aura. Keep the guard up on the way back.
+    const x=35+45*ease(f*3)*(1-clamp01((f-.5)*2)**2);
+    s.stage=Number(f>.44);
+    line(s,'lid',at(x,-42),at(x,42),22,1,0);
+    break
+   }
+   case 71:{
+    let last=o;
+    const reach=ease((f-.085)*2.1)*(1-clamp01((f-.67)/.33)**1.54);
+    s.stage=Number(f>.56);
+    for(let i=1;i<=4;i++){
+     const next=at(i*(9+31*reach),i%2?(1-reach)*34*flip:0);
+     // Only the unfolded brass end gets the bonus, never the folded grip.
+     line(s,i===4?'ruleEnd':'ruler',last,next,i===4?13:9,i===4&&reach>.53?1.40625:1,0);
+     last=next
+    }
+    break
+   }
+   case 72:{
+    s.stage=Number(f>=.45);
+    const x=32+114*(s.stage?1-ease((f-.45)/.61):ease(f/.45));
+    for(const y of [-36,-12,12,36]){
+     line(s,'rake',at(x-24,y),at(x,y),12,s.stage?.59:1,s.stage)
+    }
+    break
+   }
+   case 73:{
+    s.origin=base;
+    const fwd=ease(f/.405),back=clamp01((f-.585)/.395)**1.45;
+    const head=at(19+120*fwd,Math.sin(f*TAU)*13*flip,base);
+    head.x+=(o.x-head.x)*back;head.y+=(o.y-head.y)*back;
+    s.stage=f<.315?0:f<.618?1:2;
+    if(s.stage===2)s.origin=o;
+    disk(s,'spindle',head,s.stage===1?60:43);
+    break
+   }
+   case 74:{
+    const hits=q.teeth;
+    if(q.boom&&f>.742){
+     s.stage=hits;
+     line(s,'voltaic',o,along(o,a,q.reach),q.boom/z,1.86)
+    }else{
+     s.stage=Math.min(hits-1,Math.floor(f*(q.boom?1.36:1)*hits));
+     line(s,'auger',o,along(o,a,q.reach),q.radius/z)
+    }
+    break
+   }
+   case 75:{
+    const flight=ease(f/.275),back=clamp01((f-.59)/.41)**1.25;
+    const head=at(s.lock*flight/z,0,base);
+    head.x+=(o.x-head.x)*back;head.y+=(o.y-head.y)*back;
+    s.stage=f<.275?0:f<.59?1:2;
+    if(s.stage!==2)s.origin=base;
+    line(s,'chain',o,head,17,s.stage===2?.35:0,2,s.stage===2);
+    disk(s,'anchor',head,[25,55,34][s.stage],[0,1,.35][s.stage],s.stage===2?2:1);
+    break
+   }
+   case 76:{
+    s.stage=Number(f>.43);
+    if(!s.stage){
+     const x=34+105*ease(f/.43);
+     line(s,'plow',at(x,-45),at(x,45),16)
+    }else{
+     s.origin=base;
+     const x=49+116*ease((f-.43)/.57);
+     for(let j=-2;j<=2;j++){
+      const edge=x-j*j*6;
+      line(s,'snow',at(edge-24,j*27,base),at(edge,j*27,base),18,.89)
+     }
+    }
+    break
+   }
+   case 77:{
+    s.stage=t<.135?0:s.third&&t>=.269?2:1;
+    const u=clamp01((t-s.stage*.134)/.13),spread=56-79*ease(u);
+    const sign=flip*(s.stage===1?-1:1);
+    for(const side of s.stage===2?[-1,1]:[sign]){
+     const origin=at(15,side*17),end=at(81+40*Math.sin(u*2.8),side*spread);
+     line(s,s.stage===2?'scissor':'tonfa',origin,end,17,s.stage===2?.6:1)
+    }
+    break
+   }
+   case 78:{
+    s.origin=base;s.stage=0;
+    if(t<.188)disk(s,'bell',base,q.shell/z,0,0);
+    for(let j=0;j<q.rings;j++){
+     const age=(t-.071-j*.116)/.274;
+     if(age<0||age>1)continue;
+     const radius=26+(q.reach/z-26)*age;
+     s.stage=j+1;
+     disk(s,'resonate',base,radius,1,j+1,true,Math.max(0,radius-36))
+    }
+    break
+   }
+   case 79:{
+    s.origin=base;
+    s.stage=Number(f>.45);
+    const p=along(base,a,s.lock);
+    line(s,s.stage?'fall':'sundial',at(0,-62,p),at(0,62,p),38,s.stage,1,!!s.stage&&f<.78);
+    break
+   }
+   case 80:{
+    advance(r,s);
+    s.origin=base;
+    const x=ease(f/.35);
+    s.stage=Number(f>.35);
+    if(!s.stage)line(s,'skate',at(10,0,base),at(38+105*x,flip*8,base),25);
+    else line(s,'cinders',at(8,0,base),at(143,flip*8,base),29,.6,1,false);
+    break
+   }
+   case 81:{
+    s.origin=base;
+    const p=along(base,a,q.reach),buds=q.buds,bloom=ease(f/.25);
+    s.stage=0;
+    for(let j=0;j<buds;j++){
+     const close=clamp01((f-.205-.076*j)/.19),thrust=ease(close);
+     const b=a+TAU*j/buds+flip*(.47-.47*thrust);
+     const near=q.radius*(.73*bloom-.84*thrust);
+     const tip=q.radius*(.39+.61*bloom-.31*thrust);
+     if(close>0)s.stage=j+1;
+     line(s,'petal',along(p,b,near),along(p,b,tip),14,close>0?1:0,j)
+    }
+    if(q.boom&&f>=.82){
+     s.stage=buds+1;
+     disk(s,'lotus',p,q.boom/z,1.8,buds,false)
+    }
+    break
+   }
   }
  }
  // Build this frame's paths. key is the hit group: three tines share one
@@ -250,7 +431,8 @@ const Stances=(()=>{
      disk(s,'pulse',base,radius,.38,1,true,Math.max(0,radius-35))
     }
     break;
-   case 67:formation(r,s,t);break
+   case 67:formation(r,s,t);break;
+   default:if(id>=70&&id<=81)mechanism(r,s,t)
   }
   if(s.o.swing===s.swing&&s.swing)s.swing.stage=s.stage
  }
@@ -270,7 +452,7 @@ const Stances=(()=>{
   const b={x:origin.x,y:origin.y,a:dir,dmg:d,w:s.id,echo:s.echo,crit:s.crit,
    color:s.color,stance:true,fragment:true,blade:true};
   r.proc(e,b);
-  const heavy=s.third||s.id===22||s.id===45;
+  const heavy=s.third||s.id===22||s.id===45||s.id===75||s.id===79;
   if(!s.echo&&!s.contact){
    s.contact=true;r.mana(4);r.sound(heavy?'cleave':'edge');r.impactPause(heavy?.047:.025)
   }
@@ -295,7 +477,36 @@ const Stances=(()=>{
      s.lightning=true;r.link({x:e.x+17,y:e.y-142},e,s.color,'laser');
      r.damage(e,s.damage*.42,false,b);r.chain(e,s.damage*.5)
     }
-    break
+    break;
+   case 'lid':push=346;break;
+   case 'ruleEnd':if(part.scale>1)r.sparks(e,s.color,6,132);break;
+   case 'rake':case 'chain':case 'anchor':
+    push=(s.id===72?s.stage===1:s.stage===2)?51-clamp((dist(e,s.o)-56)*8,0,s.id===72?558:870):42;
+    break;
+   case 'spindle':case 'auger':case 'tonfa':case 'petal':
+    push=0;break;
+   case 'voltaic':
+    push=230;
+    if(!s.linked){
+     s.linked=true;
+     // Arc only once per drill, even when several bodies touch the bit.
+     const target=r.nearest(e,178,e,true);
+     if(target){r.link(e,target,s.color);r.damage(target,d*.66,false,b)}
+    }
+    break;
+   case 'plow':push=245;break;
+   case 'snow':push=132;r.freeze(e);break;
+   case 'scissor':push=301;break;
+   case 'resonate':push=104;break;
+   case 'fall':
+    if(!e.elite&&!e.boss&&!e.dummy&&e.hp<=e.max*.32){
+     r.pop(e,'斩决','#ffdb65',17);r.damage(e,e.hp*2,false,b,true)
+    }
+    push=157;break;
+   case 'skate':push=124;break;
+   case 'cinders':
+    e.fire=Math.max(e.fire,1.2);e.fireD=Math.max(e.fireD||0,s.damage*.095);push=51;break;
+   case 'lotus':push=278;break
   }
   if(!e.boss&&!e.dummy){
    const force=(push-51)*(e.elite?.3:1);
@@ -310,7 +521,13 @@ const Stances=(()=>{
   if(s.stage!==before&&!s.echo){
    if(s.id===14)r.sound('burn');
    if(s.id===22||s.id===45)r.sound('slam');
-   if(s.id===41&&s.counter)r.sound('riposte')
+   if(s.id===41&&s.counter)r.sound('riposte');
+   if(s.id===74&&s.stage===s.draw.teeth)r.sound('chord');
+   if(s.id===75&&s.stage===1||s.id===79&&s.stage===1)r.sound('slam');
+   if(s.id===76)r.sound('shatter');
+   if(s.id===77)r.sound(s.stage===2?'riposte':'edge');
+   if(s.id===78&&s.stage>1)r.sound('bell');
+   if(s.id===81&&s.stage===s.draw.buds+1)r.sound('shatter')
   }
   // Only the initial frame needs a full scan. Bullets crossing an active
   // part on later frames already pass through Battlecraft.intercept.
@@ -339,14 +556,16 @@ const Stances=(()=>{
   const w=GUNS[id],blade=BLADES[id],u=clamp(power,0,1);
   const start=r.time,end=start+duration(id,u,third);
   // A quick tap must still be useful while a full windup is worthwhile.
-  const weight=id===45?.235+.765*u**1.35:id===22?.36+.64*u**1.3:1;
+  const weight=id===45?.235+.765*u**1.35:id===22?.36+.64*u**1.3:
+   id===74?.8+.2*u:id===78?.71+.29*u:id===81?.59+.41*u:1;
   const damage=w.dmg*mult*weight,color=echo?'#6ffdfd':blade.color;
   const primary=!echo||o!==r.p&&o.swing?.start!==start;
   if(primary)o.turns=(o.turns||0)+1;
   const flip=o.turns%2?1:-1;
   const s={stance:true,id,o,base:pos(o),a,flip,start,end,echo,crit,third,power:u,stage:0,color,
    area:r.area,range:300*r.area,damage,parasol:id===41?start+.214:0,parts:[],hits:new Map()};
-  if(w.charge)s.draw=preview(r,id,u);
+  if(w.charge)s.draw=preview(r,id,u,o,a);
+  if(id===75||id===79)s.lock=socket(r,o,a,52*r.area,(id===75?159:153)*r.area,38*r.area);
   if(id===67)s.swords=[];
   if(primary)s.swing=o.swing={stance:true,id,a,flip,start,end,third,power:u,stage:0};
   s.contains=(q,extra=q.r||0)=>contains(r,s,q,extra);
