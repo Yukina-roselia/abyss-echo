@@ -54,7 +54,7 @@ class Masterwork extends Archive{
   this.windup=null;this.held.alt=!this.held.alt;this.p.swing=null;
   this.p.morph=.24;this.p.wait=Math.max(this.p.wait,.096);this.p.chain=0;
   this.buffer.fire=0;
-  this.ring(this.p,this.held.alt?'#cf8bff':'#ffcf70',59,.22);
+  this.ring(this.p,this.held.alt?'#cf8bff':'#ffcf70',59,.22,'morph');
   this.message(this.weapon.name+' · '+this.weapon.mode,.87);this.sound('morph');
   this.notify('form')
  }
@@ -65,7 +65,7 @@ class Masterwork extends Archive{
   if(p.wait>1e-6||this.inPassage>=0)return true;
   if(!this.windup&&start){
    this.windup={time:0,progress:0,id:w.id,alt:!!this.held.alt,auto:input.heldFire===false&&!!input.fire};
-   this.buffer.fire=0;this.sound('windup')
+   this.buffer.fire=0;this.notify('shot',{id:w.id,alt:!!this.held.alt,draw:true})
   }
   const q=this.windup;
   if(!q)return true;
@@ -81,7 +81,7 @@ class Masterwork extends Archive{
    this.windup=null;
    this.attack(q.progress,q.sites?[...q.sites,q.point]:null)
   }else if(q.progress>=1&&!q.ready){
-   q.ready=true;this.sound('nock');this.ring(p,w.color||'#ffe688',45,.17);
+   q.ready=true;this.sound('nock');this.ring(p,w.color||'#ffe688',45,.17,'chargeLock',p.a);
   }else if(this.step%(q.ready?11:5)===0){
    const a=p.a+Math.PI*.2*this.step;
    this.sparks({x:p.x+Math.cos(a)*26,y:p.y+Math.sin(a)*26},w.color,1,38)
@@ -97,7 +97,7 @@ class Masterwork extends Archive{
   };
   const full=!!w.charge&&amount>=.99;
   if(!echo&&full){
-   this.sound('release');this.ring(o,w.color,97,.32);
+   this.sound('release');this.ring(o,w.color,97,.32,'thrust',a);
    this.sparks(o,w.color,17,225);this.impactPause(.048)
   }
   let b;
@@ -111,7 +111,7 @@ class Masterwork extends Archive{
       if(!echo){
        this.buffs.heat=0;
        if(shot?.id===47)shot.vent=true;
-       this.ring(o,b.color,73,.28);this.sound('release')
+       this.ring(o,b.color,73,.28,'thrust',a);this.sound('release')
       }
      }
     }
@@ -192,7 +192,7 @@ class Masterwork extends Archive{
    if(b.vent)this.moltenJet(b);
    this.explode(b,b.dmg*.67,86);
    const a={x:b.x,y:b.y};
-   this.mark(a,'slag',89*this.area,.89,'#f97a34',()=>this.ring(a,'#ff5825',72,.24));
+   this.mark(a,'slag',89*this.area,.89,'#f97a34',()=>this.ring(a,'#ff5825',72,.24,'steam'));
    for(let i=1;i<=4;i++)this.after(i*.22,()=>{
     for(let e of this.foes)if(dist(e,a)<89*this.area+e.r)this.damage(e,b.dmg*.11,false,null,true)
    })

@@ -9,8 +9,8 @@ const dir=path.join(base,fs.existsSync(path.join(base,'dist','main.js'))?'dist':
 const text=(name,root=dir)=>fs.readFileSync(path.join(root,name),'utf8').replace(/\r\n/g,'\n');
 const source=name=>text(name,__dirname);
 const url=(name,root=__dirname)=>'data:image/'+(name.endsWith('.svg')?'svg+xml':'webp')+';base64,'+fs.readFileSync(path.join(root,name)).toString('base64');
-const cssNames='style touch replay-ui expedition treasure settings polish crown arena showcase gate'.split(' ');
-const jsNames='content art treasure travel arsenal battlecraft relics archive masterwork workshop stances drawshot constellation terrain sidearms game encounters tactics dominion bestiary bestiary-art bench-art terrain-art field-art lords weapon-art inlay landscapes scenery battle-art kinetic bow-art sigil-art crossfire-art render replay-ui aim rift lodge settings resonance hall arena main touch landscape'.split(' ');
+const cssNames='style touch replay-ui expedition treasure settings polish crown arena showcase gate conditions effect-deck'.split(' ');
+const jsNames='content room-grid art treasure travel arsenal battlecraft relics archive masterwork workshop conductors stances drawshot constellation terrain sidearms ordnance conditions game encounters tactics dominion bestiary bestiary-art bench-art terrain-art field-art lords weapon-art inlay landscapes room-art waystation scenery crest-art battle-art kinetic bow-art sigil-art crossfire-art element-art conductor-art render replay-ui aim rift lodge settings voiceprint impact-voices resonance hall arena effect-deck main touch landscape'.split(' ');
 function min(code,loader){
  // Classic scripts, deliberately no IIFE: inline score scripts and game
  // extensions use the same global lexical bindings, including Sound.

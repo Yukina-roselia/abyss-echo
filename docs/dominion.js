@@ -56,7 +56,8 @@ const Dominion=(()=>{
  // Use the same factories for the owl's landing, which is known after its rush.
  function score(e,m){
   const beats=m.beats=[];
-  const add=(at,shape,o,r,extra)=>beats.push({at,shape,x:o.x,y:o.y,r,window:e.duration,...extra});
+  const add=(at,shape,o,r,extra)=>beats.push({at,shape,x:o.x,y:o.y,r,window:e.duration,
+   foeId:e.id,move:m.key,...extra});
   return {
    rail:(at,x,y,r,style)=>add(at,'rail',x,r,{end:pos(y),style}),
    disk:(at,x,r,style,extra)=>add(at,'disk',x,r,{style,...extra}),
@@ -240,7 +241,7 @@ const Dominion=(()=>{
     for(let i=0;i<12;i++){
      if(i%6===5)continue;
      const q=toward(c,a+i*TAU/12,167);
-     volley(0,q,angle(q,c)+(hot?side*.15:0),[0],231,'clock',{hold:.38+(i%3)*.21})
+     volley(0,q,angle(q,c)+(hot?side*.15:0),[0],231,'clock',{hold:.38+(i%3)*.21,chargedHand:i%6===0})
     }
     break
    }
@@ -298,8 +299,11 @@ const Dominion=(()=>{
   }
   if(q.shape==='volley'||q.needles){
    const v=(q.speed||183)*(run.hard?1.14:1);
-   for(const u of q.offsets||radialAngles(q.needles)){
-    const b=run.bullet(q,(q.hatch??q.a)+u,v,1,6.4,'#ff557a',null,false,4.7);
+   const offsets=q.offsets||radialAngles(q.needles),axis=q.hatch??q.a;
+   const source=Ordnance.muzzle(q,q.move,offsets.length,axis,v);
+   source.chargedHand=q.chargedHand;
+   for(const u of offsets){
+    const b=run.bullet(source,axis+u,v,1,6.4,'#ff557a',null,false,4.7);
     if(q.hold)b.still=q.hold
    }
   }
@@ -494,9 +498,11 @@ const Dominion=(()=>{
    const length=q.style==='clock'?49:q.style==='mirror'?103:80;
    for(const u of q.offsets){
     const b=q.a+u,start=toward(q,b,size),end=toward(q,b,length);
-    path(start,end,hit?white:'#ff657dbb',2.4);
+    const heavy=q.move==='fortGuns'&&u===q.offsets.at(-1);
+    path(start,end,hit?white:heavy?'#ffac54':'#ff657dbb',heavy?4.5:2.4);
     const head=toward(q,b,size+v*(length-size));
-    feather(head,b,10,gold)
+    if(heavy){dot(head,7,dark);dot(head,5,gold);dot(head,3,red)}
+    else feather(head,b,10,gold)
    }
   }
   function paint(q,left,hit){
@@ -531,5 +537,47 @@ const Dominion=(()=>{
   }
   g.restore()
  }
- return {choose,spacing,prepare,fire,endRush,draw,patterns,touches}
+ // Painted after actors. Keep the safe centre clear even on the impact frame.
+ function effect(g,f,z,calm){
+  const star=f.kind==='stagger';
+  if(!star&&f.kind!=='waveHit')return false;
+  const t=calm?0:1-z,r=f.r;
+  g.translate(f.x,f.y);
+  if(star){
+   if(g.getTransform?.().b<0)g.rotate(half);
+   g.translate(0,-r-14*t);
+   g.strokeStyle='#522135';g.lineWidth=3;
+   for(let i=-1;i<=1;i++){
+    const d=i?8:15;
+    g.beginPath();
+    for(let j=0;j<8;j++){
+     const a=j*half/2+i*.37,s=j%2?d*.31:d;
+     g.lineTo(i*(17+t*12)+Math.cos(a)*s,i*i*8+Math.sin(a)*s)
+    }
+    g.closePath();g.stroke();g.fillStyle=i?f.color:'#fff6d3';g.fill()
+   }
+  }else{
+   const n=clamp(Math.round(r/11),8,30),step=TAU/n;
+   const prism=[13,20,24,25,34].includes(f.id),vent=[10,12,22,30,31].includes(f.id);
+   for(let i=0;i<n;i++){
+    const d=r-(r-f.hole)*(.22*(1-t)**2+i%3*.033),w=Math.min(26,d*step*.36),l=Math.min((d-f.hole)*.63,12+i%4*6);
+    g.fillStyle=i%3?f.color:'#ffefbd';
+    if(vent){
+     g.fillRect(d-l,-w*.36,l,w*.51);g.fillRect(d-l*.53,w*.28,l*.52,3)
+    }else{
+     g.beginPath();g.moveTo(d-l,prism?0:-w);
+     if(prism){
+      g.lineTo(d-l*.51,-w*.44);g.lineTo(d,0);g.lineTo(d-l*.51,w*.44)
+     }else{
+      g.lineTo(d,-w*.19);g.lineTo(d-l*.32,0);g.lineTo(d,w);g.lineTo(d-l*.71,w*.22)
+     }
+     g.closePath();g.fill()
+    }
+    if(!calm)g.fillRect(d+4+15*t,i%2?5:-7,4+4*z,4);
+    g.rotate(step)
+   }
+  }
+  return true
+ }
+ return {choose,spacing,prepare,fire,endRush,draw,patterns,touches,effect}
 })();

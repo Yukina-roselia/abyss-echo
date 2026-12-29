@@ -385,7 +385,7 @@ function groundGun(g,b,t,run,cur){
   g.drawImage(pic,-pic.width*.5,-pic.height*.5);g.restore()
  })
 }
-const gateColors={fight:'#71efff',boss:'#ff6157',shop:'#ffcb48',chest:'#ffcb48',event:'#c8a0ff',elite:'#fe9656',secret:'#b279ff',camp:'#b9ffae',trial:'#ff7395',forge:'#ffbd63',range:'#7bffe6'};
+const gateColors={fight:'#71efff',boss:'#ff6157',shop:'#ffcb48',chest:'#ffcb48',event:'#c8a0ff',elite:'#fe9656',secret:'#b279ff',camp:'#b9ffae',landing:'#7ef5ef',trial:'#ff7395',forge:'#ffbd63',range:'#7bffe6'};
 // The wake follows the recorded path, including wall slides, so it never crosses a pillar.
 function dashWake(g,run){
  const p=run.p,history=run.history,n=history.length;
@@ -398,7 +398,7 @@ function dashWake(g,run){
   let f=history[n-1-j*2];
   if(!f||Math.abs(f.x-p.x)+Math.abs(f.y-p.y)<12)continue;
   g.save();g.globalAlpha=(.48-j*.105)*fall;g.translate(Math.round(f.x),Math.round(f.y));if(scene.cam.turn)g.rotate(Math.PI/2);if(Math.cos(scene.facing(f.a))<0)g.scale(-1,1);
-  g.drawImage(person(run.hero,0,true),-32,-37,56,54);g.restore()
+  g.drawImage(person(run.hero,0,true),-25,-30,45,43);g.restore()
  }
  const old=history[Math.max(0,n-5)];
  if(Math.hypot(p.x-old.x,p.y-old.y)>18){
@@ -483,7 +483,7 @@ function drawHero(g,p,id,hero,t,echo=false,hit=0,alt=false,draw=0,marker=0){
  }
  g.restore();
  if(!echo){
-  if(p.dash>0)circle(g,p.x,y-4,27,'#80ffffaa',false,1.5);
+  if(p.dash>0){line(g,p.x-15,y+9,p.x-4,y+15,'#80ffffaa',2);line(g,p.x-4,y+15,p.x+14,y+7,'#80ffffaa',2)}
   let color=hit>0?'#ff8b7d':p.double>0?'#ffd36f':'#a4fffc';
   if(marker){
    const u=clamp(1/marker,.95,3.6);
@@ -536,16 +536,22 @@ function enemy(g,e,t){
  }
  if(e.shielded||e.guard){
   const col=e.shielded?'#8df7ef':'#ffe35b';
-  circle(g,e.x,e.y-(e.boss?19:4),e.r+(e.boss?38:12)+Math.sin(t*5)*2,col+'21',true);
-  circle(g,e.x,e.y-(e.boss?19:4),e.r+(e.boss?38:12)+Math.sin(t*5)*2,col,false,2);
+  const rad=e.r+(e.boss?38:12)+(calm?0:Math.sin(t*5)*2),ay=e.y-(e.boss?19:4);
+  g.save();g.translate(e.x,ay);
+  for(const side of [-1,1]){
+   g.save();g.scale(side,1);
+   g.beginPath();g.moveTo(0,-rad);g.lineTo(rad*.87,-rad*.54);g.lineTo(rad*.87,rad*.43);g.lineTo(rad*.46,rad*.74);g.lineTo(0,rad*.93);
+   g.fillStyle=col+'15';g.fill();g.strokeStyle=col;g.lineWidth=2;g.stroke();
+   rect(g,rad*.86-3,-rad*.11,6,rad*.19,col);g.restore()
+  }
+  g.restore();
   if(e.shielded)words(g,'守护中',e.x,e.y+e.r+18,col,15)
  }
- if(e.ice>0){circle(g,e.x,e.y,e.r+6,'#58baf467',true);circle(g,e.x,e.y,e.r+6,'#9cfcff')}
- if(e.fire>0||e.volt>0||e.slow>0)glow(g,e.x,e.y,e.r*2,e.fire>0?'#ff410c':'#18aaff',.53);
+ ElementArt.actor(g,e,t,null,e.venomUntil>t?e.venomDoses:0);
  if(!e.boss&&(e.elite||e.charged||e.hp<e.max)){
   let l=e.elite?62:32,x=e.x-l/2,v=y-w-6;rect(g,x-2,v-2,l+4,7,ink);rect(g,x,v,l,3,'#493049');rect(g,x,v,Math.ceil(l*e.hp/e.max),3,e.charged?'#ff69c6':e.elite?gold:'#ff5364')
  }
- if(e.wait>0){words(g,'!',e.x,y-w-9,'#ffba59',18);glow(g,e.x,e.y,w,'#e94520',.22)}
+ if(e.wait>0&&(e.elite||e.boss||!e.plan||!(e.plan.angles||e.plan.echoes)||e.plan.boulder||e.plan.length||e.plan.beams||e.plan.focus)){words(g,'!',e.x,y-w-9,'#ffba59',18);glow(g,e.x,e.y,w,'#e94520',.22)}
 }
 function threatLine(g,x,y,u,v,col,w=2){
  const z=scene.cam.s;
@@ -562,7 +568,7 @@ function threatRing(g,x,y,r,col,fill=false,w=2){
 }
 function warnings(g,r,t){
  if(r.boss?.shielded)for(let e of r.enemies)if(e.guard){line(g,r.boss.x,r.boss.y,e.x,e.y,'#78ffeb96',4);line(g,r.boss.x,r.boss.y,e.x,e.y,'#fffcb6',1)}
- for(let e of r.enemies)if(e.wait>0){
+ for(let e of r.enemies)if(e.wait>0&&!e.plan){
   const s=1-e.wait/e.duration;
   if(e.act==='dash'||e.act==='shot'&&e.id===1){
    let l=e.act==='shot'?650:e.id===0?74:e.boss?320:190;
@@ -584,8 +590,7 @@ function warnings(g,r,t){
     g.restore()
    })
   }
-  let a=s.delay*5;circle(g,s.x,s.y,19+3*Math.sin(a),'#ff6476',false,2);glow(g,s.x,s.y,42,'#ff426f',.37);
-  for(let i=0;i<4;i++){let u=a+i*TAU/4;rect(g,s.x+Math.cos(u)*16-2,s.y+Math.sin(u)*16-2,4,4,'#ffe6a4')}
+  ElementArt.spawn(g,s.x,s.y,arrive,true,20);
  }
  for(let o of r.hazards){
   if(o.kind==='bomb'){
@@ -615,6 +620,7 @@ function dangerBolt(g,b){
   for(const x of [-3,1])rect(g,b.x+x,b.y-4,2,8,'#d8ffff');
   return
  }
+ if(typeof Ordnance!=='undefined'&&Ordnance.draw(g,b,scale))return;
  // A bright centre and a dark rim stay readable over either floor and over friendly fire.
  const style=b.motif||0,key=b.color+'_'+b.r+'_'+style;
  let sprite=bulletAtlas.get(key);
@@ -663,6 +669,13 @@ function bolt(g,b,t){
   g.rotate(t*9);rect(g,-8,-8,16,16,'#ac7df8');rect(g,-5,-5,10,10,milk);g.restore();return
  }
  if(b.ready||b.starlet||b.squall||b.spectral)CrossfireArt.shots(g,b,toolKit);
+ if(b.w===84){
+  // A short split fletching and a longer contrail at full draw.
+  const q=b.charge||.25,k=33+q*39;
+  line(g,-k,0,-4,0,'#ff992260',3+q*5);
+  line(g,-k,0,-9,0,'#ffe390',1.7+q);
+  for(const j of [-1,1])line(g,-k+6,j*7,-k+25,j*1.6,'#ffdd70',2.4)
+ }
  if(WeaponArt.missile(g,b,t)){g.restore();return}
  if(b.w===1||b.w===6||b.w===14){
   g.strokeStyle=b.color;g.lineWidth=4;g.beginPath();g.arc(-14,0,19,-.97,.97);g.stroke();
@@ -696,27 +709,9 @@ function bladeSweep(g,f,z){
  g.beginPath();g.arc(0,0,rad+z*2,end-span*.57,end);g.stroke();
  rect(g,Math.cos(end)*rad-2,Math.sin(end)*rad-2,4,4,milk)
 }
-function explosion(g,f,z){
- const r=f.r*(1-.8*z*z),alpha=g.globalAlpha;
- if(f.r>48&&!calm){
-  for(let j=0;j<10;j++){
-   const a=j*2.4+f.x,b=(.52+.22*Math.cos(13*j))*r,w=(.12+.15*z)*r;
-   const x=f.x+Math.cos(a)*b,y=f.y+Math.sin(a)*b-30*(1-z)*(1-z);
-   g.globalAlpha=alpha*.67;circle(g,x,y,w,'#b73c23',true);
-   g.globalAlpha=alpha*z;circle(g,x,y,w*.92,'#ffae34',true);circle(g,x,y,w*.59,'#fff7b8',true)
-  }
-  g.globalAlpha=alpha
- }
- glow(g,f.x,f.y,f.r*1.23,'#ff651b',.46*z);
- circle(g,f.x,f.y,r,'#ff8840',false,1+3*z);
- if(z>.64){g.globalAlpha=alpha*(z-.64)*.55;circle(g,f.x,f.y,r,'#ffbb54',true)}
- g.globalAlpha=alpha*.85;
- if(f.r>42){
-  for(let i=0;i<7;i++){
-   const a=i*TAU/7+f.x+.46,dx=Math.cos(a),dy=Math.sin(a),d=(.77+.05*(i%4))*r;
-   line(g,f.x+dx*d,f.y+dy*d,f.x+dx*(d+10*z),f.y+dy*(d+10*z),i%2?'#ffc63c':milk,2+z*2)
-  }
- }
+function explosion(g,f,z,cheap){
+ if(!cheap)glow(g,f.x,f.y,f.r*1.12,f.material==='blossom'?'#ff74e6':'#ff711b',.42*z);
+ ElementArt.blast(g,f,z,calm,cheap)
 }
 function readableHits(r){
  // At wide zoom levels keep the newest nearby value, preferring crits.
@@ -754,24 +749,21 @@ function friendlyFire(g,r,t){
  for(let b of r.bullets)if(b.friend&&n++>=cheap)bolt(g,b,t)
 }
 function effects(g,r,t,foreground){
+ ConductorArt.draw(g,r,t);
  const numbers=readableHits(r);
  let bursts=0;
  for(const f of r.effects)if(f.kind==='boom'&&f.r>42)bursts++;
  let dust=Math.max(0,r.effects.length-310);
  for(let f of r.effects){
-  if(numbers&&f.amount&&!numbers.has(f))continue;
+  if(f.kind==='text')continue;
   const z=f.life/f.max;
   if(f.kind==='dust'){
    if(dust>0){dust--;continue}
    g.globalAlpha=Math.min(1,z*1.7);rect(g,f.x,f.y,z>.45?3:2,z>.45?3:2,f.color);continue
   }
   g.globalAlpha=1;g.save();g.globalAlpha=Math.min(1,z*1.7);
-  if(combat.effect(g,f,z)||CrossfireArt.effect(g,f,z,toolKit)){g.restore();continue}
+  if(ElementArt.fx(g,f,z,t,calm)||Dominion.effect(g,f,z,calm)||combat.effect(g,f,z,r.effects.length>230)||CrossfireArt.effect(g,f,z,toolKit)){g.restore();continue}
   if(f.kind==='shell'){g.translate(f.x,f.y);g.rotate(z*11);rect(g,-2,-1,6,3,'#8c5324');rect(g,-2,-2,6,2,'#ffe388')}
-  else if(f.kind==='text'){
-   const pop=calm?0:Math.max(0,z-.78);
-   scene.label(g,f.text,f.x,f.y-pop*8,f.color,f.size+Math.round(pop*(f.big?26:12)))
-  }
   else if(f.kind==='coin'){rect(g,f.x-4,f.y-5,8,10,'#ca8123');rect(g,f.x-3,f.y-5,6,8,gold);rect(g,f.x-2,f.y-4,2,4,'#fff9b4')}
   else if(f.kind==='laser'){
    if(f.color==='#b371ff'){
@@ -781,24 +773,23 @@ function effects(g,r,t,foreground){
     }
    }
    line(g,f.x,f.y,f.x2,f.y2,f.color,2+5*z);line(g,f.x,f.y,f.x2,f.y2,'#fff',1+z)
-  }else if(f.kind==='arc'){
-   let x=f.x,y=f.y;
-   for(let i=1;i<=6;i++){
-    let k=i===6?0:7,x2=f.x+(f.x2-f.x)*i/6+Math.sin(i*4+t*33)*k,y2=f.y+(f.y2-f.y)*i/6+k*Math.cos(t*21+i*2);
-    line(g,x,y,x2,y2,f.color,5);line(g,x,y,x2,y2,'#fff',2);x=x2;y=y2
-   }
   }else if(f.kind==='slash'||f.kind==='spin')bladeSweep(g,f,z);
-  else if(f.kind==='boom'){
-   if(f.r>42&&bursts-- > 6){
-    g.globalAlpha*=.43;circle(g,f.x,f.y,f.r*(1-.8*z*z),'#ffad47',false,1+3*z)
-   }else explosion(g,f,z)
-  }
+  else if(f.kind==='boom')explosion(g,f,z,f.r>42&&bursts-- >6);
   else circle(g,f.x,f.y,f.r*(1-z*.8),f.color,false,1+4*z);
   g.restore()
  }
  g.globalAlpha=1;
  // Hostile bullets are composited last so no friendly trail can hide them.
  friendlyFire(g,r,t);
+ // Late hits can update the same label after a skill has emitted its burst.
+ // Keep numbers together, below the hero, warnings and enemy projectiles.
+ for(const f of r.effects){
+  if(f.kind!=='text'||numbers&&f.amount&&!numbers.has(f))continue;
+  const z=f.life/f.max,pop=calm?0:Math.max(0,z-.78);
+  g.globalAlpha=Math.min(1,z*1.7);
+  scene.label(g,f.text,f.x,f.y-pop*8,f.color,f.size+Math.round(pop*(f.big?26:12)))
+ }
+ g.globalAlpha=1;
  if(foreground)scene.upright(g,r.p.x,r.p.y,foreground);
  CrossfireArt.ready(g,r,t,toolKit);
  combat.beams(g,r,t);
@@ -858,13 +849,16 @@ function render(c,run,t,touch,sample=false){
  // Draw the hero above allied volleys in crowded fights, below hostile shots.
  const crowded=!run.exploring&&(run.bullets.length>180||run.echoes.length>=3||run.effects.length>270);
  const actor=(p,id,echo=false)=>{
-  const size=Math.max(clamp(1+(1-cam.zoom)*.31+Math.max(0,(.7-cam.s)*.25),.98,1.47),Math.min(2.17,17.5/(54*cam.s)));
+  const size=Math.max(clamp(.79+(1-cam.zoom)*.22+Math.max(0,(.7-cam.s)*.19),.77,1.14),Math.min(1.82,14.5/(54*cam.s)));
   g.save();g.translate(p.x,p.y);g.scale(size,size);g.translate(-p.x,-p.y);
   drawHero(g,cam.turn?{...p,a:scene.facing(p.a),dashA:scene.facing(p.dashA),swing:p.swing?{...p.swing,a:scene.facing(p.swing.a)}:null}:p,id,run.hero,t,echo,echo?0:run.hit,echo?!!p.alt:!!run.held.alt,echo?0:run.windup?.progress||0,crowded?cam.s*size:0);
   g.restore()
  };
- for(const o of run.blocks)if(o.hp>0)add(o,o.h,()=>pillar(g,o,run.floor));
- for(const e of run.enemies)add(e,e.r,()=>e.dummy?art.dummy(g,e):enemy(g,e,t));
+ for(const o of run.blocks)if(o.hp>0&&!o.tile)add(o,o.h,()=>pillar(g,o,run.floor));
+ for(const e of run.enemies)add(e,e.r,()=>{
+  if(!e.dummy)enemy(g,e,t);
+  else{art.dummy(g,e);ElementArt.actor(g,e,t,null,e.venomUntil>t?e.venomDoses:0)}
+ });
  for(const p of run.echoes)add(p,11,()=>actor(p,p.id,true));
  if(run.lure)add(run.lure,10,()=>actor(run.lure,run.held.id,true));
  for(const o of run.companions)add(o,-8,()=>{
@@ -878,7 +872,7 @@ function render(c,run,t,touch,sample=false){
   g.translate(0,Math.round(-9+h));g.scale(1.43,1.43);
   g.drawImage(pic,-11,-10);g.restore()
  });
- const player=()=>actor(run.p,run.held.id);
+ const player=()=>{actor(run.p,run.held.id);ElementArt.actor(g,run.p,t,run.ailments)};
  if(!crowded)add(run.p,12,player);
  list.sort((a,b)=>a[0]-b[0]);for(let [,draw] of list)draw();
  Counterplay.signs(g,run,t,threatLine,threatRing,scene.cam.s);

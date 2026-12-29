@@ -50,7 +50,7 @@ class Battlecraft extends Arsenal{
  tickSpirit(dt){
   const p=this.p;
   for(const k of ['spent','dry','focusCD','focusFx'])p[k]=Math.max(0,p[k]-dt);
-  if(p.mana<this.maxMana)this.mana(dt*(this.room.clear?5.5:p.spent>0?1.5:7));
+  if(p.mana<this.maxMana&&!this.ailments.shock)this.mana(dt*(this.room.clear?5.5:p.spent>0?1.5:7));
   for(let i=this.orbs.length-1;i>=0;i--){
    const o=this.orbs[i];o.age+=dt;
    if(o.age<.16){o.x+=o.vx*dt;o.y+=o.vy*dt;continue}
@@ -148,15 +148,18 @@ class Battlecraft extends Arsenal{
   const a=source?.a??angle(p,e),heavy=crit||!!source?.blade||d>=70;
   this.streak++;this.streakTime=1.34;this.bestChain=Math.max(this.bestChain||0,this.streak);
   e.kickA=a;e.recoil=heavy?1:.65;
-  const f=this.effects;
+  const f=this.effects,w=source?.w??this.held.id,alt=!!(source?.alt??(source?.w==null&&this.held.alt));
+  const echo=!!source?.echo,blade=!!source?.blade,ice=e.ice>0;
   if(!(e.nextSpark>this.time)||killed){
    e.nextSpark=this.time+.054;
-   f.push({kind:'strike',x:e.x-Math.cos(a)*e.r*.6,y:e.y-Math.sin(a)*e.r*.6,a,color:crit?'#ffc04b':source?.echo?'#6ffff8':source?.color||'#fff3c0',heavy,crit,life:heavy?.175:.121,max:heavy?.175:.121})
+   f.push({kind:'strike',x:e.x-Math.cos(a)*e.r*.6,y:e.y-Math.sin(a)*e.r*.6,a,
+    color:crit?'#ffc04b':echo?'#6ffff8':source?.color||'#fff3c0',w,alt,echo,blade,ice,heavy,crit,life:heavy?.175:.121,max:heavy?.175:.121})
   }
   if(!source?.echo&&!source?.blade&&(crit||killed))this.impactPause(killed&&e.boss?.092:crit?.024:.017);
   if(killed){
    const color=['#8fefb2','#ff9650','#e9abff'][this.floor];
-   f.push({kind:'fracture',x:e.x,y:e.y,a,r:e.r,color,life:.415,max:.415});
+   f.push({kind:'fracture',x:e.x,y:e.y,a,r:e.r,color,id:e.id,elite:!!e.elite,boss:!!e.boss,
+    w,alt,echo,blade,ice,heavy,crit,life:.415,max:.415});
    if(!e.boss&&this.streak>=8&&this.streak%5===0)this.sound('combo')
   }
  }

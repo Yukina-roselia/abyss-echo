@@ -44,57 +44,260 @@ function battleArt({rect,circle,glow,line,ink,milk,gold,calm,scene}){
   }
   glow(g,Math.cos(tip)*r*.91,Math.sin(tip)*r*.91,36,edge,z*.81);
  }
- function fracture(g,f,z){
-  const x=f.x,y=f.y,u=1-z;
-  if(calm){circle(g,x,y,f.r*(1.8-z),f.color);return}
-  for(let i=0;i<(f.r>35?16:8);i++){
-   const a=i*2.399+f.a+Math.sin(i*3)*.27;
-   const d=f.r*(.42+u*(2.6+Math.sin(i)*1.1)),size=Math.round((4+(i%4)*2)*(.5+f.r*.022)*z);
-   const xx=x+d*Math.cos(a)+Math.cos(f.a)*u*20,yy=y+d*Math.sin(a)*.75+u*u*61-u*46;
-   rect(g,xx-1,yy-1,size+2,size+2,ink);
-   rect(g,xx,yy,size,size,i%2?f.color:'#728398');
-   if(size>2)rect(g,xx,yy,size,2,milk)
+ // Pixel fragments are drawn on the existing effects pass, before hostile
+ // bolts. One fracture event owns every chip, so it never fills the effects
+ // queue or consumes a random draw from combat.
+ const remains=[
+  'leaf','bone','plume','leaf','slag','gear','slag','stone','leaf','prism',
+  'slag','leaf','slag','prism','prism','prism','plume','prism','prism','gear',
+  'petal','plume','gear','slag','prism','gear','leaf','petal','leaf','gear',
+  'slag','stone','plume','prism','prism'
+ ];
+ const debris={
+  leaf:['#bde86f','#4fac77'],bone:['#ffe5b7','#a59488'],plume:['#c1a1ff','#7768d4'],
+  petal:['#ffa5cf','#cb65b6'],slag:['#ffbe61','#b15436'],gear:['#ffc879','#9e655a'],
+  stone:['#9cb2c8','#555977'],prism:['#c3aaff','#8263da'],ice:['#b6f8ff','#429bd4']
+ };
+ function chip(g,x,y,s,shape,c,shade,sign){
+  if(s<.55)return;
+  if(shape==='leaf'||shape==='petal'||shape==='plume'){
+   const len=shape==='plume'?4:3;
+   rect(g,x-len*s,y-s,len*s*2,s*2,shade);
+   rect(g,x-2*s,y-2*s,s*4,2*s,c);
+   rect(g,x+(sign>0?2:-len-1)*s,y-3*s,s*(len-1),s*2,c);
+   rect(g,x+(sign>0?-len:1)*s,y,s*(len-1),s*2,c);
+   rect(g,x-s,y-s,s*2,s,milk)
+  }else if(shape==='gear'){
+   rect(g,x-s,y-3*s,s*2,6*s,c);rect(g,x-3*s,y-s,s*6,s*2,c);
+   rect(g,x-2*s,y-2*s,s*4,s*4,shade);rect(g,x-s,y-s,s*2,s*2,ink);
+   rect(g,x-2*s,y-2*s,s*3,s,milk)
+  }else if(shape==='bone'){
+   rect(g,x-2*s,y-s,4*s,s*2,shade);
+   for(const side of [-1,1])rect(g,x+(2*side-1)*s,y-s*(2+side*sign),s*2,4*s,c);
+   rect(g,x-2*s,y-s,4*s,s,c)
+  }else if(shape==='prism'||shape==='ice'){
+   rect(g,x-s,y-3*s,2*s,6*s,shade);rect(g,x-2*s,y-s,s*4,s*2,c);
+   rect(g,x-s,y-3*s,s,4*s,c);rect(g,x-s,y-s,2*s,s,milk)
+  }else{
+   rect(g,x-2*s,y-2*s,4*s,4*s,shade);
+   rect(g,x-2*s,y-2*s,3*s,2*s,c);
+   rect(g,x+s,y-s,2*s,2*s,c);
+   if(shape==='slag')rect(g,x-s,y-s,2*s,2*s,milk)
   }
-  glow(g,x,y,f.r*2.8,f.color,z*.41)
  }
- function hit(g,f,z){
-  const heavy=f.heavy,cut=f.kind==='sever';
-  const n=cut?5:heavy?8:5,u=1-z,length=(heavy?37:cut?25:19);
-  g.translate(f.x,f.y);g.rotate(f.a+.14);
-  glow(g,0,0,length*1.48,f.color,z*(heavy?.6:.33));
-  for(let i=0;i<n;i++){
-   const a=i*2.399+.93*(i%2),l=length*(.58+.42*Math.cos(i*3.7))*(.56+u);
-   const dx=Math.cos(a),dy=Math.sin(a),from=u*l*.74,to=l*(.53+z*.47);
-   if(to>from)line(g,dx*from,dy*from,dx*to,dy*to,i%2?milk:f.color,1+(heavy?3:2)*z)
+ // The emblem exposed between the halves matches each boss. A tiny bitmap
+ // keeps the broken crown legible when the game is zoomed out on a phone.
+ const crests={
+  11:['#b3f17a',8,28,42,107,62,8,8,28,42], // tree
+  12:['#ff8d47',2,6,39,55,127,119,99,34,20], // furnace
+  13:['#debaff',30,56,49,99,103,99,49,56,30], // eclipse
+  20:['#ff9ace',8,28,73,107,127,62,8,42,28], // lily
+  21:['#77f6ea',65,99,119,62,85,99,54,28,8], // owl
+  22:['#ffc663',28,62,99,119,119,99,62,28,62], // cannon
+  23:['#ff896a',7,5,13,26,28,44,88,80,112], // chain
+  24:['#8ceefa',8,20,34,85,119,85,34,20,8], // twin mirrors
+  25:['#ffe894',127,34,34,20,8,20,42,62,127] // hourglass
+ };
+ function crown(g,t,id,busy){
+  const gap=2+25*t,drop=-17-57*t+73*t*t,mark=crests[id];
+  for(let side of [-1,1]){
+   g.save();g.translate(gap*side,drop);g.scale(side,1);g.rotate(t*1.23);
+   rect(g,-1,-6,22,16,ink);rect(g,0,-7,7,14,gold);rect(g,13,-12,7,19,gold);
+   rect(g,0,-2,19,8,gold);rect(g,0,6,20,3,'#ce782b');
+   rect(g,4,0,5,4,mark?.[0]||milk);rect(g,14,-12,5,4,milk);rect(g,0,-9,6,4,milk);
+   g.restore()
   }
-  if(cut||f.crit){
-   const d=length*(.48+z*.44);
-   line(g,-d,0,d,0,f.color,5*z);line(g,-d*.74,0,d*.76,0,milk,2.6*z);
-   if(cut)for(let i of [-1,1]){
-    rect(g,-3,-2+i*(3+u*20),7,4,'#fc536e');rect(g,-1,-2+i*(3+u*20),4,2,milk)
+  if(mark&&!busy){
+   const y=drop-16-17*t;
+   rect(g,-2,y-6,4,12,ink);rect(g,-6,y-2,12,4,ink);
+   for(let row=1;row<10;row++)for(let col=0;col<7;col++){
+    if(mark[row]&(64>>col))rect(g,col*3-10,y+row*3-17,3,3,row<3?milk:mark[0])
    }
   }
-  rect(g,-4,-4,8,8,milk)
  }
- function magic(g,f,z){
-  const u=1-z,k=f.kind==='ascend',c=f.color;
-  g.translate(f.x,f.y);
-  const rad=(k?f.r*.75:f.r)*(k?.3+.7*(1-z**3):z);
-  glow(g,0,0,rad,c,z*.42);
-  circle(g,0,0,rad,c,false,3*z);
-  for(let i=0;i<12;i++){
-   const a=i*Math.PI/6+u*.7,x=rad*Math.cos(a),y=rad*Math.sin(a);
-   rect(g,x-3,y-3,6,6,i%3?c:milk);
-   if(k)line(g,x,y,x,y-40*(1-u*u),c,1+z*2)
+ function fracture(g,f,z,busy){
+  const shape=f.ice?'ice':remains[f.id]||'stone';
+  const [base,shade]=debris[shape],c=f.echo?'#73fff5':base;
+  const t=calm?.29:1-z,scale=f.boss?1.55:f.elite?1.18:1;
+  const r=Math.min(f.r,42),a=f.a||0,count=busy||calm?3:f.boss?11:f.elite?8:6;
+  const floats=shape==='leaf'||shape==='petal'||shape==='plume';
+  const drift=(f.heavy?20:12)*t,lift=(floats?39:65)*t*t-45*t;
+  const x=f.x+Math.cos(a)*drift,y=f.y+Math.sin(a)*drift+lift;
+  if(!busy&&!calm)glow(g,f.x,f.y,18+r*1.52,c,z*(f.boss?.44:.28));
+  for(let j=0;j<count;j++){
+   const theta=a+j*2.4+.37*(j%3),dx=Math.cos(theta),dy=Math.sin(theta);
+   const spread=r*.4+(r+18)*t*(1.36-.26*(j%3));
+   const sway=floats?Math.sin(8*t+j)*t*11:0;
+   const xx=x+dx*spread+sway,yy=y+dy*spread*.82-3*(j%3);
+   const s=(calm?1.13:.64+z*.93)*scale*(1-.11*(j%3));
+   if(busy||j%3===2){
+    rect(g,xx-s,yy-s,2*s,3*s,j%2?c:shade);
+    rect(g,xx-s,yy-s,2*s,s,milk)
+   }else chip(g,xx,yy,s,shape,c,shade,(j%2?1:-1)*(floats&&t>.46?-1:1))
+  }
+  if(f.boss){
+   g.translate(f.x,f.y);crown(g,t,f.id,busy)
+  }else if(f.elite){
+   // Two displaced pieces of the elite's gold trim.
+   const gap=7+t*20;
+   rect(g,x-gap-6,y-9,9,3,gold);rect(g,x+gap-3,y-7,9,3,gold)
   }
  }
-
+ // Effects are oriented along the incoming shot. Reserve wide, unbroken
+ // circles for the game's actual area and hazard indicators.
+ const material=[];
+ for(const [kind,ids] of Object.entries({
+  ice:[4,37,46,61,76,107],volt:[5,21,34,55,60,62,74,91,97,99,101],
+  ray:[120],storm:[121],
+  ember:[7,11,14,19,25,28,47,56,59,80,85,93,100,110,113],
+  splash:[22,43,52,87,88,90,102,114],ink:[48,106],feather:[33,66],
+  star:[8,10,13,26,29,35,39,40,42,49,53,57,64,68,78,81,94,104,109,111,112,115,117,119],
+  crush:[2,32,45,50,69,70,75,79,89,108,118]
+ }))for(const id of ids)material[id]=kind;
+ const alternate={47:'jet',48:'feather',49:'void',102:'ink',109:'pierce',114:'wave',118:'splash'};
+ function hit(g,f,z,busy){
+  const sever=f.kind==='sever',c=f.color||milk;
+  const kind=sever?'sever':f.ice&&f.w!==120?'ice':(f.alt&&alternate[f.w])||material[f.w]||(f.blade?'cut':'shot');
+  const t=calm?.24:1-z,power=calm?.78:z;
+  const len=(f.heavy?30:sever?24:19)*(busy?.8:1)*(f.echo?.83:1);
+  const d=len*(.77+.53*t),gap=1+len*.5*t;
+  g.translate(f.x,f.y);g.rotate(f.a||0);
+  if(!calm&&!busy)glow(g,0,0,len*1.22,c,power*(f.heavy?.39:.23));
+  if(busy||calm){
+   line(g,-len*.5,0,len*.68,0,c,3);
+   line(g,0,-len*.45,0,len*.45,milk,2)
+  }else switch(kind){
+   case 'cut':case 'sever':{
+    // A narrow, angled edge with a second, much shorter displaced cut.
+    const x=d*.85,y=d*.64;
+    line(g,-x,y,x,-y,c,1+4*power);
+    line(g,-x*.83,y*.83,x*.88,-y*.88,milk,1.2+1.5*power);
+    line(g,-x*.6,y*.78+3,3,3,c,1.8*power);
+    if(sever)for(const side of [-1,1]){
+     const dx=side*(4+13*t),dy=side*(4+15*t);
+     rect(g,dx-4,dy-2,8,4,c);rect(g,dx-2,dy-1,4,2,milk)
+    }
+    break
+   }
+   case 'ice':
+    for(const side of [-1,1]){
+     const a=side>0?.83:.59;
+     line(g,gap,side*gap*.38,d*a,side*d*.69,c,1+3*power);
+     line(g,gap*1.3,side*gap*.38,d*a,side*d*.69,milk,1.3*power);
+     line(g,0,side*gap,0,side*d*.69,'#84e5ff',1+2*power);
+     rect(g,-gap-4,side*(4+10*t),3,5,'#84e5ff')
+    }
+    line(g,gap,0,d,0,'#c6faff',3*power);break;
+   case 'ray':
+    // A pair of folding fins momentarily mark the end of the cold beam.
+    for(const side of [-1,1]){
+     const tip=side*d*.87;
+     line(g,0,0,d*.23,tip*.62,c,1+3*power);
+     line(g,d*.23,tip*.62,-d*.28,tip,milk,1+power);
+     rect(g,-gap,tip*.49,3,3,'#79ffcd')
+    }
+    line(g,-d*.43,0,d*.51,0,milk,2*power);break;
+   case 'storm':
+    for(let j=0;j<3;j++){
+     const a=t*.97+j*2.0944,x=d*Math.cos(a),y=d*Math.sin(a);
+     line(g,0,0,x*.57-y*.26,y*.57+x*.26,c,1+3*power);
+     line(g,x*.57-y*.26,y*.57+x*.26,x*.5,y*.5,milk,1+2*power);
+     line(g,x*.5,y*.5,x,y,f.echo?c:gold,1+power)
+    }
+    break;
+   case 'volt':
+    for(const side of [-1,1]){
+     const x=d*side,y=d*.29*side;
+     line(g,0,0,x*.58,-y,c,1+3*power);
+     line(g,x*.58,-y,x*.46,y*.29,milk,1+2*power);
+     line(g,x*.46,y*.29,x,-y*.42,c,1+2*power)
+    }
+    break;
+   case 'jet':case 'ember':
+    if(kind==='jet'){
+     line(g,-d*.85,0,d,0,'#ff8a40',5*power);
+     line(g,-d*.71,0,d*.84,0,milk,2*power)
+    }
+    for(let j=0;j<4;j++){
+     const x=(j%2?1:-1)*(gap+2*j),y=(j<2?-1:1)*(3+j+gap*.86);
+     line(g,x*.45,y*.65,x+4,y*1.26,j%2?c:'#ffd471',2+2*power);
+     rect(g,x+4,y*1.26-1,3,3,milk)
+    }
+    break;
+   case 'ink':case 'splash':
+    for(const side of [-1,1]){
+     const x=d*(side<0?.76:.56),y=side*d*.53;
+     line(g,0,0,x*.56,y*.9,c,1+4*power);
+     line(g,x*.56,y*.9,x,y,c,1+2*power);
+     rect(g,x+gap*.55,y-1,4,3,kind==='ink'?ink:milk);
+     rect(g,-gap-4,side*gap,5,3,c)
+    }
+    if(kind==='ink'){
+     line(g,-d*.74,d*.53,d*.76,-d*.52,ink,3+4*power);
+     line(g,-d*.65,d*.55,d*.5,-d*.26,c,2*power)
+    }
+    break;
+   case 'feather':case 'void':case 'wave':case 'pierce':
+    for(const side of [-1,1]){
+     const y=side*d*.57,x=d*.34;
+     if(kind==='void'){
+      const k=d-gap*.73;
+      line(g,side*k,0,side*(k-6),6*side,c,3);
+      line(g,side*k,0,side*(k-6),-6*side,c,3);
+      rect(g,-2,side*k-2,4,4,'#debdff')
+     }else if(kind==='pierce'){
+      line(g,side*d,0,side*gap*.56,0,c,1+4*power);
+      line(g,side*(gap+2),-6,side*gap,6,milk,2*power)
+     }else if(kind==='wave'){
+      line(g,0,0,x,y*.83,c,1+4*power);line(g,x,y*.83,-x*.26,y*1.33,c,1+3*power);
+      line(g,-x*.26,y*1.33,-x,y,milk,2*power)
+     }else{
+      line(g,gap,0,x*1.58,y,c,1+3*power);line(g,x*1.58,y,x*2.4,y*.71,milk,2*power);
+      rect(g,-gap-3,side*gap,4,3,c)
+     }
+    }
+    break;
+   case 'star':
+    for(const side of [-1,1]){
+     line(g,gap*side,0,d*side,0,c,1+2*power);
+     line(g,0,gap*side,0,d*.74*side,c,1+2*power);
+     rect(g,(gap+6)*side-1,(gap+5)*side-1,3,3,milk)
+    }
+    break;
+   case 'crush':
+    for(const side of [-1,1]){
+     line(g,gap,side*gap*.56,d*.73,side*d*.43,c,1+4*power);
+     rect(g,-gap-6,side*(gap+4),5,4,c);
+     rect(g,d*.58,side*(gap+6),4,4,milk)
+    }
+    line(g,-d*.64,0,d*.53,0,milk,2.5*power);break;
+   default:
+    // Spent metal fans out past the target, never back toward the muzzle.
+    line(g,-d*.5,0,d*.69,0,c,1+2*power);
+    for(const side of [-1,1]){
+     const y=side*d*.47;
+     line(g,gap,side*gap*.45,d*(side>0?.77:1),y,c,1+2*power);
+     rect(g,3+gap,y,3,2,milk)
+    }
+  }
+  if(f.crit&&!busy&&!calm){
+   line(g,-d*.51,-d*.56,d*.51,d*.56,gold,1+2.5*power);
+   line(g,-d*.27,-d*.29,d*.27,d*.29,milk,2*power)
+  }
+  const s=(f.heavy?3.9:2.8)*(.42+.58*power);
+  rect(g,-s,-s,s*2,s*2,milk)
+ }
  function star(g,x,y,s,color){
   rect(g,x-s,y-s*.19,2*s,s*.4,color);rect(g,x-s*.18,y-s,s*.4,2*s,color);
   rect(g,x-s*.4,y-s*.4,s*.8,s*.8,color);rect(g,x-s*.2,y-s*.2,s*.4,s*.4,milk)
  }
+ function facet(g,c,...v){
+  g.fillStyle=c;g.beginPath();g.moveTo(v[0],v[1]);
+  for(let i=2;i<v.length;i+=2)g.lineTo(v[i],v[i+1]);
+  g.closePath();g.fill()
+ }
  function crest(g,f,z){
-  const u=1-z,c=f.color,q=f.kind,i=f.id,r=f.r*(1-.75*z**3);
+  const c=f.color,q=f.kind;
   g.translate(f.x,f.y);
   if(q==='fissure'){
    g.rotate(f.a);
@@ -109,75 +312,52 @@ function battleArt({rect,circle,glow,line,ink,milk,gold,calm,scene}){
    return
   }
   if(q==='quake'){
-   g.scale(1,.81+u*.19);
-   circle(g,0,0,r,'#ffb83e45',false,21*z);circle(g,0,0,r-2,'#f58b2c',false,6*z);circle(g,0,0,r,milk,false,3*z);
-   for(let j=0;j<20;j++){
-    g.rotate(TAU/20);rect(g,-4,-r,4+j%3,7+18*z,j%2?'#fa9143':'#ffe062')
+   // Offset successive stomps so their seams split different slabs.
+   const k=calm?.67:z,r=f.r*(1-.59*k**4);
+   g.rotate(f.r*.014);
+   for(let j=0;j<7;j++){
+    g.rotate(TAU/7);g.save();g.scale(1,j%2?1:-1);
+    const d=r*(1-.071*(j*3%4)),x=23+(d-23)*(.32+.03*(j%3)),y=d*.11;
+    const h=(.4+.6*k)*(15+4*(j%4)),a=x+(d-x)*.35,b=x-5;
+    facet(g,ink,24,0,x,-y,b,1,d,y,x,9,x-10,1);
+    facet(g,'#e86c34',25,0,x,-y+2,b,2,d,y,x,6,b-5,1);
+    facet(g,gold,25,0,x,-y+2,b,2,d,y,b-3,4,x-4,-y+5);
+    facet(g,gold,a,y*.36,a+5,-6,d*.84,-2*y,a+10,-4,a+4,4);
+    facet(g,'#743736',b,8,x+h,9,x+h-4,h+8,x-2,h+5,b-4,h);
+    facet(g,'#bb5737',b,8,x+h,9,x+6,h*.69+6,b-4,h);
+    facet(g,'#ffad51',b,8,x+h,9,x+6,15,b-3,18);
+    facet(g,milk,b,8,x+h,9,x+2,12);
+    rect(g,a+4,h+7,5,5,gold);
+    if(j%2)chip(g,a+9,-y-4,2,'stone','#ffbf77','#852f23',1);
+    g.restore()
    }
    return
   }
   if(q==='nova'){
-   glow(g,0,0,r*1.37,'#7b54ff',.72*z);
-   g.rotate(.7*u);circle(g,0,0,r,'#d7a4ff',false,2.5*z);
-   for(let j=0;j<6;j++){
-    g.rotate(TAU/6);
-    line(g,r*.73,0,r*1.23,0,j%2?'#9d80ff':'#f1c4ff',3*z);
-    star(g,r,0,z*9,milk)
+   const k=calm?.67:z,r=f.r*(1-.55*k**3),w=r*(.08+.12*k);
+   glow(g,0,0,r*1.17,'#7b54ff',.45*k);
+   g.rotate(.16-.47*k);
+   for(let j=0;j<4;j++){
+    g.rotate(TAU/4);
+    const x=r*.47,y=r*.56;
+    facet(g,'#9662f8',6,0,x,-w,r,0,x,w);
+    facet(g,'#e1b9ff',9,0,x,-w,r,0,x,2);
+    facet(g,milk,x*.59,0,x,-w*.52,r,0);
+    line(g,x,w*.75,x+4,x*.7,'#ba9dff',2);
+    line(g,x+4,x*.7,y,y,milk,1.7);
+    star(g,y,y,3+k*6,j%2?milk:'#a4eeff')
    }
-   star(g,0,0,30*z,'#dbb2ff');return
+   return
   }
-  const small=q==='sigil',mode=small?i*2:i,who=mode>>1,secondary=mode%2;
-  const count=small?4:[8,6,5,4,6,12,6,8,5,8,6,7,6,8,5,7][mode];
-  g.rotate(f.a+(calm?0:u*(secondary?-1:1)*(who===1?1.56:.58)));
-  glow(g,0,0,r*.87,c,.3*z);
-  circle(g,0,0,r,c+'8a',false,1.7+z);
-  for(let j=0;j<count;j++){
-   g.rotate(TAU/count);g.save();g.translate(r,0);g.scale(small?.49:1,small?.49:1);
-   switch(who){
-    case 0:
-     if(secondary){circle(g,0,0,9,c);rect(g,-14,-1,27,2,milk);rect(g,-1,-14,2,27,milk)}
-     else for(const sign of [-1,1]){rect(g,-23,sign*5-2,33,4,c);rect(g,-9,sign*5-1,21,2,milk)}
-     break;
-    case 1:
-     g.rotate(secondary?.6:-.74);rect(g,-13,-3,36,6,c);rect(g,-7,-2,31,3,milk);rect(g,-12,-8,4,16,gold);
-     if(!secondary){g.beginPath();g.arc(-9,-18,31,.45,2.2);g.strokeStyle=c;g.lineWidth=3;g.stroke()}
-     break;
-    case 2:
-     if(secondary){g.rotate(.77);rect(g,-7,-7,14,14,c);rect(g,-3,-3,6,6,milk)}
-     else for(let m=0;m<6;m++){g.rotate(TAU/6);rect(g,-1,0,2,19,c);rect(g,-4,10,8,3,milk)}
-     break;
-    case 3:
-     if(!secondary){rect(g,-7,-7,14,14,c);rect(g,-4,-4,8,8,ink);rect(g,6,-2,9,4,milk)}
-     else {rect(g,-8,-9,13,5,c);rect(g,-8,4,13,5,c);rect(g,-10,-9,5,18,milk)}
-     break;
-    case 4:
-     g.rotate(secondary?.75:0);rect(g,-19,-2,32,4,milk);
-     for(let sign of [-1,1])line(g,sign*2,sign*8,14,0,c,4);
-     if(secondary)rect(g,-7,-6,12,12,c);
-     break;
-    case 5:
-     if(secondary){g.rotate(.785);rect(g,-9,-2,18,4,c);rect(g,-2,-9,4,18,milk)}
-     else {g.beginPath();g.arc(0,7,19,3,6.16);g.strokeStyle=c;g.lineWidth=5;g.stroke();star(g,17,0,5,milk)}
-     break;
-    case 6:
-     if(secondary){line(g,-14,-10,9,0,c,5);line(g,-14,10,9,0,c,5)}
-     else {rect(g,-5,-15,10,30,c);rect(g,-1,-12,5,24,milk);rect(g,3,-6,4,12,gold)}
-     break;
-    case 7:
-     star(g,0,0,secondary?14:10,c);
-     if(!secondary)line(g,0,0,r*(Math.cos(2*TAU/count)-1),r*Math.sin(2*TAU/count),'#b5a1ff77',1.7);
-     break
-   }
-   g.restore()
-  }
+  CrestArt.active(g,f,z,calm)
  }
- function effect(g,f,z){
+ function effect(g,f,z,busy=false){
   switch(f.kind){
    case 'ultimate':case 'sigil':case 'nova':case 'quake':case 'fissure':crest(g,f,z);break;
    case 'crescent':swipe(g,f,z);break;
-   case 'strike':case 'sever':hit(g,f,z);break;
-   case 'fracture':fracture(g,f,z);break;
-   case 'ascend':case 'focus':magic(g,f,z);break;
+   case 'strike':case 'sever':hit(g,f,z,busy);break;
+   case 'fracture':fracture(g,f,z,busy);break;
+   case 'ascend':case 'loot':case 'focus':case 'syncHit':case 'chargeLock':case 'thrust':case 'morph':case 'glint':case 'gateFlicker':CrestArt.accent(g,f,z);break;
    default:return false
   }
   return true
@@ -196,27 +376,33 @@ function battleArt({rect,circle,glow,line,ink,milk,gold,calm,scene}){
      star(g,u.x+(f.x-u.x)*k,u.y+(f.y-u.y)*k,3.6,milk)
     }
     circle(g,f.x,f.y,6,c,true)
-   }else if(f.kind==='hive'){
-    g.save();g.translate(f.x,f.y);glow(g,0,0,31,c,.49);
-    rect(g,-14,-10,28,20,ink);rect(g,-11,-12,22,24,ink);
-    rect(g,-11,-8,22,16,c);rect(g,-9,-10,18,20,c);
-    for(let j=-1;j<=1;j++)rect(g,j*7-2,-6,4,12,ink);
-    star(g,0,0,7+Math.sin(t*7)*2,milk);g.restore()
-   }else if(f.kind==='duststorm'||f.kind==='seal'||f.kind==='beacon'){
-    const dust=f.kind==='duststorm';
-    for(let j=0;j<(dust?24:7);j++){
-     const a=j*2.4+t*(dust?4:1.5),z=dust?.19+j*.033:.91;
-     star(g,f.x+Math.cos(a)*f.r*z,f.y+Math.sin(a)*f.r*z,dust?3:5,c)
-    }
    }
   }
   const k=r.buffs,p=r.p;
   if(k.wall>0){
-   glow(g,p.x,p.y,94,'#f8b740',.31);
-   circle(g,p.x,p.y,78,'#ffb92442',true);circle(g,p.x,p.y,78,'#fff39e',false,2);
-   g.save();g.translate(p.x,p.y);g.rotate(t*.85);
-   for(let i=0;i<8;i++){
-    g.rotate(TAU/8);rect(g,72,-17,10,34,'#f9b331');rect(g,74,-14,5,28,'#fff3ad');rect(g,78,-7,5,14,'#fffde7')
+   // Castellation crowns sit on the actual 78-unit interception boundary.
+   g.save();g.translate(p.x,p.y);g.setLineDash([7,6]);
+   const h=calm?0:Math.max(0,k.wall-2.8)*35;
+   for(let i=0;i<4;i++){
+    g.rotate(TAU/4);
+    g.beginPath();g.arc(0,0,78,.45,1.12);g.strokeStyle='#ffda86bd';g.lineWidth=2;g.stroke();
+    for(const s of [-1,1]){
+     g.save();g.scale(s,1);
+     facet(g,'#813928',10,-66,33,-63,31,-55,14,-49);
+     rect(g,18,-71,15,11,gold);rect(g,18,-71,15,3,milk);
+     rect(g,22,-64,6,7,ink);rect(g,24,-63,2,4,gold);
+     facet(g,gold,10,-55,34,-58,30,-54,12,-51);g.restore()
+    }
+    facet(g,'#85442b',-17,-71,17,-71,14,-51,0,-41-h,-14,-51);
+    facet(g,gold,-14,-71,14,-71,12,-53,0,-43-h,-12,-53);
+    facet(g,'#dd7923',0,-71,14,-71,12,-53,0,-43-h);
+    // The three merlons dim as the three seconds run out.
+    for(let j=0;j<3;j++){
+     const x=j*11-15;
+     rect(g,x,-78,8,9,'#eaa036');rect(g,x,-78,8,6,k.wall>j?milk:'#875044')
+    }
+    facet(g,ink,0,-69,10,-60,0,-47-h,-10,-60);
+    facet(g,milk,0,-66,5,-60,0,-53-h,-5,-60)
    }
    g.restore()
   }

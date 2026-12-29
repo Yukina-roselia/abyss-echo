@@ -28,7 +28,7 @@ class DuelRun extends EncounterRun{
  }
  save(){}
  hurt(o){
-  if(!this.busy&&!this.room.clear&&this.p.iframe<=0&&(this.squad||this.boss?.hp>0))this.hitsTaken++;
+  if(!o?.statusTick&&!this.busy&&!this.room.clear&&this.p.iframe<=0&&(this.squad||this.boss?.hp>0))this.hitsTaken++;
   super.hurt(o)
  }
  reward(){this.finish(true)}
@@ -230,7 +230,7 @@ const Arena=(()=>{
  const racks=[
   ['近战',w=>!w.mag],['蓄力',w=>w.charge||FORMS[w.id]?.charge],
   ['双形态',w=>FORMS[w.id]],['远程',w=>w.mag],['全部',()=>true],
-  ['新增',w=>w.id>=70],['改造',w=>REWORKED.includes(w.id)]
+  ['星门',w=>w.id>=70&&w.id<120],['改造',w=>REWORKED.includes(w.id)],['新锐',w=>w.id>=120]
  ];
  const workshopRack=5;
  // Distances and framing are in world pixels. A pose is a 60 Hz offset
@@ -268,7 +268,7 @@ const Arena=(()=>{
   79:{span:317,depth:204,pose:15,dx:0,dy:54},
   80:{span:312,depth:160,pose:9},81:{span:349,depth:233,pose:23,tap:11,dx:9,dy:56},
   82:{gap:238,span:415,depth:158,pose:10,beat:1},83:{gap:142,span:438,depth:168,pose:21,dx:96,dy:36},
-  84:{gap:348,span:528,depth:173,pose:27,tap:25},
+  84:{gap:348,span:528,depth:173,pose:18,tap:22},
   85:{gap:172,span:389,depth:204,pose:22,beat:1},
   86:{gap:146,span:438,depth:232,pose:14,dx:63,dy:52},
   87:{gap:204,span:422,depth:172,pose:29},
@@ -305,14 +305,29 @@ const Arena=(()=>{
   117:{gap:250,span:490,depth:248,pose:25},
   118:{gap:201,span:474,depth:212,pose:37},
   '118b':{gap:199,span:463,depth:266,pose:32},
-  119:{gap:194,span:528,depth:269,pose:18,tap:7,dx:72,dy:28}
+  119:{gap:194,span:528,depth:269,pose:18,tap:7,dx:72,dy:28},
+  120:{gap:156,span:435,depth:216,pose:43,dx:75,dy:54,hold:118,wall:132},
+  121:{gap:170,span:471,depth:226,pose:57,dx:41,dy:64,hold:92,wall:96}
  };
  let film=null;
  window.addEventListener('resize',()=>film?.resize());
  let slot='primary',rack=0,focusId=0,secondForm=false,light=false,paused=false;
- function animateArm(){
+ function animateArm(audition){
   const c=$('#arm-demo');
-  const r=new EncounterRun(setup.hero,null,()=>{},null,null,setup.variant,focusId);
+  // The opening pose may be dozens of simulation frames into a combo.
+  // Save one real release from that silent seek instead of playing all of
+  // them together. Only a requested audition can play the next cycle.
+  let seeking=true,opening=null,audible=0;
+  function listen(type,q){
+   if(seeking){
+    if(type==='shot'&&!q.draw&&q.id===focusId)opening=q;
+    return
+   }
+   if(!audible||paused||document.hidden||!c.isConnected||screen!=='duelArms')return;
+   if(type==='shot')Sound.shot(q,true);
+   else if(type==='ailment')Sound.ailment(q,true)
+  }
+  const r=new EncounterRun(setup.hero,null,listen,null,null,setup.variant,focusId);
   r.held.alt=secondForm;
   const feature=rack===6&&!secondForm;
   const w=r.weapon,id=w.id,set=sets[secondForm?id+'b':id]||sets[id]||{};
@@ -375,8 +390,10 @@ const Arena=(()=>{
    if(morph&&step===(id===47?56:29))input.use=true;
    if(id===25&&w.mag)input.lockTarget=r.enemies[0];
    if(set.aim)input.lockTarget=r.enemies[(r.held.fired||0)%r.enemies.length];
+   if(id===121)input.aim=(r.held.fired||0)===1?.32:(r.held.fired||0)>1?-.32:0;
    if(id===93)input.aim=(step-release)%gapFrames<15?-.23:.22;
    r.tick(1/60,input);
+   if(audible>0)audible--;
    if(caption){
     const title=r.weapon.mode||r.weapon.name;
     if(caption.textContent!==title)caption.textContent=title
@@ -394,6 +411,11 @@ const Arena=(()=>{
    if(r.rangeDmg){tick();tick()}
   }
   r.stop=Math.max(.105,r.stop||0);
+  seeking=false;
+  if(audition&&!paused){
+   audible=end;
+   if(opening)listen('shot',opening)
+  }
 
   let raf=0;
   const drawPreview=()=>Paint.preview(c,r,false);
@@ -418,15 +440,15 @@ const Arena=(()=>{
    raf=requestAnimationFrame(paint)
   }
   film={
-   close(){cancelAnimationFrame(raf);film=null},
+   close(){cancelAnimationFrame(raf);Sound.stopPreview();film=null},
    resize,
    toggle(){
     paused=!paused;
     const b=c.parentNode;
     b.setAttribute('aria-label',(paused?'播放':'暂停')+'招式演示');
     b.querySelector('i').remove();b.insertAdjacentHTML('beforeend',ico(paused?'play':'pause'));Art.icons(b);
-    if(paused)cancelAnimationFrame(raf);
-    else{prev=0;raf=requestAnimationFrame(paint)}
+    if(paused){cancelAnimationFrame(raf);Sound.stopPreview()}
+    else{audible=end;prev=0;raf=requestAnimationFrame(paint)}
    }
   };
   resize();
@@ -441,6 +463,10 @@ const Arena=(()=>{
   const badge=w.charge?`<span>${w.mode?'<em>'+w.mode+' · </em>':''}${light?'轻点':'满蓄'}</span>`:'';
   const combo=rack===6&&!secondForm&&[4,47,48,53].includes(focusId)?'<span class="combo-label"></span>':'';
   const tray=$('.arm-preview');
+  // A direct #spark or #ray link creates an empty tray, as does changing
+  // category. Both stay silent until a weapon or playback is chosen.
+  const audition=!!tray.querySelector('#arm-demo')||
+   (backCatalog?.preview&&backCatalog.cmd==='tryArm/'+focusId);
   tray.innerHTML=`<div class="arm-heading"><b style="color:${COLORS[w.q]}">${w.name}</b><small>${w.mode||RARITY[w.q]}</small>${form}${short}</div>
    <button class="arm-cinema" data-go="armPause" aria-label="${paused?'播放':'暂停'}招式演示">
     <canvas id="arm-demo" width="560" height="232"></canvas>${badge}${combo}${ico(paused?'play':'pause')}
@@ -449,14 +475,14 @@ const Arena=(()=>{
   decorate(tray);
   for(const b of $$('.rack-grid button'))b.ariaPressed=String(+b.dataset.go.split('/')[1]===focusId);
   $('[data-go="duelFit"]').textContent=setup[otherSlot()]===focusId?'互换主副武器':slot==='primary'?'装备为主武器':'装备为副武器';
-  animateArm()
+  animateArm(audition)
  }
  function armList(){
   const all=GUNS.filter(racks[rack][1]);
   const nav=racks.map(([n],i)=>`<button data-go="rack/${i}" aria-pressed="${i===rack}">${n}</button>`).join('');
-  const cards=all.map(w=>`<button data-go="demo/${w.id}" style="--tone:${COLORS[w.q]}">${pic('gun',w.id)}<span>${w.name}</span></button>`).join('');
+  const cards=all.map(w=>`<button data-go="demo/${w.id}" style="--tone:${COLORS[w.q]}">${pic('gun',w.id)}<span>${w.name}</span>${rack===7?`<small>${w.id===120?'冷光 · 冻结 · 游鳐':'折刃 · 放电 · 回收'}</small><i>${RARITY[w.q]} · ${w.mana} 魔力</i>`:''}</button>`).join('');
   modal('duelArms',slot==='primary'?'选择主武器':'选择副武器',`<div class="rack-view">
-   <div class="rack-main"><div class="rack-tabs">${nav}</div><div class="rack-grid">${cards}</div></div>
+   <div class="rack-main"><div class="rack-tabs">${nav}</div><div class="rack-grid${rack===7?' spotlight':''}">${cards}</div></div>
    <div class="arm-preview"></div></div>
    <div class="duel-go"><small>共 ${all.length} 把　·　点武器预览实战招式</small>${btn('back','取消')}${btn('duelFit','装备','gold')}</div>`,'wide');
   loadoutPreview();
@@ -498,6 +524,8 @@ const Arena=(()=>{
    case 'fieldArms':
     slot='primary';paused=reduced;rack=6;previewId(69);armList();break;
    case 'duelArms':openArms(i);break;
+   case 'sparkArms':
+    slot='primary';paused=reduced;rack=7;previewId(i===120?120:121);armList();break;
    case 'newArms':
     slot='primary';paused=reduced;rack=workshopRack;previewId(74);armList();break;
    case 'rack':rack=i;previewId(GUNS.find(racks[rack][1]).id);armList();break;

@@ -46,6 +46,7 @@ class Constellation extends Workshop{
  castActive(a){
   const k=this.buffs,p=this.p,id=this.hero*2+(this.variant||0);
   this.crest('ultimate',p,.56,101,id);
+  if(id===2||id===13)this.effects.at(-1).a=a;
   this.sound('skill'+id);
   super.castActive(a);
   switch(id){

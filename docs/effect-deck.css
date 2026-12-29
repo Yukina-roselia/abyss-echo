@@ -1,0 +1,47 @@
+/* Live sampler and the two-piece feature rack. */
+#panel[data-view=effects]{
+ width:min(934px,94vw,151vh);max-height:96vh;
+ padding:clamp(7px,2.3vh,22px) clamp(9px,2.9vh,28px);
+ --fx-gap:clamp(5px,1.4vh,14px);overflow:auto
+}
+#panel[data-view=effects] h2{font-size:clamp(17px,3.75vh,29px);margin:0 0 var(--fx-gap);line-height:1.2}
+.effect-wall{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--fx-gap)}
+.effect-wall button{
+ display:block;position:relative;padding:0;min-width:0;overflow:hidden;
+ color:var(--kind);border:1px solid #36506a;background:linear-gradient(105deg,#11263e,#0a1930);box-shadow:inset 0 -2px #082037;
+}
+.effect-wall button:focus-visible,.effect-wall button:hover{border-color:var(--kind)}
+.effect-wall canvas{width:100%;display:block;height:auto;image-rendering:pixelated;border:0}
+.effect-wall span{display:flex;align-items:center;justify-content:space-between;border-left:3px solid var(--kind);padding:.59em .66em;line-height:1.2;gap:.24em;font-size:clamp(12px,2.4vh,19px);white-space:nowrap}
+.effect-wall small{color:#c2d8ea;font-size:.82em}
+.effect-wall b{color:var(--kind)}
+.effect-wall.mono{filter:grayscale(1)}
+.ef-foot,.ef-foot>div{display:flex;align-items:center;gap:var(--fx-gap)}
+.ef-foot{justify-content:space-between;margin-top:var(--fx-gap)}
+.ef-foot small{font-size:clamp(12px,2.1vh,16px);color:#a6c3d9}
+#panel .ef-foot button{min-height:28px;height:clamp(30px,6.1vh,49px);font-size:clamp(12px,2.2vh,18px)}
+#panel .ef-access {display:block;margin:10px auto 12px;min-height:33px;padding:.32em 1em;color:#b6fbfa;background:#123858;border:1px solid #41768c;border-radius:4px;font-size:clamp(14px,2.14vmin,17px)}
+#panel .rack-grid.spotlight{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);grid-auto-rows:unset;align-content:stretch;overflow:visible}
+#panel .spotlight button{height:auto;padding:8% 4%;gap:clamp(5px,2vh,18px);justify-content:center;background:radial-gradient(ellipse at 50% 34%,color-mix(in srgb,var(--tone) 16%,#101532),transparent 72%),#0d2036;border-color:#28435e}
+#panel .spotlight button[aria-pressed=true]{border-color:var(--tone);box-shadow:inset 0 0 0 1px var(--tone),inset 0 -3px #111631}
+#panel .spotlight button::after{background:var(--tone)}
+#panel .spotlight span{font-size:clamp(14px,3vh,22px);color:var(--tone);font-weight:800}
+#panel .spotlight .pic{width:95%;height:min(15vh,40%);flex:none;min-height:0;filter:drop-shadow(0 6px #050c21)}
+.spotlight small{font-size:clamp(11px,2.04vh,16px);color:#b6cede}
+.spotlight i{font:700 clamp(10px,1.83vh,14px) var(--numerals);letter-spacing:.07em;color:#83a1bd}
+@media (max-height:530px){
+ #panel[data-view=effects]{width:min(96vw,166vh)}
+ .effect-wall span{padding:.39em .33em}
+ .effect-wall small{font-size:10px}
+ .effect-wall canvas{max-height:25vh;object-fit:contain;background:#0d233a}
+ #panel .ef-foot button{min-height:28px;height:28px;padding-block:0}
+ #panel[data-view=effects] .close{top:2px;right:5px}
+}
+@media (max-height:360px){
+ .effect-wall canvas{max-height:23.5vh}
+ #panel .spotlight button{gap:5px}
+}
+@media (orientation:portrait){
+ #panel[data-view=effects]{width:95vw}
+ .effect-wall{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

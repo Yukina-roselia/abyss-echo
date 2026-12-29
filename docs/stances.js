@@ -446,9 +446,11 @@ const Stances=(()=>{
   if(e.hp<=0||e.shielded)return;
   let mark=r.hazards.find(h=>h.kind==='venom'&&h.target===e&&h.life>0);
   if(!mark)mark=r.archiveField(e,'venom',e.r+4,2,{dmg:s.damage*.64,color:s.color},16,{target:e,doses:0});
-  mark.life=mark.max;
-  if(++mark.doses>=3){
-   mark.life=0;r.ring(e,s.color,74,.25);r.sparks(e,s.color);
+  mark.life=mark.max;Conditions.burst(r,e,'poison',.55);
+  e.venomUntil=r.time+mark.max;e.venomDoses=++mark.doses;
+  if(mark.doses>=3){
+   e.venomUntil=0;
+   mark.life=0;Conditions.burst(r,e,'poison',3);
    for(const q of r.enemies)if(q.hp>0&&dist(q,e)<74+q.r)r.damage(q,mark.dmg,false,e)
   }
  }
@@ -480,7 +482,7 @@ const Stances=(()=>{
    case 'spark':r.link(along(e,s.a+pi/2,37),along(e,s.a-pi/2,37),s.color);r.sparks(e,s.color,5);break;
    case 'pulse':
     if(s.third&&!s.lightning){
-     s.lightning=true;r.link({x:e.x+17,y:e.y-142},e,s.color,'laser');
+     s.lightning=true;r.boltLink({x:e.x+17,y:e.y-142},e,0,s.color);
      r.damage(e,s.damage*.42,false,b);r.chain(e,s.damage*.5)
     }
     break;
@@ -497,7 +499,7 @@ const Stances=(()=>{
      s.linked=true;
      // Arc only once per drill, even when several bodies touch the bit.
      const target=r.nearest(e,178,e,true);
-     if(target){r.link(e,target,s.color);r.damage(target,d*.66,false,b)}
+     if(target){r.boltLink(e,target,0,s.color);r.damage(target,d*.66,false,b)}
     }
     break;
    case 'plow':push=245;break;
@@ -526,14 +528,16 @@ const Stances=(()=>{
   pose(r,s,t);
   if(s.stage!==before&&!s.echo){
    if(s.id===14)r.sound('burn');
-   if(s.id===22||s.id===45)r.sound('slam');
+   if(s.id===22)r.sound('tidalBreak');
+   if(s.id===45)r.sound('fistRock');
    if(s.id===41&&s.counter)r.sound('riposte');
-   if(s.id===74&&s.stage===s.draw.teeth)r.sound('chord');
-   if(s.id===75&&s.stage===1||s.id===79&&s.stage===1)r.sound('slam');
-   if(s.id===76)r.sound('shatter');
+   if(s.id===74&&s.stage===s.draw.teeth)r.sound('drillArc');
+   if(s.id===75&&s.stage===1)r.sound('anchorLand');
+   if(s.id===79&&s.stage===1)r.sound('axeFall');
+   if(s.id===76)r.sound('plowIce');
    if(s.id===77)r.sound(s.stage===2?'riposte':'edge');
    if(s.id===78&&s.stage>1)r.sound('bell');
-   if(s.id===81&&s.stage===s.draw.buds+1)r.sound('shatter')
+   if(s.id===81&&s.stage===s.draw.buds+1)r.sound('lotusClose')
   }
   // Only the initial frame needs a full scan. Bullets crossing an active
   // part on later frames already pass through Battlecraft.intercept.
@@ -577,7 +581,6 @@ const Stances=(()=>{
   s.contains=(q,extra=q.r||0)=>contains(r,s,q,extra);
   r.blades.push(s);
   if(!echo){
-   r.sound(blade.voice);
    if(w.charge&&u>=.99){r.sound('release');r.sparks(o,color,9,165)}
    r.searchWall(along(o,a,77))
   }

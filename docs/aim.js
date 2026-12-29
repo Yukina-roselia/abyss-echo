@@ -20,7 +20,7 @@ const Aim=(()=>{
  function hit(crit){
   let now=performance.now();if(crit||now>hitTime+60){heavy=crit;hitTime=now}
   mark=now+(crit?124:86);
-  Sound.fx(crit?'critical':'confirm')
+  // Per-material impact audio is dispatched by the damage event.
  }
  function sync(){
   auto.setAttribute('aria-pressed',autoFire);auto.querySelector('small').textContent=autoFire?'连射':'自动';
@@ -34,7 +34,7 @@ const Aim=(()=>{
   for(let e of r.enemies){
    if(e.hp<=0||e.shielded)continue;
    const d=dist(e,p),delta=Math.abs(norm(angle(p,e)-dir)),snap=Math.atan2(e.r+4,Math.max(20,d)),isOld=e===old;
-   const reach=weapon.id===98?298:weapon.id===111?470:weapon.id===94?575:weapon.id===110?529:Infinity;
+   const reach=weapon.id===121?848:weapon.id===98?298:weapon.id===111?470:weapon.id===94?575:weapon.id===110?529:Infinity;
    if(free&&d>reach+e.r)continue;
    const can=weapon.id===25||weapon.id===117||r.sight(p,e,blade&&d<80?1:weapon.id===10?9:4);
    if(!can)continue;
@@ -77,7 +77,7 @@ const Aim=(()=>{
     let v='v'+key;
     prev[v]+=smooth*(clamp((e[key]-prev[key])*60,-speed,speed)-prev[v]);prev[key]=e[key]
    }
-   if(e===target&&r.weapon.mag&&r.weapon.id!==13&&r.weapon.id!==25&&!e.burst&&!e.act){
+   if(e===target&&r.weapon.mag&&r.weapon.id!==13&&r.weapon.id!==120&&r.weapon.id!==25&&!e.burst&&!e.act){
     let t=clamp((dist(p,e)-20)/r.projectileSpeed(r.weapon.id),0,.42)*(mode==='mouse'?.76:.94);
     let q={x:e.x+prev.vx*t,y:e.y+prev.vy*t,hp:e.hp};
     if(r.sight(p,q,4))selected=q
@@ -98,7 +98,7 @@ const Aim=(()=>{
  // change. Use the visible body (including a flying enemy's head), not
  // the floor contact point, when looking for a hidden attack wind-up.
  const tape=document.getElementById('memory-track'),tip=document.getElementById('tip');
- const bossbar=document.getElementById('bossbar'),loot=document.getElementById('loot');
+ const bossbar=document.getElementById('bossbar'),loot=document.getElementById('loot'),alerts=document.getElementById('alerts');
  const vitals=document.getElementById('vitals'),reserveBars=document.getElementById('reserve-bars');
  let coverage=[],coverKey='',lastRun=null;
  function clearCover(){
@@ -108,10 +108,12 @@ const Aim=(()=>{
  function showThreats(r,now,hero){
   if(r.room.clear||r.practice){if(coverage.length)clearCover();return}
   const cam=Paint.camera;
-  const stamp=[cam.w,cam.h,r.age,r.wave,r.held.id,!!r.held.alt,tape.hidden,bossbar.hidden,loot.hidden,tip.textContent,touch,root.classList.contains('arranged')].join('|');
+  const note=alerts.style.opacity==='1'?alerts.textContent:'';
+  const stamp=[cam.w,cam.h,r.age,r.wave,note,r.held.id,!!r.held.alt,tape.hidden,bossbar.hidden,loot.hidden,Object.keys(r.ailments||{}).join(','),tip.textContent,touch,root.classList.contains('arranged')].join('|');
   if(coverKey!==stamp||lastRun!==r){
    clearCover();coverKey=stamp;lastRun=r;
-   for(const el of document.querySelectorAll('#hud .action,#move,#aim,#gun,#reserve,#auto,#memory-track,#minimap,#vitals,#loot,#roomtitle,#bossbar,#tip')){
+   for(const el of document.querySelectorAll('#hud .action,#move,#aim,#gun,#reserve,#auto,#memory-track,#minimap,#vitals,#conditions,#loot,#roomtitle,#bossbar,#tip,#alerts')){
+    if(el===alerts&&!note)continue;
     const b=el.getBoundingClientRect();
     if(!b.width||!b.height)continue;
     const pad=el.id==='aim'||el.id==='move'?el.id:null;
@@ -143,6 +145,9 @@ const Aim=(()=>{
   }
   for(const h of r.hazards){
    if(h.blueFuse||h.trap)reveal(Paint.point(h.x,h.y),10,12,10)
+  }
+  for(const h of r.traps||[])if(h.phase===1||h.phase===2){
+   for(const c of h.cells||[])reveal(Paint.point(c.x,c.y),cam.s*14,cam.s*14,cam.s*14)
   }
   for(const shot of r.bullets){
    if(shot.friend)continue;

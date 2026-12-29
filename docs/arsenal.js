@@ -6,7 +6,7 @@ class Arsenal extends Expedition{
  get foes(){return this.enemies.filter(e=>e.hp>0&&!e.shielded)}
  restoreShield(n){
   const p=this.p,was=p.shield;p.shield=Math.min(p.cap,p.shield+n);
-  if(was<p.shield){this.ring(p,'#80ccff',37);this.pop(p,'+'+(p.shield-was),'#78eaff',16)}
+  if(was<p.shield){this.ring(p,'#80ccff',37,.43,'guardUp');this.pop(p,'+'+(p.shield-was),'#78eaff',16)}
   if(p.shield===p.cap)p.recover=0
  }
  erase(pos,r){
@@ -66,15 +66,15 @@ class Arsenal extends Expedition{
      const e=this.nearest(p,1300,null,true);if(!e)return;
      p.a=angle(p,e);p.shake=.10;
      const b=this.bullet(p,p.a,1210,32*power,5,'#ffdc75',9,true,1.03);b.pierce=7;b.crit=true;
-     this.ring(p,'#ffe59a',43,.22);this.sound('pierce')
+     this.ring(p,'#ffe59a',43,.22,'thrust',p.a);this.sound('pierce')
     });break;
    case 2:
     p.dash=.21;p.dashA=a;p.iframe=Math.max(p.iframe,.86);p.combo=.68;p.comboTick=0;break;
    case 3:
-    this.buffs.swords=4;this.buffs.spin=0;this.ring(p,'#7dfde2',97,.5);break;
+    this.buffs.swords=4;this.buffs.spin=0;break;
    case 4:{
     const winter={...where,r:184*this.area,life:4,cd:0,sigils:0};this.buffs.winter=winter;
-    this.ring(winter,'#9aeeff',winter.r,.6);this.sparks(winter,'#acdaff',22,230);break
+    Conditions.burst(this,winter,'frost');this.sparks(winter,'#acdaff',22,230);break
    }
    case 5:
     this.erase(p,125);
@@ -83,7 +83,7 @@ class Arsenal extends Expedition{
       const b=this.bullet(p,p.a+i*TAU/12+j*.31,315,24*power,5,'#9ee5ff',4,true,1.72);
       b.seek=true;b.hunt=true;b.fragment=true
      }
-     this.sound('frost');this.ring(p,'#b2feff',123,.42)
+     this.sound('frost');Conditions.burst(this,p,'frost')
     });break;
    case 6:{
     let first=null;
@@ -101,7 +101,7 @@ class Arsenal extends Expedition{
       if(gap>=70)break
      }
      first??=pos;
-     this.bots.push({...pos,cd:0,life:6,a,heavy:true});this.ring(pos,'#ffc15b',41,.27)
+     this.bots.push({...pos,cd:0,life:6,a,heavy:true});this.ring(pos,'#ffc15b',41,.27,'arrive')
     }
     this.buffs.fireline={a:this.bots.at(-2),b:this.bots.at(-1),cd:0};
     break
@@ -112,7 +112,7 @@ class Arsenal extends Expedition{
     for(let i=0;i<5;i++)this.after(i*.36,()=>{
      const target=this.nearest(p,1300,null,true)||this.nearest(p)||where;
      this.mark(target,'rain',107*this.area,.26,'#aeff8c',o=>{
-      this.ring(o,'#b0ff87',o.r,.28);
+      this.ring(o,'#b0ff87',o.r,.28,'arrowsDown');
       for(let j=0;j<9;j++){
        const x=o.x+Math.cos(j*2.4)*j*10,y=o.y+Math.sin(j*2.4)*j*10;
        this.link({x:x+23,y:y-90},{x,y},'#afff8a','laser')
@@ -172,14 +172,14 @@ class Arsenal extends Expedition{
    if((o.cd-=dt)>0)continue;
    if(id===0){
     if(p.shield>=p.cap)continue;
-    this.link(o,p,'#abff8e');this.restoreShield(1);o.cd=7
+    this.link(o,p,'#abff8e','rescue');this.restoreShield(1);o.cd=7
    }else if(id===1){
     const e=this.nearest(o,665,null,true);if(!e)continue;
     const b=this.bullet(o,angle(o,e),390,32*this.allyPower,5,'#ff984b',-2,true,1.82);
     b.seek=true;b.fragment=true;b.pierce=b.bounce=0;o.cd=2.4
    }else{
     if(!this.bullets.some(b=>!b.friend&&b.life>0&&dist(b,p)<107))continue;
-    this.erase(p,130);this.ring(p,'#a5a0ff',131,.32);this.link(o,p,'#b8bdff');o.cd=5
+    this.erase(p,130);this.ring(p,'#a5a0ff',131,.32,'mirrorSave');this.link(o,p,'#b8bdff','rescue');o.cd=5
    }
    o.shine=.29
   }
@@ -239,7 +239,7 @@ class Arsenal extends Expedition{
    if(z.cd<=0){
     const caught=this.foes.filter(e=>this.frosted(e));
     if(z.sigils<3&&(z.sigils=Math.min(3,z.sigils+caught.length))===3){
-     this.restoreShield(1);this.link(z,p,'#afffff');this.ring(p,'#abfbff',37,.23);this.sound('frost')
+     this.restoreShield(1);this.link(z,p,'#afffff','rescue');this.ring(p,'#abfbff',37,.23,'guardUp');this.sound('frost')
     }
     for(let e of caught){
      if(!e.elite&&!e.boss)e.ice=.61;
@@ -297,8 +297,8 @@ class Arsenal extends Expedition{
   }else if(id===21){
    this.chain(e,b.dmg);
    this.mark(e,'lightning',56*this.area,.23,'#76e8ff',o=>{
-    this.link({x:o.x+25,y:o.y-130},o);
-    this.ring(o,'#a4fcff',o.r,.26);
+    this.boltLink({x:o.x+25,y:o.y-130},o);
+    Conditions.burst(this,o,'shock');
     for(let t of this.foes)if(dist(t,o)<o.r+t.r)this.damage(t,b.dmg*.82)
    })
   }else if(id===23||id===26){

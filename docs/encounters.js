@@ -154,7 +154,7 @@ class EncounterRun extends Run{
   const fly=flyingFoe(e.id);
   for(let j=3;j<=range;j+=3){
    const {x,y}=toward(e,a,j);
-   if(x<L+e.r||x>R-e.r||y<T+e.r||y>B-e.r||!fly&&this.collision(x,y,e.r))return j-3
+   if(x<L+e.r||x>R-e.r||y<T+e.r||y>B-e.r||this.collision(x,y,e.r,fly))return j-3
   }
   return range
  }
@@ -188,35 +188,40 @@ class EncounterRun extends Run{
   };
   switch(key){
    case 'pounce':rush(162,400);break;
-   case 'thorns':fan(3,.32,204);break;
+   case 'thorns':fan(3,.35,193);break;
    case 'bow':fan(1,0,347);break;
    case 'volley':fan(3,.216,275);break;
    case 'swoop':rush(236,479);break;
    case 'wings':fan(2,.26,257);break;
-   case 'spores':fan(3,.36,212);break;
+   case 'spores':fan(3,.4,205);break;
    case 'charge':rush(273,491);break;
    case 'spit':fan(4,.24,228);break;
-   case 'burst':ring(9,189);break;
+   case 'burst':ring(8,187);break;
    case 'flare':fan(5,.22,225);break;
    case 'crush':m.guard=true;zone(103);break;
-   case 'rock':m.guard=true;break;
+   case 'rock':
+    m.guard=true;
+    if(d>=175&&!e.guard&&this.sight(e,goal,9)){
+     m.boulder=true;fan(1,0,174);e.wait=e.duration=.72
+    }
+    break;
    case 'ram':rush(362,536);break;
    case 'nettle':fan(7,.21,232);break;
-   case 'curse':fan(5,.24,246);break;
+   case 'curse':fan(3,.33,232);break;
    case 'shadow':case 'fold':m.blink=this.blinkPoint(e,p);break;
    case 'rush':m.guard=true;rush(429,596);break;
    case 'hammer':m.guard=true;zone(138);break;
    case 'fissure':m.guard=true;break;
    case 'lamp':fan(4,.29,247);break;
-   case 'pinwheel':ring(11,198);break;
+   case 'pinwheel':ring(9,183);break;
    case 'lunge':rush(325,665);break;
    case 'scythe':zone(98);break;
    case 'snipe':m.beams=[0];break;
    case 'fork':m.beams=[-.16,.16];break;
    case 'mine':fan(3,.3,212);break;
-   case 'shoal':ring(7,177);break;
+   case 'shoal':ring(6,181);break;
    case 'trident':case 'prism':m.beams=arcAngles(3,key==='prism'?.37:.25);break;
-   case 'sweep':ring(15,191);break;
+   case 'sweep':ring(12,197);break;
    case 'tackle':rush(463,620);break;
    case 'impact':zone(205,82);break;
    case 'briar':fan(e.rage?11:9,.17,249);break;
@@ -230,6 +235,11 @@ class EncounterRun extends Run{
    case 'nova':zone(377,158);break
   }
   (e.boss?Dominion:e.id>=26?Bestiary:Tactics).prepare(this,e,m,a,d,p);
+  // Crown seeds and ore splinters leave the central dodge lane empty.
+  if(d>182&&(key==='thornCrown'||key==='oreDump')&&this.sight(e,goal,7)){
+   m.angles=key==='thornCrown'?[-.57,.57]:[-.42,.42];m.speed=key==='thornCrown'?169:212
+  }
+  m.echoes?.forEach((q,index)=>{q.move=key;q.origin=index});
   if(Counterplay.active(this,e))Counterplay.prepare(this,e,m,d);
   if(this.hard&&(e.boss||e.elite)&&(m.radius||m.length)){
    m.heavy=true;e.moveName='重击 ×2 · '+name;
@@ -240,7 +250,7 @@ class EncounterRun extends Run{
    const points=[1,-1].map(side=>onFloor(toward(pos,a+side*Math.PI*.5,offset),50));
    m.label=points.sort((x,y)=>dist(y,p)-dist(x,p))[0]
   }
-  if(m.beams||e.boss||e.elite&&m.length||m.heavy)this.sound('warn');
+  if(m.beams||e.boss||e.elite&&m.length||m.heavy||m.boulder)this.sound('warn');
   else if(FOE_TELLS[key]&&!e.elite&&Counterplay.active(this,e))this.sound(FOE_TELLS[key])
  }
  // Stagger, phase changes and death interrupt chained attacks. Telegraphs
@@ -251,16 +261,17 @@ class EncounterRun extends Run{
    if(e.hp>0&&!e.shielded&&e.sequence===sequence&&!this.room.clear)fn()
   })
  }
- salvo(e,a,offsets,speed){
+ salvo(e,a,offsets,speed,key=e.move||e.lastCast){
+  const origin=Ordnance.muzzle(e,key,offsets.length,a,speed);
   for(const delta of offsets){
-   const b=this.bullet(e,a+delta,speed*(this.hard?1.15:1)*(e.boss||e.elite?1.1:1),1,e.boss?6.4:5.4,e.id===3||e.id>=13?'#ff659e':'#ff594a',null,false,5);
+   const b=this.bullet(origin,a+delta,speed*(this.hard?1.15:1)*(e.boss||e.elite?1.1:1),1,e.boss?6.4:5.4,'#ff594a',null,false,5);
    if(e.charged)b.s*=1.07
   }
   this.sound('foe')
  }
  opening(e,seconds,voice='ward'){
   e.sequence++;e.stagger=seconds;e.cd=.14;e.moveName='失衡';
-  this.ring(e,'#ffe072',e.r+28,.36);this.sound(voice)
+  this.ring(e,'#ffe072',e.boss?119:e.elite?80:54,.36,'stagger');this.sound(voice)
  }
  // Spaced, time-offset marks are dodgeable by walking. Follow-up marks lock
  // a fresh position only when their own visible countdown begins.
@@ -309,10 +320,10 @@ class EncounterRun extends Run{
  waveHit(e,m){
   const d=dist(e,this.p),r=this.p.r;
   if(d<r+m.radius&&(!m.hole||d+r>m.hole))this.contact(e,m.heavy);
-  this.ring(e,'#ff764a',m.radius,.32,'boom');
-  if(m.hole)this.ring(e,'#ffe5a0',m.hole,.35);
+  this.effects.push({kind:'waveHit',id:e.id,x:e.x,y:e.y,r:m.radius,hole:m.hole||0,color:FOES[e.id].aura||'#ff9059',life:.32,max:.32});
   if(m.spikes)for(const offset of m.spikes){
    const a=m.a+offset,o=toward(e,a,m.radius-20);
+   o.foeId=e.id;
    if(o.x>L&&o.x<R&&o.y>T&&o.y<B)this.bullet(o,a,this.hard?285:239,1,6,'#ff815c',null,false,4)
   }
   this.shake=Math.max(this.shake,e.boss?4:2);this.sound('slam')
@@ -320,9 +331,9 @@ class EncounterRun extends Run{
  enemyAction(e){
   const m=e.plan,{a,goal,key}=m;
   const hot=e.rage||e.charged;
-  e.wait=0;e.act='';if(!m.repeat)e.pattern++;e.plan=null;
+  e.wait=0;e.act='';e.lastCast=key;if(!m.repeat)e.pattern++;e.plan=null;
   const cooldown=e.boss?(hot?.6:.81):e.elite?.68:e.guard?.82:.84+Math.random()*.46;
-  e.cd=cooldown/(this.hard?1.17:1)/(e.charged?1.15:1);
+  e.cd=cooldown*Ordnance.recovery(this,e)/(this.hard?1.17:1)/(e.charged?1.15:1);
   if(e.charged&&!m.repeat&&e.pattern%2){
    if(this.index!==0&&this.time>=this.nextTide)this.tide(e);
    else if(this.hazards.filter(o=>o.kind==='bomb').length<5)this.fall(this.enemyGoal(e),56,.99)
@@ -337,7 +348,7 @@ class EncounterRun extends Run{
   if(m.radius)this.waveHit(e,m);
   if(Counterplay.release(this,e,m))return;
   if((e.boss?Dominion:e.id>=26?Bestiary:Tactics).fire(this,e,m))return;
-  const next=(dt,offsets,velocity,turn=0)=>this.follow(e,dt,()=>this.salvo(e,a+turn,offsets,velocity));
+  const next=(dt,offsets,velocity,turn=0)=>this.follow(e,dt,()=>this.salvo(e,a+turn,offsets,velocity,key));
   const fan=(dt,n,spacing,speed)=>next(dt,arcAngles(n,spacing),speed);
   const ring=(dt,n,speed,turn=0)=>next(dt,radialAngles(n),speed,turn);
   const radial=(n,r,s,delay,fuse=false)=>{for(const t of radialAngles(n))this.fall(toward(goal,a+t,r),s,delay,fuse)};
@@ -345,22 +356,22 @@ class EncounterRun extends Run{
   switch(key){
    case 'bow':fan(.21,1,0,380);break;
    case 'volley':case 'wings':e.backstep=.26;break;
-   case 'spores':fan(.25,2,.36,246);break;
+   case 'spores':fan(.39,2,.4,228);break;
    case 'sporeshell':this.lineFall(goal,across,1,105,42,.84);break;
    case 'spit':fan(.24,3,.24,261);break;
    case 'row':this.lineFall(goal,across,1,115,52,.82,.1,true);break;
    case 'cluster':this.fall(goal,49,.86,true);radial(3,112,41,1.11,true);break;
-   case 'burst':if(e.guard||hot)ring(.36,9,211,Math.PI/9);break;
-   case 'flare':fan(.29,4,.22,255);break;
-   case 'rock':this.lineFall(goal,a,2,91,44,.73);break;
-   case 'crush':ring(.16,7,171);break;
+   case 'burst':if(e.guard||hot)ring(.39,8,211,Math.PI/8);break;
+   case 'flare':fan(.32,4,.22,255);break;
+   case 'rock':this.lineFall(goal,a,m.boulder?1:2,91,44,.73);break;
+   case 'crush':ring(.16,6,171);break;
    case 'nettle':fan(.29,6,.21,264);break;
    case 'hedge':this.lineFall(goal,across,2,107,46,.81);break;
    case 'storm':this.pursuit(e,4,60,.34,.76);e.cd+=.36;break;
-   case 'curse':fan(.24,4,.24,266);fan(.5,5,.24,242);break;
+   case 'curse':fan(.29,4,.24,263);fan(.62,3,.33,236);break;
    case 'fold':case 'shadow':{
-    this.ring(e,'#f9aaff',e.r+35,.33);this.sparks(e,'#cc97ff',16);
-    Object.assign(e,m.blink);this.ring(e,'#fbd7ff',e.r+34,.33);
+    this.ring(e,'#f9aaff',e.r+35,.33,'gateFlicker');this.sparks(e,'#cc97ff',16);
+    Object.assign(e,m.blink);this.ring(e,'#fbd7ff',e.r+34,.33,'gateFlicker');
     const x=angle(e,goal);
     this.follow(e,.28,()=>this.salvo(e,x,arcAngles(e.boss?9:5,.21),209));
     if(e.boss)this.hostileCross(goal.x,goal.y,Math.PI/4,.9);
@@ -369,12 +380,12 @@ class EncounterRun extends Run{
    case 'fissure':this.lineFall(goal,a,2,98,48,.74);fan(.15,5,.25,222);break;
    case 'hammer':this.opening(e,.9);ring(.12,11,218);break;
    case 'lamp':fan(.27,3,.29,274);break;
-   case 'pinwheel':ring(.28,11,232,Math.PI/11);break;
+   case 'pinwheel':ring(.34,9,224,Math.PI/9);break;
    case 'scythe':fan(.09,4,.29,248);break;
    case 'mine':this.fall(e,78,1.14);this.fall(goal,57,.94);e.backstep=.31;break;
    case 'shoal':this.lineFall(goal,across,1,126,53,.93);break;
    case 'lattice':this.hostileCross(goal.x,goal.y,e.pattern%4===0?0:Math.PI/4,.91);break;
-   case 'sweep':ring(.32,15,221,Math.PI/15);break;
+   case 'sweep':ring(.4,12,226,Math.PI/12);break;
    case 'impact':this.opening(e,.83);ring(.04,12,201);break;
    case 'rain':this.pursuit(e,3,63,.32,.79);break;
    case 'briar':fan(.24,8,.17,269);if(hot)fan(.54,9,.17,255);break;
@@ -451,8 +462,8 @@ class EncounterRun extends Run{
   let dir=a,speed=e.speed;
   if(e.backstep>0){
    e.backstep-=t;dir+=Math.PI+e.orbit*.37;speed*=1.86
-  }else if(!fly&&(!los||!this.sight(e,p,e.r))){
-   dir=this.path(e)
+  }else if(!los||!this.sight(e,p,e.r,fly)){
+   dir=this.path(e,fly)
   }else if(spacing&&d<spacing){
    dir+=d<spacing*.59?Math.PI+e.orbit*.5:e.orbit*1.43;speed*=.83
   }else if(d>150&&e.id===0)dir+=e.orbit*.37;
@@ -565,8 +576,13 @@ function drawThreats(g,r,t,{circle,line,scene}){
   if(m.beams)for(const offset of m.beams)stripe(e,m.a+offset,Math.hypot(ROOM_W,ROOM_H),20,progress,'#ff517f');
   if(m.echoes)Tactics.draw(g,m,progress,line,circle,stripe);
   if(e.id>=26||m.sweep)Bestiary.draw(g,e,m,progress,line,circle,stripe);
-  if(m.angles){
-   const len=m.key==='bow'?580:e.boss?127:e.elite?91:68;
+  if(m.boulder){
+   stripe(e,m.a,dist(e,m.goal)+42,16,progress,'#ff8b49');
+   scene.label(g,'重弹 ×2',e.x,e.y+e.r+21,amber,15)
+  }else if(m.angles&&!e.boss&&!e.elite){
+   Ordnance.tell(g,e,m.a,progress,circle)
+  }else if(m.angles){
+   const len=e.boss?127:91;
    for(const offset of m.angles){
     const start=toward(e,m.a+offset,e.r+3),end=toward(e,m.a+offset,len);
     line(g,start.x,start.y,end.x,end.y,red+'a3',1.7);

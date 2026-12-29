@@ -5,7 +5,7 @@ function heroes(){
  const fromCamp=run?.mode==='hero';
  if(!fromCamp){
   plannedRooms??=rotateBosses(dungeon(),record.hunts);
-  Paint.prepare();Paint.prepaint(0,plannedRooms[16]);Paint.prepaint(0,plannedRooms[0])
+  Paint.prepare();Paint.prepaint(0,plannedRooms.find(r=>r.kind==='camp'));Paint.prepaint(0,plannedRooms[0])
  }
  const h=HEROES[choice],active=h.skills[variant];
  const cards=HEROES.map((hero,i)=>`<button class="recruit" data-go="hero/${i}" aria-pressed="${i===choice}" style="--tone:${hero.color}"><span class="${portraitClass(i)}"></span><b>${hero.name}</b></button>`).join('');
@@ -49,7 +49,7 @@ function atlas(){
  const rooms=run.rooms.filter(o=>sector(o)===mapFloor),turn=innerHeight>innerWidth*1.4;
  const {cols,rows,cell}=Paint.gridCoords(rooms,turn),pos=o=>{const [x,y]=cell(o);return 'grid-area:'+(y+1)+'/'+(x+1)};
  const show=o=>o.kind!=='secret'||o.visited||rooms.some(n=>n.revealed);
- const symbols={fight:'blade',elite:'skull',boss:'crown',shop:'coin',chest:'chest',event:'altar',secret:'echo',forge:'forge',trial:'trial',camp:'fire'};
+ const symbols={landing:'fire',fight:'blade',elite:'skull',boss:'crown',shop:'coin',chest:'chest',event:'altar',secret:'echo',forge:'forge',trial:'trial',camp:'fire'};
  const html=rooms.filter(show).map(o=>{
   const here=run.index===o.id,can=!here&&run.canGo(o.id),near=Object.values(run.room.links).includes(o.id);
   const links=(turn?[1,2]:[0,1]).filter(d=>o.links[d]!=null&&show(run.rooms[o.links[d]])&&sector(run.rooms[o.links[d]])===mapFloor).map(d=>{
@@ -64,31 +64,32 @@ function atlas(){
  const source=rooms.find(r=>r.kind!=='camp')||rooms[0],region=terrain(source);
  const floors=Array.from({length:9},(_,i)=>{
   const room=run.rooms.find(r=>sector(r)===i);
-  const unlocked=room&&run.rooms.some(r=>sector(r)===i&&(r.visited||run.canGo(r.id)));
+  const unlocked=room&&i===sector(run.room);
   return `<button class="${i===mapFloor?'active':''}" aria-current="${sector(run.room)===i?'step':'false'}" data-go="level/${i}" ${unlocked?'':'disabled'}>${Math.floor(i/3)+1}-${i%3+1}</button>`
  }).join('');
  const lord=rooms.find(o=>o.kind==='boss'),gate=run.portalFor(),same=mapFloor===sector(run.room);
- const exit=gate&&run.canGo(gate.id)&&same?btn('go/'+gate.id,gate.finish?'归营星门':(gate.back?'返回 ':'星门 · ')+gate.labelCode+' '+gate.name,gate.back?'':'gold'):'';
- const tip=!run.exploring?'清场后可选路':!same?'点房间后确认传送':lord?FOES[bossFor(lord)].name+(lord.clear?' · 已击败':''):'◆ 守门房　金点为宝物';
- modal('map',chapter(source)+'　'+regionName(source),`<div class="tabs floors chapters">${floors}</div><div id="atlas" style="--cols:${cols};--rows:${rows}">${html}</div><p class="routehint"><b style="color:${Terrain.color[region]}">${TRAPS[region]}</b>　${tip}</p><div class="buttons">${exit}${btn('back',run.exploring?'继续探索':'返回战场')}</div>`)
+ const exit=gate&&run.canGo(gate.id)&&same?btn('go/'+gate.id,gate.finish?'归营结算':'下一关 · '+gate.labelCode+' '+gate.name,'gold'):'';
+ const tip=!run.exploring?'清场后可选路':!same?'本关以外无法传送':lord?FOES[bossFor(lord)].name+(lord.clear?' · 已击败':''):'◆ 守门房　金点为宝物';
+ modal('map',chapter(source)+'　'+regionName(source)+'　'+rooms.filter(o=>o.visited).length+' / '+rooms.length, `<div class="tabs floors chapters">${floors}</div><div id="atlas" style="--cols:${cols};--rows:${rows}">${html}</div><p class="routehint"><b style="color:${Terrain.color[region]}">${TRAPS[region]}</b>　${tip}</p><div class="buttons">${exit}${btn('back',run.exploring?'继续探索':'返回战场')}</div>`)
 }
 function nextMenu(){
  const n=run.destGate;
  if(!n)return run.resume();
  const floor=n.floor,first=!n.visited&&sector(n)>sector(run.room),fresh=first&&floor>run.floor,home=run.returnHome;
  const room=n.kind==='camp'?'余火营地':n.kind==='boss'?FOES[bossFor(n)].name+' · 首领房':TYPES[n.kind]+'房';
- const missing=run.room.chests?.find(b=>!b.price&&(!b.open||b.ground&&!b.swapped));
- const left=[missing?(missing.open?'地上还有武器':'宝箱尚未开启'):'',run.readyUps?run.readyUps+' 次强化待领取':''].filter(Boolean);
- const notice=left.length?left.join('　·　'):home?'返回营地后结束本次冒险。':first?TRAP_HELP[terrain(n)]:'各关的探索进度与掉落都会保留。';
+ const boxes=run.levelRooms.flatMap(r=>r.chests||[]).filter(b=>!b.price&&!b.open||b.open&&b.ground&&!b.swapped);
+ const closed=boxes.filter(b=>!b.open).length;
+ const left=[closed?closed+' 个箱子未开':'',boxes.length>closed?boxes.length-closed+' 把武器未拾取':'',run.readyUps?run.readyUps+' 次强化待选':''].filter(Boolean);
+ const notice=(home?'归营后结算':'单向星门，无法返回')+'　·　'+(left.length?left.join('，'):home?'已击败最终首领':'抵达安全驿站后再出发');
  const stats=home?`<span>${ico('crown')}三层首领已击败</span><span>${ico('skull')}${run.kills} 敌人</span>`:
   fresh?`<span>${ico('heart')}生命 +3</span><span>${ico('shield')}护盾回满</span><span>${ico('mana')}魔力回满</span>`:
   first?`<span>${ico('mana')}魔力 +25%</span><span>${ico('blade')}${n.stage===2?'首领关':'精英关'}</span>`:
   `<span>${ico('altar')}${room}</span><span>已清理</span>`;
  modal('stairs',home?'归营星门':fresh?'跨层星门':'关卡星门',`<div class="gate-card gate-tone-${floor}">
   <div class="gate-window"><canvas id="gate-vista" width="840" height="180" aria-hidden="true"></canvas>
-   <div class="gate-location"><span>${home?'冒险完成':chapter(n)+'  ·  '+TRAPS[terrain(n)]}</span><strong>${regionName(n)}</strong></div>
+   <div class="gate-location"><span>${home?'冒险完成':chapter(n)+'  ·  安全驿站'}</span><strong>${regionName(n)}</strong>${home?'':`<small>${TRAPS[terrain(n)]}</small>`}</div>
   </div>
-  <div class="gate-boons"><b>${home?'战绩':first?'首次抵达':'传送落点'}</b>${stats}</div>
+  <div class="gate-boons"><b>${home?'战绩':first?'抵达补给':'传送落点'}</b>${stats}</div>
   <p class="gate-note${left.length?' unclaimed':''}">${notice}</p>
   <div class="gate-actions">${btn('back','暂不离开')}${btn('next',ico('echo')+(home?'返回并结算':'启动传送')+(touch?'':'<kbd>'+Controls.label('use')+'</kbd>'),'gold')}</div>
  </div>`,'gate-panel');

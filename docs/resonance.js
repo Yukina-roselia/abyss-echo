@@ -2,7 +2,7 @@
 // A single mix bus handles loop crossfades and choking of repeated effects.
 // Encoded audio arrives as static scripts so the offline file:// build also works.
 const Sound=(()=>{
- let audition='',ctx,music,fxBus,master,limiter,bank,want='',active=null,paused=false,low=false;
+ let audition='',ctx,music,fxBus,master,limiter,bank,impactBank,want='',active=null,paused=false,low=false;
  const pending=new Set(),meta={},encoded={},played={},loaded=new Map(),errors=[];
  const soundtrack={camp:'炉边晚风',moss:'苔庭来信',marsh:'浮萤夜话',forge:'铜心沸点',foundry:'发条纪元',astral:'群星航线',mirror:'镜中余月',boss:'裂隙之王'};
  const fieldTunes=['moss','marsh','forge','foundry','astral','mirror'];
@@ -29,7 +29,6 @@ const Sound=(()=>{
   laser:[['orb',2.37,.37],['laser',1.58,.115,.01,.105]],
   bow:[['whip',1.21,.52],['wind',1.51,.26,.023]],pinball:[['sword',1.79,.28],['orb',2.24,.5]],
   popcorn:[['nick',1.28,.47],['bang',1.65,.35,.054],['orb',1.84,.48,.095]],
-  rail:[['punch',.9,.7],['rift',.94,.46,.02],['cannon',1.21,.27,.03,.85]],
   tempest:[['smash',1.39,.41],['sword',.78,.27,.02]],thorn:[['tear',1.45,.44],['wind',1.94,.23,.014]],
   carbon:[['drum',1.51,.43],['click',1.21,.24,.127]],meteor:[['boom',1.61,.39,0,.48],['orb',.84,.5]],
   prism:[['crystal',1.9,.48],['nick',1.48,.37]],dragon:[['wood',1.31,.23,0,.19],['tear',.87,.26,.014,.21]],
@@ -89,7 +88,6 @@ const Sound=(()=>{
   step:[['nick',.74,.089,0,.063]],bridge:[['wood',1.67,.13,0,.089]],
   morph:[['lever',.83,.52],['click',1.6,.57,.085],['crystal',1.51,.26,.11]],
   nock:[['click',1.32,.41],['crystal',1.65,.42,.014,.39]],trace:[['orb',1.85,.33],['lever',1.89,.19,.02,.21]],
-  meteorLand:[['smash',.81,.61],['great',1.4,.34,.042,.32]],
   windup:[['charge',1.22,.27,0,.63],['rift',2.13,.19,0,.48]],release:[['whip',.73,.52],['smash',1.18,.42,.032]],
   gauntlet:[['punch',.71,.67],['wind',.66,.55,.016]],icebow:[['whip',1.12,.5],['glass',.87,.51,.042]],
   heater:[['bang',1.55,.47],['wood',1.34,.32,.012,.13]],magma:[['thump',.63,.75],['boom',.83,.58,.052]],
@@ -202,6 +200,36 @@ const Sound=(()=>{
   comet:[['wind',1.79,.39],['orb',1.52,.39,.029]],
   pulse:[['orb',.84,.52],['wood',1.31,.39]]
  };
+ // Friendly impacts are short afterbeats. They never occupy a warning slot,
+ // even when an anchor drops in the same frame as an enemy's wind-up.
+ const weaponFeedback={
+  // Rising splashes, a three-part returning cut, and a single latching click.
+  // No low thud, frost crack or electric distress cue from player ailments.
+  summonRay:[['splash',1.18,.22,0,.152],['flap',1.55,.18,.037,.145],['peal',1.94,.22,.098,.188]],
+  starCatch:[['swish',1.49,.195,0,.127],['swish',1.86,.16,.074,.118],['clank',1.56,.18,.15,.114]],
+  starPin:[['lever',1.65,.2,0,.109],['tin',1.39,.18,.021,.143]]
+ };
+ const friendlyFX={
+  ...weaponFeedback,
+  arcRelay:[['spark',1.28,.16,0,.081],['buzz',1.81,.15,.047,.073],['spark',2.13,.115,.094,.085]],
+  allyBlast:[['thud',1.13,.19,0,.139],['ember',1.4,.13,.024,.104]],
+  kernelPop:[['orb',2.2,.14,0,.08],['grit',1.42,.15,.018,.064]],
+  pineSnap:[['woodchip',1.27,.22,0,.116],['thud',1.39,.17,.027,.097]],
+  petalPop:[['flap',1.72,.17,0,.096],['spark',1.89,.14,.043,.089]],
+  rail:[['clank',1.36,.22,0,.124],['whirr',1.84,.2,.043,.136]],
+  meteorLand:[['thud',.8,.22,0,.142],['shard',1.34,.16,.024,.11]],
+  tidalBreak:[['splash',1.13,.21,0,.167],['woodchip',1.23,.15,.025,.114]],
+  fistRock:[['heavy',.93,.23,0,.149],['drybone',1.34,.17,.046,.097]],
+  drillArc:[['buzz',1.45,.15,0,.124],['spark',1.58,.18,.033,.087]],
+  anchorLand:[['tin',.82,.2,0,.143],['thud',.83,.19,.029,.136]],
+  axeFall:[['clank',.94,.2,0,.128],['woodchip',.9,.18,.012,.14]],
+  plowIce:[['frost',1.23,.19,0,.145],['grit',1.74,.16,.042,.089]],
+  lotusClose:[['swish',1.37,.16,0,.135],['peal',1.59,.16,.056,.152]],
+  cast120:ShotVoices.get(120),cast121:ShotVoices.get(121)
+ };
+ for(const [cue,parts] of Object.entries(friendlyFX)){
+  voices[cue]=parts.map(([sample,...row])=>[ImpactVoices.fallback[sample]||sample,...row])
+ }
  // Keep retries bounded. One failed optional sound shouldn't block a run or
  // cause a request every frame. Coming back online re-arms the current mix.
  const retries=new Map();
@@ -217,13 +245,13 @@ const Sound=(()=>{
   if(ctx)decode(k)
  }
  function decode(k){
-  if(loaded.has(k)||pending.has(k)||(k==='fx'&&bank))return;
+  if(loaded.has(k)||pending.has(k)||(k==='fx'&&bank)||(k==='impact'&&impactBank))return;
   const retry=retries.get(k);
   if(retry&&retry.at>Date.now())return;
   if(!encoded[k]){
    const s=document.createElement('script');
-   pending.add(k);s.src='score-'+k+'.js?v=2.6';s.async=true;
-   s.fetchPriority=k==='fx'?'high':'low';
+   pending.add(k);s.src='score-'+k+'.js?v='+(k==='impact'?'2.7':'2.6');s.async=true;
+   s.fetchPriority=k==='fx'||k==='impact'?'high':'low';
    s.onerror=()=>{s.remove();fail(k)};
    s.onload=()=>{s.remove();pending.delete(k);if(encoded[k])decode(k);else fail(k)};
    document.head.append(s);return
@@ -235,6 +263,7 @@ const Sound=(()=>{
    pending.delete(k);delete encoded[k];retries.delete(k);
    const index=errors.indexOf(k);if(index>=0)errors.splice(index,1);
    if(k==='fx'){bank=b;return}
+   if(k==='impact'){impactBank=b;return}
    loaded.set(k,b);
    if(loaded.size>2)for(const old of loaded.keys())if(old!==k&&old!==want&&old!==active?.name){loaded.delete(old);break}
    if(want===k)change(k)
@@ -284,7 +313,7 @@ const Sound=(()=>{
   if(!force&&ctx.currentTime<check)return;
   check=ctx.currentTime+.065;
   const quiet=run&&run.busy&&screen!=='heroes'&&run.mode!=='music';if(!!quiet!==paused){paused=!!quiet;mix()}
-  if(!bank&&levels.fx&&!document.hidden)decode('fx');
+  if(levels.fx&&!document.hidden){if(!bank)decode('fx');if(!impactBank)decode('impact')}
   want=zone();if(active?.name!==want)change(want);
   if(run&&screen==='play'&&run.exploring&&run.p.walk>0&&ctx.currentTime>=lastStep){
    fx(run.inPassage>=0?'bridge':'step');lastStep=ctx.currentTime+.248
@@ -322,14 +351,20 @@ const Sound=(()=>{
   s.buffer=firstClick;s.playbackRate.value=1.39;s.connect(gain);
   s.onended=()=>{s.disconnect();gain.disconnect()};s.start()
  }
- let activeCount=0,tellCount=0,tellBus,nextTell=0;
- function fx(name){
+ let activeCount=0,tellCount=0,tellBus,nextTell=0,previewBus;
+ function stopPreview(){
+  if(!previewBus)return;
+  ramp(previewBus.gain,0,.015);previewBus=null
+ }
+ function fx(name,layers=null,preview=false){
   if(!ctx||!audioOn||document.hidden||!levels.fx)return;
-  if(!bank){if(name==='click')menuClick();return}
+  if(!layers&&impactBank)layers=friendlyFX[name];
+  if(!bank&&!layers){if(name==='click')menuClick();return}
+  if(!bank&&!impactBank)return;
   const t=ctx.currentTime;
   if(name==='gateOut')name+=run?.floor??0;
   const tell=name.startsWith('tell');
-  const limit=tell?.44:({confirm:.07,foe:.104,kill:.068,boom:.104,edge:.081,warn:.16,beam:.122,slam:.13,combo:.35,mote:.17,critical:.091,box:.1,trapWarn:.31})[name]||(name.startsWith('trap')?.14:.043);
+  const limit=name==='hitBody'?.048:name==='defeat'?.075:name.startsWith('shot:')?.025:tell?.44:({confirm:.07,foe:.104,kill:.068,boom:.104,edge:.081,warn:.16,beam:.122,slam:.13,combo:.35,mote:.17,critical:.091,box:.1,trapWarn:.31,arcRelay:.158})[name]||(name.startsWith('trap')?.14:.043);
   if(played[name]!=null&&t-played[name]<limit)return;
   // Only one tell at a time. A major warning always wins, including when
   // a smaller enemy planned its move earlier in the very same frame.
@@ -343,7 +378,7 @@ const Sound=(()=>{
    if(tellBus)ramp(tellBus.gain,0,.012)
   }
   played[name]=t;
-  const arr=voices[name];if(!arr)return;
+  const arr=layers||voices[name];if(!arr?.length)return;
   const featured=name.startsWith('skill')||name.startsWith('roar')||['hurt','phase','ascend','dead','warn','beam','deflect','riposte'].includes(name);
   if(featured){
    let n=music.gain,normal=levels.music*.009*(paused?.47:1);
@@ -352,9 +387,14 @@ const Sound=(()=>{
   if(activeCount>32&&!featured&&name!=='trapWarn')return;
   // Tells neither draw a random number nor take a slot from ordinary FX.
   const rand=tell?1:.969+Math.random()*.061;
-  for(const [k,rate,amp,at=0,dur=5] of arr){
-   const [pos,len]=meta.fx[k],s=ctx.createBufferSource(),g=bus(tell?tellBus:fxBus,amp);
-   s.buffer=bank;const speed=rate*rand;
+  if(preview)previewBus??=bus(fxBus,.74);
+  for(const [k,rate,level,at=0,dur=5] of arr){
+   const fresh=impactBank&&meta.impact[k];
+   const clip=fresh||bank&&meta.fx[ImpactVoices.fallback[k]||k];
+   if(!clip)continue;
+   const amp=level*(['release','cleave','edge'].includes(name)?.54:1);
+   const [pos,len]=clip,s=ctx.createBufferSource(),g=bus(preview?previewBus:tell?tellBus:fxBus,amp);
+   s.buffer=fresh?impactBank:bank;const speed=rate*rand;
    s.playbackRate.value=speed;s.connect(g);
    const from=t+at,play=Math.min(len/speed,dur);
    g.gain.setValueAtTime(amp,from+play*.68);g.gain.linearRampToValueAtTime(0,from+play);
@@ -383,5 +423,5 @@ const Sound=(()=>{
  });
  document.addEventListener('change',e=>{if(e.target.dataset.mix==='fx')fx('sabre')});
  document.addEventListener('visibilitychange',()=>{mix();if(ctx&&document.hidden)ctx.suspend().catch(()=>{});else if(ctx)init()});
- return {init,fx,sync,ingest,mix,pane,volume,load,levels,soundtrack,zone,audition(k){audition=k;init();sync(true)},reset(){volume('music',42);volume('fx',76)},get info(){return {key:active?.name,target:want,status:ctx?.state,voices:activeCount+tellCount,cues:Object.keys(voices).length,recent:Object.keys(played),missing:Object.keys(played).filter(k=>!voices[k]),invalid:meta.fx?Object.values(voices).flat().filter(x=>!meta.fx[x[0]]).map(x=>x[0]):[],bank:!!bank,errors:[...errors],gain:master?.gain.value,bgm:music?.gain.value}}}
+ return {init,fx,sync,ingest,shot(q,preview=false){fx((q.draw?'draw:':'shot:')+q.id+(q.alt?'b':''),q.draw?ShotVoices.windup(q.id,q.alt):ShotVoices.get(q.id,q.alt,q.step,q.power),preview)},contact(q){fx(q.death?BOSS_IDS.includes(q.id)?'defeatBoss':'defeat':q.crit?'critical':'hitBody',ImpactVoices.contact(q,!!impactBank))},ailment(k,preview=false){if(Object.hasOwn(weaponFeedback,k))fx(k,null,preview);else if(!preview)fx('state:'+k,ImpactVoices.state(k))},stopPreview,mix,pane,volume,load,levels,soundtrack,zone,audition(k){audition=k;init();sync(true)},reset(){volume('music',42);volume('fx',76)},get info(){return {key:active?.name,target:want,status:ctx?.state,voices:activeCount+tellCount,cues:Object.keys(voices).length,recent:Object.keys(played),missing:Object.keys(played).filter(k=>!voices[k]&&!/^(shot:|draw:|state:|hitBody$|defeat)/.test(k)),invalid:meta.fx?Object.values(voices).flat().filter(x=>!meta.fx[x[0]]).map(x=>x[0]):[],bank:!!bank,impact:!!impactBank,samples:Object.keys(meta.impact||{}).length,errors:[...errors],gain:master?.gain.value,bgm:music?.gain.value}}}
 })();

@@ -172,7 +172,7 @@ const COMPANIONS=[
  {id:1,name:'炉心幼龙',color:'#ffb36d',desc:'每 2.4 秒向敌人吐出一枚爆裂火球。'},
  {id:2,name:'星鳍鲸',color:'#b5bcff',desc:'吞掉靠近你的敌弹，冷却 5 秒。'}
 ];
-const TYPES={fight:'战斗',elite:'精英',boss:'首领',shop:'商店',chest:'宝箱',event:'祭坛',secret:'密室',camp:'营地',forge:'锻炉',trial:'试炼',range:'试武场'};
+const TYPES={fight:'战斗',elite:'精英',boss:'首领',shop:'商店',chest:'宝箱',event:'祭坛',secret:'密室',camp:'营地',landing:'驿站',forge:'锻炉',trial:'试炼',range:'试武场'};
 const THEMES=['苔藓遗迹','熔岩矿洞','星海圣殿'];
 const DIRS=[[1,0],[0,1],[-1,0],[0,-1]];
 // The centre stays stable for old pickups, camp fixtures and saved games.
@@ -244,11 +244,11 @@ function joinRooms(a,b){
  if(d<0||a.links[d]!=null||b.links[(d+2)%4]!=null)throw Error('Invalid passage');
  a.links[d]=b.id;b.links[(d+2)%4]=a.id
 }
-function dungeon(first=planFloor(0),base=0,rng=Math.random){
+function dungeon(first=null,base=0,rng=Math.random,planner=planFloor){
  const rooms=[];
  let dx=0,dy=0,prior=null;
  for(let f=base;f<THEMES.length;f++){
-  const list=f===base?first:planFloor(f,rng),offset=rooms.length;
+  const list=f===base&&first?first:planner(f,rng),offset=rooms.length;
   for(let r of list){
    r.floor=f;r.id+=offset;r.x+=dx;r.y+=dy;
    for(const k in r.links)r.links[k]+=offset;
@@ -269,9 +269,10 @@ function migrateMap(saved){
   }
   saved.entry=flip(saved.entry)
  }
- saved.rooms=dungeon(first,saved.floor,seeded(first[0].seed^0xe907))
+ saved.rooms=dungeon(first,saved.floor,seeded(first[0].seed^0xe907),legacyFloor)
 }
-function roomBlocks(r){
+function roomBlocks(r){return typeof RoomGrid==='undefined'?baseRoomBlocks(r):RoomGrid.build(r)}
+function baseRoomBlocks(r){
  if(!['fight','elite','trial'].includes(r.kind))return [];
  const rng=seeded(r.seed),mx=rng()<.5?-1:1,my=rng()<.5?-1:1,result=[];
  for(let obj of r.layout.split(' ')){
@@ -297,19 +298,105 @@ function roomBlocks(r){
 // Terrain ids are stable across a checkpoint. Map sections, rather than
 // world-space gaps, partition each region into three short encounters.
 const BIOMES=['苔藓遗迹','荧菌湿地','熔岩矿洞','锈铁铸城','星海圣殿','镜月虚空'];
-const TRAPS=['机关地刺','孢子喷泉','岩浆喷口','锻造重锤','霜晶冰锥','镜隙光线'];
-const TRAP_HELP=['踏板亮起就离开，地刺也会扎伤追兵。','避开鼓起的菌环，孢子会减速。','熔缝变亮后会喷发，离开橙色圆圈。','红灯沿轨亮起时，横向离开锤印。','冰锥将落在雪花标记处，保持移动。','光线会依次扫过两列，提前穿过虚线。'];
+const TRAPS=['地刺与飞镖','孢子毒雾','熔岩沟槽','重锤与飞镖','霜晶冰锥','镜隙光线'];
+const TRAP_HELP=['踏板亮红就离开。飞镖沿箭头射出，近战能击落。','避开冒绿雾的方砖，毒雾会减速。','熔岩沿亮起的方格喷发，转角外也能站。','离开锤印，向两侧躲开飞镖，或用近战击落。','雪花锁定后从斜角走出十字冰阵。','横穿闪光的格线，近战无法挡住激光。'];
 const sector=r=>(r.floor||0)*3+(r.stage||0);
 const chapter=r=>(1+(r.floor||0))+'-'+(1+(r.stage||0));
 const terrain=r=>r.biome??(r.floor||0)*2;
 const regionName=r=>r.kind==='camp'?'余火营地':BIOMES[terrain(r)];
 const isThreshold=(a,b)=>!!a&&!!b&&sector(a)!==sector(b);
+// Draw the combat path before the side rooms. A choice is valid only if
+// it leaves enough distinct sockets beside the fights for every branch.
+// Three rows keep the atlas legible at phone height. Straight east is
+// always legal, including for a constant RNG, so there is no retry loop.
+function sectionPath(battles,branches,rng){
+ const path=[[0,0],[1,0]],used=(x,y)=>path.some(([u,v])=>u===x&&v===y);
+ function grow(){
+  const [x,y]=path.at(-1);
+  if(path.length===battles+1){
+   const sites=[];
+   for(let i=1;i<battles;i++)for(const [dx,dy] of DIRS){
+    const u=path[i][0]+dx,v=path[i][1]+dy;
+    if(u>=0&&u<=x&&Math.abs(v)<=1&&!used(u,v))sites.push([u,v,i])
+   }
+   if(new Set(sites.map(([u,v])=>u+':'+v)).size>=branches)return shuffle(sites,rng);
+   return null
+  }
+  for(const d of shuffle([0,1,3],rng)){
+   const u=x+DIRS[d][0],v=y+DIRS[d][1];
+   if(Math.abs(v)>1||used(u,v))continue;
+   path.push([u,v]);
+   const sites=grow();
+   if(sites)return sites;
+   path.pop()
+  }
+ }
+ const sites=grow();
+ return {path,sites}
+}
 function planFloor(floor,rng=Math.random){
+ // Count the guardian as the last battle. At least six non-boss victories
+ // per floor preserve the 1/3/6 perk rolls without adding extra upgrades.
+ const battles=shuffle(!floor?[2,2,3]:floor===1?[3,3,rng()<.5?2:3]:[3,4,rng()<.5?3:4],rng);
+ const counts=battles.map(n=>Math.max(1,3+floor-n));
+ const total=(!floor?4:floor===1?6:7)+Math.floor(rng()*(floor===2?3:2));
+ for(let left=total-counts.reduce((a,b)=>a+b,0);left>0;left--){
+  const i=shuffle([0,1,2],rng).find(i=>counts[i]<Math.min(3,2*(battles[i]-1),[4,6,7][floor]-battles[i]));
+  counts[i]++
+ }
+ // One companion, trial and forge per floor. Extra slots favor equipment
+ // over more altars. A second shop, when available, is in another section.
+ const extras=total<=6?['shop',...shuffle(['chest','event'],rng)].slice(0,total-3):
+  [...Array(total-6).fill('chest'),'shop','shop','event'];
+ const branches=[['secret'],['trial'],['forge']];
+ for(const kind of extras){
+  const space=i=>counts[i]-branches[i].length;
+  const index=shuffle([0,1,2],rng).filter(i=>space(i)&&!branches[i].includes(kind))
+   .sort((a,b)=>space(b)-space(a))[0];
+  branches[index].push(kind)
+ }
+ const rooms=[],order=shuffle(LAYOUTS.slice(1),rng);
+ let x=floor?0:-1,y=0,prior;
+ for(let stage=0;stage<3;stage++){
+  const n=battles[stage],depth=3*stage,camp=!floor&&!stage;
+  const biome=floor*2+(stage===2?Math.floor(rng()*2):stage);
+  const {path,sites}=sectionPath(n,counts[stage],rng);
+  function add(kind,level,[dx,dy],parent){
+   const id=rooms.length,r={id,floor,stage,biome,x:x+dx,y:y+dy,kind,depth:level,links:{},wide:true,geometry:1,
+    seed:Math.floor(rng()*4294967296),clear:kind==='landing'||kind==='camp',visited:false};
+   if(kind==='fight'||kind==='elite'||kind==='trial')r.layout=camp&&!id?LAYOUTS[0]:order.pop();
+   if(kind==='boss')r.bossId=bossFor(r);
+   rooms.push(r);if(parent)joinRooms(parent,r);return r
+  }
+  const route=[camp?null:add('landing',depth-1,path[0],prior)];
+  for(let j=1;j<n;j++){
+   // An extra fight sits between the opening and the usual second wave
+   // room. The guardian and teaching rooms retain their old depth bands.
+   const step=j===1?0:j===n-1?1:.5;
+   route.push(add('fight',depth+step,path[j],route[j-1]))
+  }
+  const exit=add(stage===2?'boss':'elite',depth+2,path[n],route[n-1]);
+  exit.keeper=true;
+  if(camp)add('camp',0,path[0],route[1]); // Preserve room 0 as the tutorial.
+  const forks=[];
+  for(const kind of shuffle(branches[stage],rng)){
+   const site=sites.find(([u,v])=>!forks.some(r=>r.x===x+u&&r.y===y+v));
+   const [u,v,host]=site;
+   const aside=forks.find(r=>r.kind!=='secret'&&Math.abs(r.x-x-u)+Math.abs(r.y-y-v)===1);
+   // A short detour may lead to a second reward. Never link two main
+   // fights through a side room, and never hide a route behind a secret.
+   const from=aside&&kind!=='secret'&&rng()<.48?aside:route[host];
+   forks.push(add(kind,depth+(kind==='trial'?2:1),site,from))
+  }
+  prior=exit;x=exit.x+1;y=exit.y
+ }
+ return rooms
+}
+// Fixed slots in v2.5/2.6 are also the translation table for older saves.
+// Keep the roll order stable so an unaccepted migration has a stable preview.
+function legacyFloor(floor,rng){
  const rooms=[],order=shuffle(LAYOUTS.slice(1),rng);
  let x=0,y=0;
- // Room ids stay compatible with the previous saves. Each section keeps a
- // main path of three rooms plus two or three optional rooms. No side route
- // may connect around a guardian or skip a gate.
  for(let stage=0;stage<3;stage++){
   const side=rng()<.5?-1:1,bend=rng()<.52,biome=floor*2+(stage===2?Math.floor(rng()*2):stage);
   const add=(id,dx,dy,kind,depth,...neighbours)=>{
@@ -334,25 +421,47 @@ function planFloor(floor,rng=Math.random){
 }
 function checkpointCopy(saved){
  const copy=JSON.parse(JSON.stringify(saved));
+ if(copy.rooms.some(r=>r.kind==='landing'))return copy;
  if(copy.rooms[0].floor==null)migrateMap(copy);
- updateChapters(copy);
+ if(copy.rooms.some(r=>r.stage==null))updateChapters(copy);
+ addLandings(copy.rooms);
  return copy
 }
-// Existing 2.x runs keep every room's contents, combat flags, equipment,
-// boss roll and local pickup coordinates. Replace only the corridor graph.
+// Old campaigns numbered each floor locally before concatenation. Version 1
+// can start on a later floor and omit the forge, trial and camp slots.
 function updateChapters(saved){
- const old=saved.rooms;
- if(old.length!==49||old.some(r=>r.stage!=null)||old[16]?.kind!=='camp')return;
- // Reopening an unaccepted legacy save must preview the same gates and biomes.
- const rng=seeded(old[0].seed^0x2509),fresh=dungeon(planFloor(0,rng),0,rng);
- if(!fresh.every((q,i)=>q.kind!=='boss'||old[i]?.kind==='boss'))return;
+ const old=saved.rooms,rng=seeded(old[0].seed^0x2509);
  const known=old.filter(r=>r.kind==='secret'&&Object.values(r.links).some(i=>old[i]?.revealed));
- for(const q of fresh){
-  const r=old[q.id];
-  Object.assign(r,{x:q.x,y:q.y,links:q.links,stage:q.stage,biome:q.biome,depth:q.depth,keeper:q.keeper});
-  if(q.id!==saved.index&&!r.visited&&!r.clear&&['fight','elite'].includes(r.kind))r.kind=q.kind
+ let prior;
+ for(let floor=old[0].floor;floor<THEMES.length;floor++){
+  const list=old.filter(r=>r.floor===floor);
+  if(!list.length)continue;
+  const plan=legacyFloor(floor,rng),x=prior?prior.x+1:0,y=prior?prior.y:0;
+  for(const r of list){
+   const q=plan[r.id-list[0].id],links={};
+   for(const [d,i] of Object.entries(q.links))if(list[i])links[d]=list[i].id;
+   Object.assign(r,{x:q.x+x,y:q.y+y,links,stage:q.stage,biome:q.biome,depth:q.depth});
+   if(q.keeper)r.keeper=true;
+   if(r.id!==saved.index&&!r.visited&&!r.clear&&['fight','elite'].includes(r.kind))r.kind=q.kind
+  }
+  if(prior)joinRooms(prior,list[0]);
+  prior=list.find(r=>r.kind==='boss')
  }
  for(const r of old)if(r.revealed)delete r.revealed;
  for(const r of known)for(const i of Object.values(r.links))old[i].revealed=true;
  if(!old[saved.index].links.hasOwnProperty(saved.entry))saved.entry=-1
+}
+// Append pads instead of renumbering old rooms. Opening a checkpoint never
+// moves its player to a new room or rerolls its loot, layout or boss.
+function addLandings(rooms){
+ for(const r of rooms)r.x+=sector(r);
+ for(const exit of rooms.filter(r=>r.keeper)){
+  const next=rooms[exit.links[0]];
+  if(!isThreshold(exit,next))continue;
+  delete exit.links[0];delete next.links[2];
+  const pad={id:rooms.length,x:exit.x+1,y:exit.y,links:{},kind:'landing',clear:true,
+   floor:next.floor,stage:next.stage,biome:terrain(next),depth:next.stage*3-1,
+   seed:(next.seed^0x27ae3)>>>0,wide:true,visited:!!(next.clear||next.visited)};
+  rooms.push(pad);joinRooms(exit,pad);joinRooms(pad,next)
+ }
 }

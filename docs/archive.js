@@ -174,7 +174,7 @@ class Archive extends Relics{
     break;
    case 55:
     if(e.hp<=0)break;
-    this.link(b.origin,e,c);
+
     this.archiveField(e,'hookline',13,.31,b,5,{target:e,start:b.origin});
     break;
    case 61:
@@ -245,7 +245,7 @@ class Archive extends Relics{
   switch(b.w){
    case 52:{
     const r=(36+b.r*3)*this.area;
-    this.ring(pos,c,r,.22);this.sparks(pos,c,5);
+    this.ring(pos,c,r,.22,'salts');this.sparks(pos,c,5);
     for(const e of this.foes)if(dist(e,pos)<e.r+r)this.damage(e,d*.42,false,pos);
     break
    }
@@ -321,7 +321,7 @@ class Archive extends Relics{
      if(!e.boss&&!e.elite&&!e.dummy&&dist(e,f.start)>49){
       const a=angle(e,f.start);this.move(e,Math.cos(a)*dt*365,Math.sin(a)*dt*365)
      }
-     if((f.cd-=dt)<=0){this.link(f.start,e,f.color);f.cd=.09}
+
      if(f.life<=dt){this.ring(e,f.color,46,.18);this.damage(e,f.dmg*.68,false,f.start)}
     }else if((f.cd-=dt)<=0){
      f.cd=.31;this.sparks(e,f.color,2);this.damage(e,f.dmg*.13*f.doses,false,null,true)

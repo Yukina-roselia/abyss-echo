@@ -1,5 +1,5 @@
 /* Reserve a wider track for the three-character form filter. */
-.rack-tabs{grid-template-columns:1fr 1fr 1.35fr 1fr 1fr 1fr 1fr}
+.rack-tabs{grid-template-columns:1fr 1fr 1.35fr 1fr 1fr 1fr 1fr 1fr}
 .rack-tabs button{padding-inline:.16em;min-width:0}
 .rack-tabs button:last-child:not([aria-pressed=true]){
  color:#ffd786;border-color:#ab7842;background:linear-gradient(#433040,#291d32)

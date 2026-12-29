@@ -70,6 +70,26 @@ const WeaponArt=(()=>{
   g.putImageData(data,0,0);
   return canvas
  }
+ // The same three hooked blades fold into the thrower's grip. The detached
+ // star uses the same machining and polarity mark, without the grip.
+ function stormStar({p,l,d,dot},x,y,echo=false,pin=false,held=false){
+  const edge=echo?cyan:gold,shadow=echo?teal:brass,vein=echo?mint:violet;
+  for(let i=0;i<3;i++){
+   const a=Math.PI*2*i/3,cs=Math.cos(a),sn=Math.sin(a);
+   const pt=(f,s)=>[Math.round(x+(cs*f-sn*s)*(held?1.06:1)),Math.round(y+(sn*f+cs*s)*(held?.89:1))];
+   p(ink,...pt(1,-4),...pt(7,-7),...pt(14,-5),...pt(8,0),...pt(8,4),...pt(3,5));
+   p(shadow,...pt(2,-3),...pt(7,-6),...pt(14,-5),...pt(7,0),...pt(7,3),...pt(3,3));
+   p(edge,...pt(2,-3),...pt(7,-6),...pt(14,-5),...pt(7,-2),...pt(6,1),...pt(3,2));
+   l(white,...pt(4,-4),...pt(7,-6),...pt(13,-5));
+   l(plum,...pt(3,0),...pt(7,-3),...pt(10,-4));
+   l(vein,...pt(3,-1),...pt(6,-3),...pt(5,-1),...pt(8,-3));
+   dot(white,...pt(7,-4))
+  }
+  d(ink,x,y,5);d(edge,x,y,4);d(plum,x,y,3);
+  p(pin?white:cyan,x-2,y,x,y-3,x+2,y,x,y+3);
+  l(white,x+1,y-2,x-1,y,x+1,y,x-1,y+2);
+  if(pin)for(const j of [-1,1])l(cyan,x-5*j,y-6*j,x-j,y-5*j,x+3*j,y-7*j,x+5*j,y-5*j)
+ }
  function sprite(id,alt=false){
   if(!Number.isInteger(id)||id<0||id>=count)return null;
   const key=id+(alt&&alternate.has(id)?count:0);
@@ -1545,6 +1565,38 @@ const WeaponArt=(()=>{
      p(brass,30,7,39,11,30,16,33,11);p(cream,30,7,39,11,32,13,34,11);
      gem(16,11,cream,brass,6);gem(16,11,sky,blue,5);gem(16,11,mint,teal,3);star(16,11,white,3);
      star(36,11,white,2);break;
+    case 120: // 霜潮鳐灯 · 长尾绕过握把，晶翼与一对头鳍拱起发光的鱼吻
+     p(blue,4,15,7,10,17,9,22,13,13,16,10,20,5,19);l(cyan,5,15,9,12,14,11);
+     r(pine,7,14,5,5);l(mint,6,17,10,17,12,14);l(teal,9,16,7,18,5,17);
+     l(teal,18,12,9,10,6,6,2,6,0,9,1,12,4,12);l(mint,15,12,9,11,6,7,2,7,1,9,2,11);dot(white,4,11);
+     for(const side of [-1,1]){
+      const y=k=>side===1?12+k:11-k;
+      p(blue,12,y(0),17,y(5),10,y(10),22,y(11),28,y(8),32,y(4),30,y(0));
+      p(teal,16,y(1),20,y(6),11,y(10),23,y(10),28,y(7),31,y(3),29,y(0));
+      p(mint,13,y(10),24,y(9),30,y(5),23,y(6));
+      p(sky,18,y(8),25,y(4),26,y(2),23,y(4));
+      l(white,11,y(10),20,y(11),26,y(9),29,y(6));
+      l(cyan,12,y(0),22,y(3),24,y(6),19,y(4));
+      p(blue,27,y(5),34,y(4),38,y(7),35,y(2),30,y(1));
+      l(mint,28,y(5),34,y(4),38,y(7));r(white,34,y(4),2,1)
+     }
+     d('#135288',24,11,9,5);d(teal,25,11,7,4);d(pine,23,12,6,3);
+     p(blue,27,11,34,8,36,11,34,15,28,14);
+     p(cyan,27,11,33,10,38,11,33,13,28,13);
+     l(white,27,11,38,11);star(37,11,mint,2);
+     for(const y of [8,15]){d(ink,28,y,2,1);r(cream,28,y,2,1);dot(white,29,y)}
+     gem(21,11,mint,blue,4);star(21,11,white,1);
+     r(cyan,13,10,3,1,15,13,3,1,17,8,1,1);dot(white,17,14);break;
+    case 121: // 风暴折星 · 紫绶缠臂，雷纹刃围住白炽磁芯
+     p(plum,0,8,8,6,13,10,26,8,25,16,14,15,8,19,3,22,4,17,9,13);
+     p(violet,1,8,7,7,12,10,6,10);l(lilac,1,8,6,7,10,9);
+     p(brass,5,11,17,9,23,11,18,15,12,15,6,17);
+     l(gold,5,11,17,9,19,12,15,14,6,16,5,11);
+     r(night,7,12,11,3);l(violet,7,14,9,12,10,14,12,12,13,14,15,12);
+     l(lilac,12,16,8,19,4,21);r(gold,5,11,2,5,12,10,2,5);
+     l(cyan,2,14,3,12,1,12,4,9);
+     stormStar({p,l,d,dot},24,10,false,false,true);
+     star(35,16,cyan,2);l(lilac,29,20,33,18,31,18,35,14);break;
    }
   },ink)
  }
@@ -2278,6 +2330,21 @@ const WeaponArt=(()=>{
       l(cold,0,y(10),7,y(5),21,y(12));star(8,y(5),white,2)
      }
      gem(32,22,cold,blue,7);gem(32,22,mint,teal,5);star(32,22,white,7);star(45,22,cream,3);break;
+    case 120: // A smaller, wing-beating guide ray; the main beam is drawn separately.
+     for(const s of [-1,1]){
+      const v=n=>22+s*n,bend=variant===2?5:variant===1?9:12;
+      p(ice||teal,23,22,27,v(6),20,v(bend),31,v(bend-1),37,v(5),39,22);
+      p(ice||mint,25,v(bend-1),33,v(bend-3),38,v(3),31,v(4));
+      l(white,20,v(bend),31,v(bend-1),37,v(5),38,v(2));
+      l(cyan,35,v(3),40,v(5),43,v(5))
+     }
+     l((ice||cyan)+'94',1,21,9,25,14,21,20,20,26,22);
+     l(white,9,24,14,20,21,19,30,22);
+     d(ice||blue,31,22,8,4);gem(30,22,white,ice||cyan,4);
+     r(ink,35,19,3,2,35,24,3,2);r(white,36,19,1,1,36,24,1,1);
+     star(39,22,ice||mint,2);break;
+    case 121: // A detached storm star spinning about its magnetic core.
+     stormStar({p,l,d,dot},32,22,echo,!!variant);break;
    }
   },null)
  }
@@ -2301,7 +2368,9 @@ const WeaponArt=(()=>{
    case 68:variant=b.element||0;break;
    case 88:if(b.bee)variant=quiet?1:1+(Math.floor(t*22)&1);break;
    case 69:variant=b.car||0;break;
-   case 116:variant=b.cat||0;break
+   case 116:variant=b.cat||0;break;
+   case 120:variant=quiet?1:[0,1,2,1][Math.floor((b.age??t)*19)&3];break;
+   case 121:variant=+!!b.pin;break
   }
   const key=tint?id+':'+variant+tint:id+(echo?count:0)+variant*count*2;
   let art=ammo.get(key);
@@ -2309,7 +2378,8 @@ const WeaponArt=(()=>{
   if(!quiet){
    if(id===17||id===27||id===39||id===98)g.rotate(t*(b.back?-13:13));
    else if(id===8||id===19||id===26||id===41||id===44||id===79||id===83||id===86||id===89||id===113&&b.third)g.rotate(t*(id===19?7:4));
-   else if(id===103||id===105)g.rotate(t*8)
+   else if(id===103||id===105)g.rotate(t*8);
+   else if(id===121)g.rotate((b.spin||0)+(b.age??t)*16)
   }
   let scale=1;
   if(id===45)scale=.68+(b.charge??.5)*.53;

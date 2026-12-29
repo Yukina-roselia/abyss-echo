@@ -886,6 +886,7 @@ function createScenery(kit){
   g.restore()
  }
  function roomDecor(g,r,run,t){
+  if(r.kind==='landing')return Waystation.draw(g,r,run,t,kit);
   if(r.kind==='camp'){
    camp(g,t);
    if(r===run.room&&run.inPassage===-1)campSigns(g,run)
@@ -932,6 +933,7 @@ function createScenery(kit){
    state={legacy,clear:r.clear,list:roomBlocks(r)};obstacles.set(r,state)
   }
   for(let o of state.list){
+   if(o.tile)continue;
    const key='block'+r.floor+(o.box?'b':'p');
    let c=cache.get(key);
    if(!c){
@@ -968,13 +970,20 @@ function createScenery(kit){
    const alpha=opacity(r);
    if(!alpha)continue;
    g.save();g.translate(x,y);g.globalAlpha*=alpha;
-   if(r.kind!=='camp'){
+   const shape=typeof RoomArt==='undefined'?null:RoomGrid.get(r);
+   if(shape){g.save();RoomArt.clip(g,r,shape)}
+   if(r.kind!=='camp'&&r.kind!=='landing'){
     const pic=mural(r.floor,r);
     g.drawImage(pic,80,68,640,384,L-48,T-80,ROOM_W+96,ROOM_H+160);
     Landscapes.live(g,r,t,calm);
-    for(let a of [64,274,686,896])upright(g,a,T-27,()=>torch(g,a,T-27,t,r.floor))
+    if(!shape)for(let a of [64,274,686,896])upright(g,a,T-27,()=>torch(g,a,T-27,t,r.floor))
    }
    roomDecor(g,r,run,t);
+   if(shape){
+    g.restore();
+    const mask=DIRS.reduce((m,_,d)=>run.visible(d,r)&&!isThreshold(r,run.rooms[r.links[d]])?m|1<<d:m,0);
+    RoomArt.draw(g,r,shape,t,calm,mask)
+   }
    if(r!==current){
     distantBlocks(g,r);
     const dim=(!r.visited&&isBattle(r) ? .16 : 0)+.42*(1-cam.zoom);

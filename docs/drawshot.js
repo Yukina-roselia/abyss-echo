@@ -138,7 +138,7 @@ const Drawshot=(()=>{
   if(++b.count>16||r.room.clear)return;
   const color=b.echo?'#83fff8':'#90ddff';
   const q=r.mark(b,'rime',53*r.area,.33,'',u=>{
-   r.ring(u,color,u.r,.23);r.sparks(u,color,3,72);
+   r.ring(u,color,u.r,.23,'rimeBreak');r.sparks(u,color,3,72);
    for(const e of r.foes){
     // An enemy can be caught in several crystals, but the same arrow can
     // deal its delayed damage to that enemy only once.

@@ -16,14 +16,15 @@ class Expedition extends Treasure{
  // The graph still connects consecutive levels, including old saves. A portal
  // is a room object, never a walkable strip of floor between those nodes.
  portalFor(r=this.room){
-  if(!r?.clear||this.duel)return null;
+  if(!r?.clear||this.duel||(!r.keeper&&r.kind!=='boss')||sector(r)!==sector(this.room))return null;
   const finish=r.kind==='boss'&&r.floor===2;
   const links=finish?{0:this.rooms.find(o=>o.kind==='camp')?.id}:r.links;
   for(const k in links){
    const n=this.rooms[links[k]];
-   if(!n||!isThreshold(n,r)||sector(n)<sector(r)&&!n.clear&&!finish)continue;
+   if(!n||!isThreshold(n,r))continue;
+   if(!finish&&(n.kind!=='landing'||sector(n)!==sector(r)+1))continue;
    const d=+k,[x,y]=DOORS[d],[u,v]=DIRS[d];
-   const gate={kind:'stairs',id:n.id,d,x:x-u*108,y:y-v*108,floor:n.floor,biome:terrain(n),labelCode:chapter(n),name:regionName(n),finish,back:!finish&&sector(n)<sector(r)};
+   const gate={kind:'stairs',id:n.id,d,x:x-u*108,y:y-v*108,floor:n.floor,biome:terrain(n),labelCode:chapter(n),name:regionName(n),finish,back:false};
    // Legacy loot can already occupy the new threshold. Keep it exactly where
    // it was and offset the arch, even after its chest has been opened.
    if(r.chests?.some(b=>dist(gate,b)<115||b.drop&&dist(gate,b.drop)<103)){
@@ -42,17 +43,18 @@ class Expedition extends Treasure{
  get approach(){return this.exploring&&this.inPassage<0&&!!this.interaction}
  visible(d,r=this.room){
   const n=this.rooms[r.links[d]];
-  return !!n&&(n.kind!=='secret'||n.visited||r.revealed)
+  return !!n&&sector(n)>=sector(r)&&(n.kind!=='secret'||n.visited||r.revealed)
  }
  canGo(id){
   if(!this.exploring||this.mode==='warp'||!this.rooms[id])return false;
-  if(isThreshold(this.rooms[id],this.room))return !!this.rooms[id].clear||this.portalFor()?.id===id;
-  return this.rooms[id].clear||Object.keys(this.room.links).some(k=>this.room.links[k]===id&&this.visible(k))
+  if(isThreshold(this.rooms[id],this.room))return this.portalFor()?.id===id;
+  return this.rooms[id].clear&&this.rooms[id].visited||Object.keys(this.room.links).some(k=>this.room.links[k]===id&&this.visible(k))
  }
  // Fast travel exists only for visited, safe rooms. A frontier marker is a request
  // to follow a path; tapping the stick or a movement key immediately cancels it.
  navigate(id){
   if(id===this.index||!this.canGo(id)||this.busy&&this.mode!=='map')return;
+  if(isThreshold(this.rooms[id],this.room))return this.walkTo(id);
   if(this.rooms[id].clear)return this.go(id);
   this.walkTo(id)
  }
@@ -90,13 +92,14 @@ class Expedition extends Treasure{
   if(this.mode!=='play')this.setMode('play')
  }
  trace(a,b){
-  if(this.sight(a,b,12))return [b];
+  const pad=this.p.r;
+  if(this.sight(a,b,pad-.01))return [b];
   // Visibility graph around the outside corners. Extra points at doors allow
   // a clean turn when the player starts flush against a pillar or the wall.
   const nodes=[a,b];
   for(let o of this.blocks)if(o.hp>0)for(let sx of [-1,1])for(let sy of [-1,1]){
    const x=o.x+sx*(o.w+15),y=o.y+sy*(o.h+15);
-   if(x>=L+13&&x<=R-13&&y>=T+13&&y<=B-13&&!this.collision(x,y,12))nodes.push({x,y})
+   if(x>=L+13&&x<=R-13&&y>=T+13&&y<=B-13&&!this.collision(x,y,pad))nodes.push({x,y})
   }
   const cost=nodes.map(()=>Infinity),back=[],seen=new Set();cost[0]=0;
   for(;;){
@@ -108,7 +111,7 @@ class Expedition extends Treasure{
    for(let j=1;j<nodes.length;j++){
     if(seen.has(j))continue;
     const v=min+dist(nodes[i],nodes[j]);
-    if(v<cost[j]&&this.sight(nodes[i],nodes[j],11.99)){back[j]=i;cost[j]=v}
+    if(v<cost[j]&&this.sight(nodes[i],nodes[j],pad-.01)){back[j]=i;cost[j]=v}
    }
   }
   let out=[];for(let i=1;i;i=back[i])out.unshift(nodes[i]);return out
@@ -157,7 +160,7 @@ class Expedition extends Treasure{
   this.onDoor=-1;
   for(const key of Object.keys(r.links)){
    const d=+key,[x,y]=DOORS[d],[u,v]=DIRS[d],len=Math.hypot(p.x-x,p.y-y);
-   if(len<77&&!this.visible(d)){r.revealed=true;this.notify('room');this.message('发现密室');this.sound('reward');this.save()}
+   if(len<77&&this.rooms[r.links[d]]?.kind==='secret'&&!this.visible(d)){r.revealed=true;this.notify('room');this.message('发现密室');this.sound('reward');this.save()}
    if(!this.passage(d))continue;
    if((p.x-x)*u+(p.y-y)*v>=BRIDGE+24){
     const n=this.rooms[r.links[d]],pos=worldPoint(r,p),auto=!!this.route;
@@ -179,28 +182,26 @@ class Expedition extends Treasure{
   if(this.confirmSell&&(!this.canReach(this.target)||this.target?.kind!=='pickup'))this.confirmSell=0;
   if(input.use){
    if(this.approach)return this.openThing();
-   if(r.kind==='camp')this.walkTo(r.links[0])
+   if(r.kind==='camp'||r.kind==='landing')this.walkTo(r.links[0])
   }
  }
  go(id){
   if(id===this.index||!this.canGo(id)||this.busy&&this.mode!=='map')return;
-  if(isThreshold(this.rooms[id],this.room)){
-   if(this.rooms[id].clear)return this.askGate(id);
-   return this.walkTo(id)
-  }
+  if(isThreshold(this.rooms[id],this.room))return this.walkTo(id);
   const from=DIRS.findIndex((_,i)=>this.rooms[id].links[i]===this.index);
   this.mode='play';this.enter(id,from);this.notify('mode',this.mode)
  }
  askGate(id){
   const dest=this.rooms[id],gate=this.portalFor();
   if(!this.canGo(id)||!isThreshold(this.room,dest)||this.busy&&this.mode!=='map')return;
-  if(!dest.clear&&(!gate||gate.id!==id||!this.canReach(gate)))return;
+  if(!gate||gate.id!==id||!this.canReach(gate))return;
   this.p.dash=0;this.route=null;this.onDoor=-1;this.confirmSell=0;
   this.destGate=dest;this.returnHome=!!gate?.finish&&gate.id===id;this.setMode('stairs');this.sound('gateTune')
  }
  nextFloor(){
   const n=this.destGate;
-  if(!n||this.mode!=='stairs'||!this.canGo(n.id)||this.warp)return;
+  const gate=this.portalFor();
+  if(!n||this.mode!=='stairs'||!this.canGo(n.id)||this.warp||gate?.id!==n.id||!this.canReach(gate))return;
   const from=DIRS.findIndex((_,i)=>n.links[i]===this.index);
   this.warp={id:n.id,entry:from,from:this.floor,fromBiome:terrain(this.room),to:n.floor,code:chapter(n),biome:terrain(n),label:regionName(n),finish:this.returnHome,hero:this.hero,time:0,duration:1.65,landed:false};
   this.setMode('warp');this.sound('gateIn')
@@ -226,6 +227,7 @@ class Expedition extends Treasure{
   this.index=idx;this.entry=from;
   this.blades=[];this.streak=0;this.streakTime=0;this.stop=0;this.pulse=0;this.cutChain=0;this.cutTime=0;this.windup=null;this.gainTime=0;
   const r=this.room,p=this.p;this.floor=r.floor??this.floor;
+  p.r=9;this.ailments={};this.statusDelay=0;
   const descent=!this.duel&&!r.visited&&this.floor>oldFloor;
   const advance=!this.duel&&!r.visited&&oldRoom&&sector(r)>sector(oldRoom);
   if(descent){p.hp=Math.min(p.max,p.hp+3);p.shield=p.cap;p.skillCD=0}
@@ -247,6 +249,7 @@ class Expedition extends Treasure{
   if(r.kind==='boss'&&from===-1){p.x=240;p.y=CY;p.a=0}
   if(!isBattle(r)&&from===-1)p.y=r.kind==='forge'?CY+29:CY+90;
   if(r.kind==='camp'&&from===-1){p.x=508;p.y=CY;p.a=0}
+  if(r.kind==='landing'&&(!walk&&from!==0)){p.x=CX-118;p.y=CY;p.a=0}
   if(walk)Object.assign(p,walk);
   if(!r.clear||!r.chests)r.wide=true;
   this.blocks=roomBlocks(r);
@@ -274,6 +277,7 @@ class Expedition extends Treasure{
    if(!isBattle(r))r.clear=true
   }
   if(r.clear){
+   if(r.kind==='landing'&&advance)this.message(chapter(r)+'  '+regionName(r)+(descent?'  ·  生命恢复，护盾与魔力回满':'  ·  魔力补给'),2.1);
    this.prepareChests(r)
   }else{
    p.skillCD=p.dashCD=0;

@@ -119,7 +119,7 @@ class Relics extends Battlecraft{
       const shot=fire(aim?angle(v,aim):a,1,6,2,v);shot.seek=shot.hunt=true;shot.pierce++
      })
     }break;
-   case 43:b=fire(a,1.09,11,1.92);b.pierce+=18;b.geyser=0;this.sound('slam');break;
+   case 43:b=fire(a,1.09,11,1.92);b.pierce+=18;b.geyser=0;break;
    case 44:b=fire(a,1,8,1.92);b.face=1+Math.floor(Math.random()*6);b.dmg*=.72+b.face*.097;break
   }
   if(this.perks.twin){
@@ -153,7 +153,7 @@ class Relics extends Battlecraft{
   if(b.w===43&&(b.geyser-=dt)<=0){
    b.geyser=.173;
    this.mark(b,'surf',69*this.area,.17,b.color,q=>{
-    this.ring(q,b.color,q.r,.36);
+    this.ring(q,b.color,q.r,.36,'whaleBreak');
     for(let e of this.foes)if(dist(e,q)<q.r+e.r)this.damage(e,b.dmg*.43,false,q);
     this.sparks(q,'#a7fbff',12,158)
    })
@@ -187,20 +187,20 @@ class Relics extends Battlecraft{
       if(count)this.sound('riposte')
      },{shots})
     }
-    this.ring(e,'#ffe5ac',194,.38);
+    this.ring(e,'#ffe5ac',194,.38,'rewindHands');
     for(let q of this.foes)if(q.needles){
      this.damage(q,q.needles*b.dmg*.81,false,b);q.needles=0;this.sparks(q,b.color)
     }
    }
   }
   if(k===39){
-   this.ring(e,'#fa81e7',101,.35);this.ring(e,'#ae98ff',82,.27);
+   this.ring(e,'#fa81e7',101,.35,'equalizer');
    for(let other of this.foes)if(dist(other,e)<102+other.r)this.damage(other,b.dmg*.68,false,b)
   }
   if(k===44){
    this.pop({x:b.x,y:b.y-24},'⚄ '+b.face,'#fff4ae',16);
    if(b.face%2){
-    this.chain(e,b.dmg);this.link({x:e.x+32,y:T},e,'#fe7eff');this.damage(e,b.dmg*.31)
+    this.chain(e,b.dmg);this.boltLink({x:e.x+32,y:T},e,0,'#fe7eff');this.damage(e,b.dmg*.31)
    }else this.explode(e,b.dmg*.53,83);
    if(b.face===6&&!b.repeat){
     const v=this.bullet(b,b.a+.45,638,b.dmg*.81,7,'#ffe26e',44,true,1.27);v.seek=v.hunt=v.repeat=true;v.face=1+Math.floor(Math.random()*6)

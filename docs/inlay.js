@@ -55,8 +55,9 @@ function inlay(g,game,shade,scar,leaf,moss,r){
   ['#34448642','#512e7442','#29265656','#19184d6b']
  ];
  rect(stain[floor][m],-296,-152,592,304);
+ const strength=g.globalAlpha,range=room.kind==='range';
  if(floor===0){
-  const water='#4697a7',jade='#4dba9f',bark='#827250';
+  const water='#4697a7',jade='#4dba9f',bark='#827250',grove=terrain(room)===0&&!range;
   function frond(x,y,a,len,c=trim){
    local(round(x),round(y),a,()=>{
     path(c+'88',0,0,0,len*.4,-len*.28,len,-len*.17,len*.56,len*.19);
@@ -78,6 +79,13 @@ function inlay(g,game,shade,scar,leaf,moss,r){
     frond(xx,yy,r(628)/100,4+r(7),r(2)?trim:jade)
    }
   }
+  // Use short, uneven wave crests. A full expanding ring belongs to combat.
+  function ripple(x,y,w,side){
+   const a=side===1?.28:3.48;
+   oval(water+'62',x,y,w,w*.29,1,0,a,a+1.28);
+   oval(jade+'3c',x+side*2,y+side*2,w*.64,w*.21,1,0,a+.78,a+1.82);
+   rect('#92ccdb40',x+side*w*.4,y+side*w*.24,3,1)
+  }
   function pool(x,y,w,h){
    // Staggered waterline, broken up at the tiles' joints.
    halo('#1265828a',x,y,w,h);
@@ -89,8 +97,10 @@ function inlay(g,game,shade,scar,leaf,moss,r){
    }
    for(let j=0;j<3;j++){
     const xx=x+(r(10)-5)*w/10,yy=y+(r(10)-5)*h/10;
-    oval(water+'77',xx,yy,12,4,1);oval(jade+'7e',xx,yy-1,6,2,1);
-    rect('#99dae666',xx-2,yy-3,3,1)
+    if(range){
+     oval(water+'77',xx,yy,12,4,1);oval(jade+'7e',xx,yy-1,6,2,1);
+     rect('#99dae666',xx-2,yy-3,3,1)
+    }else if(j!==1)ripple(xx,yy,12,j===0?1:-1)
    }
   }
   if(m===0){ // 苔井 · overgrown octagonal cistern and four runnels
@@ -104,6 +114,7 @@ function inlay(g,game,shade,scar,leaf,moss,r){
     oval(trim+'55',xx,yy,25,25,2);pool(xx,yy,22,21);
     for(let j=0;j<10;j++)local(xx,yy,tau*j/10,()=>rect(shade,-1,24,2,7))
    }
+   if(grove)g.globalAlpha=strength*.49;
    halo(wash+'89',0,0,113,100);
    for(const n of [70,61,46])radial(8,()=>{
     path(deep+'88',4,n,-n*.42,n,n*.42);path(trim+'64',1,n-2,-n*.42,n-2,n*.42)
@@ -129,6 +140,7 @@ function inlay(g,game,shade,scar,leaf,moss,r){
      frond(x,y,Math.sin(x/67)+r(9)/10,6+r(14),r(3)?trim:jade)
     }
    });
+   if(grove)g.globalAlpha=strength*.46;
    halo(wash+'9b',0,0,105,90);
    radial(6,()=>{
     path(jade+'3c',0,6,0,29,-18,62,-14,80,1,45,-5,30,0);
@@ -136,6 +148,7 @@ function inlay(g,game,shade,scar,leaf,moss,r){
     oval(trim+'71',44,4,30,17,1.4,0,3.4,5.8)
    })
   }else if(m===2){ // 藤廊 · braided vine mosaics on the long sides
+   if(grove)g.globalAlpha=strength*.68;
    for(let s of signs){
     const y=s*92;
     rect(deep+'65',-296,y-28,592,56);rect(wash+'81',-296,y-25,592,50);
@@ -151,31 +164,35 @@ function inlay(g,game,shade,scar,leaf,moss,r){
     }
     for(let x=-252;x<286;x+=72)jewel(scar+'d0',x,y,11,14,2)
    }
+   if(grove)g.globalAlpha=strength*.46;
    for(let x=-240;x<=240;x+=48){
     jewel(deep+'73',x,0,23,29,2);jewel(trim+'4a',x,0,19,24,1);
     frond(x-9,10,-.74,25,x%96?trim:jade)
    }
-  }else{ // 雨潭 · scattered rain and fading ripples
+  }else{ // 雨潭 · lily pads in the margins, dry paving down the middle
+   const pads=[[-35,1],[-22,-6],[-12,4],[9,13],[27,11],[45,-7]];
    for(let x of signs)for(let y of signs){
     const a=x*(161+r(52)),b=y*(67+r(36));
     pool(a,b,69+r(39),28+r(19));
-    for(let j=0;j<7;j++){
-     const xx=a+r(80)-40,yy=b+r(36)-18,k=3+r(6);
-     oval(moss+'bc',xx,yy,k,k*.64,0,0,.45,6);
-     rect(trim+'ad',xx-k*.5,yy-2,3,1);
-     if(!r(3))cross('#ffc0b38a',xx,yy,1)
+    const lean=r(2)?1:-1;
+    for(const [j,[u,v]] of pads.entries()){
+     const xx=a+x*(u+r(9)-4),yy=b+y*(v*lean+r(7)-3),k=4+r(7);
+     const notch=j%2?-k:k;
+     oval('#0b334982',xx,yy+2,k+1,k*.55);
+     oval(moss+'cc',xx,yy,k,k*.62);
+     oval('#397e66a6',xx,yy-1,k-.6,k*.49);
+     path('#164a62de',0,xx,yy-1,xx+notch,yy-k*.31,xx+notch,yy+k*.17);
+     rect('#84ad7779',xx-k*.5,yy-k*.38,k*.66,1);
+     path('#175b5887',1,xx,yy,xx-notch*.61,yy+k*.25);
+     if(j===1||j===4){
+      path('#ca88a595',0,xx-4,yy-4,xx-2,yy-2,xx,yy-6,xx+1,yy-2,xx+4,yy-4,xx+2,yy,xx-2,yy);
+      rect('#f3c4b8a6',xx-1,yy-3,2,2)
+     }
     }
-   }
-   for(let i=0;i<23;i++){
-    const x=r(560)-280,y=r(260)-130,h=6+r(16);
-    oval(water+'59',x,y,h,h*.35,1);oval(jade+'50',x,y,h*.58,h*.2,1);
-    rect('#9be1da71',x,y-2,1,2)
-   }
-   if(!boss){
-    pool(0,0,114,58);
-    for(let n of [34,52,77,98])oval(jade+'4f',0,0,n,n*.55,1.5)
+    ripple(a-x*56,b-y*8,15,x);ripple(a+x*42,b+y*19,11,y)
    }
   }
+  g.globalAlpha=strength;
   if(boss){
    // The tree king's roots frame the combat circle without covering its centre.
    for(let x of signs)for(let y of signs){
@@ -198,14 +215,18 @@ function inlay(g,game,shade,scar,leaf,moss,r){
     }
     g.restore()
    }
-   radial(12,()=>{frond(79,0,.31,29,jade);frond(85,0,-.37,24)});
-   oval(moss+'a8',0,0,81,81,4)
+   for(let x of signs)for(let y of signs){
+    frond(x*74,y*55,x>0?y*.56:Math.PI-y*.56,23,jade);
+    frond(x*79,y*61,x>0?-y*.19:Math.PI+y*.19,17)
+   }
   }
   for(let i=0;i<20;i++){
    const x=signs[r(2)]*(65+r(227)),y=signs[r(2)]*(100+r(55));
    carpet(x,y,45,38,18);if(i%2)turf(x,y,6)
   }
  }else if(floor===1){
+  // Worn iron is subdued compared with live lava and the press warning.
+  g.globalAlpha=strength*[.56,.65,.68,.51][m];
   const iron='#604958',heat='#d1562b',copper='#ac6747';
   function gear(x,y,size,n){
    local(x,y,0,()=>{
@@ -299,7 +320,7 @@ function inlay(g,game,shade,scar,leaf,moss,r){
    path(copper+'a5',3,-51,-15,-27,-15,-27,-21,42,-21,42,-9,24,-7,16,7,27,19);
    rect(trim+'74',-23,19,51,4);rect(iron+'95',-17,14,38,3);
    for(let j=0;j<5;j++)local(-16,-28,j*.63,()=>rect(trim+'99',-16,-1,7,2))
-  }else{ // 炉心 · concentric drive rings and insulated conduits
+  }else{ // 炉心 · a recessed drive and insulated conduits
    halo('#a5342164',0,0,256,157);
    const hub=boss?93:66;
    for(let sx of signs)for(let sy of signs){
@@ -312,18 +333,21 @@ function inlay(g,game,shade,scar,leaf,moss,r){
     gear(x,y,boss?42:28,15);
     oval(heat+'7e',x,y,11,11,3);halo(heat+'55',x,y,40,38)
    }
+   g.globalAlpha=strength*.51;
    gear(0,0,hub,boss?36:24);
    radial(12,()=>{
     const n=hub+9;
     path(heat+'50',0,n,-7,n+22,-11,n+22,11,n,7);
     rect(trim+'76',n,-8,3,16);rect(deep+'bb',n+15,-6,7,12);rect(copper+'99',n+16,-6,3,12)
    });
+   g.globalAlpha=strength*.48;
    if(boss){
     for(let x of signs)sluice(x*176-54,-7,108);
     radial(8,()=>{path(copper+'80',3,81,-10,98,0,81,10)})
    }else{
-    for(let n of [18,31,37])oval(heat+'77',0,0,n,n,2);
-    radial(6,()=>jewel(trim+'88',26,0,5,3))
+    for(const x of signs)for(const y of signs){
+     rivet(18*x,18*y);path(copper+'84',2,12*x,23*y,22*x,23*y,22*x,13*y)
+    }
    }
   }
   for(let j=0;j<126;j++){
@@ -331,6 +355,9 @@ function inlay(g,game,shade,scar,leaf,moss,r){
    rect(r(3)?deep+'76':copper+'89',x,y,1+r(4),1+r(2))
   }
  }else{
+  // Etch the astronomical diagrams into the floor. Thin broken graticules
+  // distinguish these permanent markings from complete targeting circles.
+  g.globalAlpha=strength*[.53,.55,.56,.52][m];
   const sky='#84b1f5',lilac='#c58bff',pale='#e1ccac';
   function glint(x,y,n,c=bright){
    cross(c+'a0',x,y,n);rect(c+'74',x-1,y-1,3,3);rect('#fff0dc98',x,y,1,1)
@@ -367,9 +394,10 @@ function inlay(g,game,shade,scar,leaf,moss,r){
    for(let s of signs){
     const x=160*s;
     halo('#318ab163',x,0,137,105);
-    for(let k of [58,74,84]){
-     oval(deep+'77',x,0,k*1.24,k,4);
-     oval(sky+'61',x,0,k*1.24,k,1)
+    for(let k of [63,82])for(let a=0;a<4;a++){
+     const s=a*tau/4+(k===63?.13:.37);
+     oval(deep+'77',x,0,k*1.24,k,3,0,s,s+1.05);
+     oval(sky+'61',x,0,k*1.24,k,1,0,s,s+1.05)
     }
     oval('#203a7f58',x,0,74,57);moon(x,0,40,s);
     for(let i=0;i<40;i++){
@@ -399,8 +427,9 @@ function inlay(g,game,shade,scar,leaf,moss,r){
    }
   }else if(m===2){ // 星盘 · compass arms, lunar calendar and a zodiac scale
    halo('#58469392',0,0,170,128);
-   for(let n of [35,59,77,85,106,111]){
-    oval(deep+'70',0,0,n,n,3);oval((n<80?trim:pale)+'78',0,0,n,n,1)
+   for(let n of [59,77,106])for(let j=0;j<8;j++){
+    const a=j*tau/8+.08;
+    oval(deep+'70',0,0,n,n,3,0,a,a+.61);oval((n<80?trim:pale)+'78',0,0,n,n,1,0,a,a+.61)
    }
    radial(64,i=>{
     rect((i%4?trim:pale)+'8d',i%4?100:91,-1,i%4?5:14,1.5);
@@ -425,7 +454,11 @@ function inlay(g,game,shade,scar,leaf,moss,r){
     if(boss)orbit(0,0,272,98,s*.16,s===1?trim:pale,s*2.05)
    }
    if(boss){
-    oval(deep+'9e',0,0,90);oval(trim+'7b',0,0,89,89,3);oval(pale+'88',0,0,93,93,1);
+    oval(deep+'9e',0,0,90);
+    for(let j=0;j<8;j++){
+     const a=j*tau/8+.13;
+     oval(trim+'7b',0,0,89,89,3,0,a,a+.52);oval(pale+'88',0,0,93,93,1,0,a,a+.52)
+    }
     radial(24,i=>{jewel((i%3?trim:pale)+'8a',98,0,i%3?7:24,i%3?3:7,1.5)});
     for(let s of signs){moon(179*s,0,38,-s);star(248*s,0,21)}
     oval('#100e2d73',0,0,45);oval(lilac+'88',0,0,44,44,2);star(0,0,29)
@@ -440,6 +473,7 @@ function inlay(g,game,shade,scar,leaf,moss,r){
    if(i%11)rect(r(2)?sky+'88':trim+'89',x,y,1,1);else glint(x,y,1+r(3))
   }
  }
+ g.globalAlpha=strength;
  if(room.kind==='elite'||room.kind==='trial'){
   for(let sx of signs)for(let sy of signs){
    g.save();g.scale(sx,sy);

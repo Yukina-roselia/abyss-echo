@@ -346,7 +346,7 @@ class Workshop extends Masterwork{
    case 106:{
     this.benchField(b,'Letter',e.r+9,.55,p,{target:e});
     this.after(.52,()=>{
-     if(e.hp>0){this.benchHit(e,b,.45);this.ring(e,c,60,.19)}
+     if(e.hp>0){this.benchHit(e,b,.45);this.ring(e,c,60,.19,'unseal')}
      else if(!b.relay){
       const n=this.nearest(p,631,null,true);
       if(n){
@@ -387,7 +387,7 @@ class Workshop extends Masterwork{
    }
   };
   const flash=(at,r,q)=>{
-   this.ring(at,c,r,.26);this.sparks(at,c,9,127);this.benchArea(b,at,r*this.area,q)
+   this.ring(at,c,r,.26,({83:'rubble',87:'unseal',93:'boom',95:'arrowsDown',108:'steam',117:'polarLight',118:'rubble'})[b.w]);this.sparks(at,c,9,127);this.benchArea(b,at,r*this.area,q)
   };
   switch(b.w){
    case 83:if(!b.stone){
@@ -465,7 +465,7 @@ class Workshop extends Masterwork{
     const rods=b.third?same('Rod'):[at];
     const tagged=new Map();
     for(const f of rods){
-     this.link({x:f.x-33,y:f.y-155},f,c);this.ring(f,c,65,.21);
+     this.link({x:f.x-33,y:f.y-155},f,c);this.ring(f,c,65,.21,'rodFlash');
      if(at!==f)this.link(f,at,c);
      for(const e of this.foes)if(dist(f,e)<e.r+65){
       const n=tagged.get(e)||0;
@@ -543,7 +543,7 @@ class Workshop extends Masterwork{
      for(let side of [-1,1])field('Flood',145,.51,p,{side,seen:new Set()},6);
      this.after(.45,()=>{
       for(const ridge of same('Ridge'))if(dist(ridge,p)<226){
-       ridge.life=0;scatter(ridge,8,.17);this.ring(ridge,'#ffc761',86,.19)
+       ridge.life=0;scatter(ridge,8,.17);this.ring(ridge,'#ffc761',86,.19,'rubble')
       }
      })
     }
@@ -613,7 +613,7 @@ class Workshop extends Masterwork{
       f.caught++;shot.life=0;this.link(shot,f,f.color);this.sparks(shot,f.color,3)
      }
      if(left){
-      const n=3+f.caught;this.ring(f,f.color,f.r,.28);
+      const n=3+f.caught;this.ring(f,f.color,f.r,.28,'dreamBurst');
       for(let i=0;i<n;i++){
        const v=archivePoint(f,i*TAU/n,f.r*.58),e=this.nearest(v,580);
        const s=this.shard(v,e?angle(v,e):i*TAU/n,f.dmg*.267,f.color,f.echo,.95);s.seek=s.hunt=true

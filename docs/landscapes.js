@@ -387,7 +387,7 @@ const Landscapes=(()=>{
   }
  }
  // Moss caps on broken votive pillars flank the old, hand-laid courtyard.
- function grove({box,edge,face,oval,halo},rand){
+ function grove({box,edge,face,oval,halo},rand,r){
   const shade='#122737',stone='#385669',rim='#75908c',jade='#3e996e';
   function leaves(x,y,n){
    for(let i=0;i<n;i++){
@@ -423,6 +423,38 @@ const Landscapes=(()=>{
     box(shade,a,y,2,h);box(jade,a,y,1,h-1);
     for(let j=0;j<h;j+=4)box(rand(3)?'#32825f':'#79a85d',a+(j%8?-2:1),y+j,3,2)
    }
+  }
+  // Worn paving at the old waterline. Each piece spans a few of the
+  // underlying 16 px stones. The relief catches only a thin edge of light.
+  if(r.kind==='range'||motif(r)!==3||r.kind==='boss')return;
+  function slab(i,j,s,carved){
+   const x=320+16*i,y=192+16*j;
+   const dx=n=>x+n*s;
+   face('#112f4199',dx(-7),y-5,dx(17),y-6,dx(23),y-2,dx(23),y+5,dx(19),y+8,dx(-4),y+8,dx(-8),y+4);
+   face('#315364a1',dx(-7),y-6,dx(18),y-7,dx(22),y-3,dx(21),y+4,dx(16),y+6,dx(-5),y+6,dx(-7),y+3);
+   edge('#658b8e43',dx(-7),y-2,dx(-7),y-6,dx(9),y-6);
+   edge('#1b3949c6',dx(14),y-7,dx(12),y-4,dx(14),y-1,dx(11),y+1,dx(12),y+6);
+   edge('#7b988545',dx(13),y-6,dx(11),y-4,dx(13),y-1);
+   if(carved){
+    edge('#183b4baf',dx(-3),y+4,dx(4),y-1,dx(8),y-3);
+    for(const u of [-3,1,5]){
+     const v=y-round(u*.56);
+     face('#477567a4',dx(u),v+1,dx(u-2),v-1,dx(u-1),v-4,dx(u+1),v-1);
+     edge('#76a78851',dx(u-1),v-3,dx(u),v);
+     face('#3e746aab',dx(u+1),v+1,dx(u+4),v+1,dx(u+6),v+2,dx(u+3),v+3)
+    }
+   }
+   const u=dx(19),v=y+5;
+   halo('#1d694f57',u,v,19,12);
+   for(let n=0;n<14;n++){
+    const a=u+rand(17)-8,b=v+rand(11)-5;
+    box(n%4?'#25625098':'#66915f7a',a,b,2+rand(4),1+rand(2))
+   }
+  }
+  const s=rand(2)?1:-1;
+  for(const [i,j,d,carved] of [[-4,-1,-1,1],[-5,0,1,0],[2,2,1,1],[5,-3,-1,0],
+   [-9,2,1,1],[11,-2,1,0],[-2,5,1,0],[3,-6,-1,1]]){
+   slab(s*i,j,d*s,carved)
   }
  }
  // Lava light comes from cracks beyond the rail, away from the live vents.

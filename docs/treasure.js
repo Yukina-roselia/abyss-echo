@@ -40,7 +40,7 @@ class Treasure {
   if(which===1)this.mana(24,true);
   if(which===2)this.gold+=18;
   this.sound(which===2?'coin':'reward');
-  this.ring(this.p,['#ff885d','#cb8aff','#ffe369'][which],65,.4);
+  this.ring(this.p,['#ff885d','#cb8aff','#ffe369'][which],65,.4,'cleanse');
   this.message(['生命上限 +1','魔力上限 +24','金币 +18'][which],1.35);
   this.resume();this.notify('room')
  }
@@ -166,7 +166,7 @@ class Treasure {
   let heal=b.heal&&this.p.hp<this.p.max?1:0;
   if(heal)this.p.hp++;
   if(b.coins||heal)this.message((b.coins?'金币 +'+b.coins:'')+(heal?'　生命 +1':''),1);
-  this.ring(b,b.gun==null?'#ffe499':COLORS[GUNS[b.gun].q],65,.36);
+  this.ring(b,b.gun==null?'#ffe499':COLORS[GUNS[b.gun].q],65,.36,'loot');
   this.sparks(b,'#ffcf60',12,140);
   this.sound('unlockBox');this.save();this.notify('room')
  }
@@ -177,7 +177,7 @@ class Treasure {
   b.swapped=true;this.confirmSell=0;
   this.p.chain=this.p.shake=this.buffer.fire=0;
   this.p.wait=0;this.chestFx={b,start:this.time,kind:'swap'};
-  this.ring(this.p,COLORS[this.weapon.q],38,.24);
+  this.ring(this.p,COLORS[this.weapon.q],38,.24,'glint');
   this.sound('pickup');this.message('已装备 · '+this.weapon.name,1.15);
   this.save();this.notify('room')
  }

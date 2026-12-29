@@ -1,5 +1,6 @@
 /* Adventure-specific layer, shared across keyboard and touchscreen presets. */
 #game #hud .fade-danger{opacity:.16!important;transition:opacity .045s}
+#game #hud #alerts.fade-danger{opacity:.08!important;transition:none}
 #game #hud .fade-danger:active{opacity:.46!important}
 #reserve-bars{position:absolute;top:0;left:0;width:clamp(24px,4.3vmin,42px);background:#060d20cf;pointer-events:none;padding:1px;box-shadow:0 0 0 1px #04102e88}
 #reserve-bars i{display:block;height:clamp(2px,.32vmin,3px);background:#ff5360}

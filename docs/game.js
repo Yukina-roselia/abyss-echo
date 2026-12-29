@@ -22,7 +22,7 @@ class Run extends Constellation{
    return
   }
   this.hero=hero;let h=HEROES[hero];this.floor=0;this.perks={};this.gold=0;this.kills=0;this.count=0;this.time=0;this.vamp=0;this.slot=0;
-  this.p={x:CX,y:CY,r:12,hp:h.hp,max:h.hp,shield:h.shield,cap:h.shield,a:0,iframe:0,dash:0,dashCD:0,skillCD:0,double:0,combo:0,wait:0,walk:0,wave:0,chain:0,shake:0};
+  this.p={x:CX,y:CY,r:9,hp:h.hp,max:h.hp,shield:h.shield,cap:h.shield,a:0,iframe:0,dash:0,dashCD:0,skillCD:0,double:0,combo:0,wait:0,walk:0,wave:0,chain:0,shake:0};
   this.sideChoice=spare??-1;
   this.guns=[this.pack(h.gun),this.pack(spare??h.spare)];
   if(practiceGun!=null){
@@ -182,12 +182,12 @@ class Run extends Constellation{
    e.max=e.hp=Math.round(e.max*(s.charged?1.75:1.3));e.speed*=1.14;
    if(s.charged)e.charged=true
   }
-  this.enemies.push(e);if(boss)this.boss=e;this.ring(e,'#ff7972',f.r+10)
+  this.enemies.push(e);if(boss)this.boss=e;this.ring(e,'#ff7972',f.r+10,.3,'arrive')
  }
  victory(){
   let r=this.room;r.clear=true;this.traps=[];this.p.mire=0;this.count++;this.clearDelay=.65;this.gold+=r.kind==='elite'?9:r.kind==='boss'?18:3;
   this.resetBuffer();this.windup=null;
-  this.bullets=[];this.pending=[];this.hazards=[];this.echoes=[];this.flying=[];this.lure=null;this.casts=[];this.buffs={};this.bots=[];this.p.evade=0;this.p.shield=this.hard&&r.kind!=='boss'?Math.min(this.p.cap,this.p.shield+1):this.p.cap;this.p.skillCD=this.p.dashCD=this.p.double=this.p.combo=this.p.dash=this.p.recover=0;
+  this.ailments={};this.statusDelay=0;this.bullets=[];this.pending=[];this.hazards=[];this.echoes=[];this.flying=[];this.lure=null;this.casts=[];this.buffs={};this.bots=[];this.p.evade=0;this.p.shield=this.hard&&r.kind!=='boss'?Math.min(this.p.cap,this.p.shield+1):this.p.cap;this.p.skillCD=this.p.dashCD=this.p.double=this.p.combo=this.p.dash=this.p.recover=0;
   this.blades=[];this.p.swing=null;this.mana(Math.ceil(this.maxMana*.36)+this.orbs.reduce((n,o)=>n+o.n,0));this.orbs=[];this.guns.forEach(w=>{w.wait=w.fired=0});
   this.sound('win');this.message(r.kind==='boss'?'首领已击败':'房间已清理',1.3)
  }
@@ -228,13 +228,13 @@ class Run extends Constellation{
   this.save();this.notify('room')
  }
  finish(win){this.notify('end',win);this.setMode(win?'win':'dead');this.sound(win?'win':'dead')}
- collision(x,y,r){
-  return this.blocks.find(b=>b.hp>0&&Math.abs(b.x-x)<b.w+r&&Math.abs(b.y-y)<b.h+r)
+ collision(x,y,r,acrossPit=false){
+  return this.blocks.find(b=>b.hp>0&&(!acrossPit||b.tile!=='pit')&&Math.abs(b.x-x)<b.w+r&&Math.abs(b.y-y)<b.h+r)
  }
  move(o,dx,dy,fly=false){
   let x=clamp(o.x+dx,L+o.r,R-o.r),y=clamp(o.y+dy,T+o.r,B-o.r);
-  if(fly||!this.collision(x,o.y,o.r))o.x=x;
-  if(fly||!this.collision(o.x,y,o.r))o.y=y
+  if(!this.collision(x,o.y,o.r,fly))o.x=x;
+  if(!this.collision(o.x,y,o.r,fly))o.y=y
  }
  // Preserve intended speed along walls and help straight movement clear a
  // corner. Split dashes into short steps so a narrow box still stops them.
@@ -263,8 +263,8 @@ class Run extends Constellation{
    if(!this.collision(tx,ty,p.r)){p.x=tx;p.y=ty}
   }
  }
- sight(a,b,pad=1){
-  for(let box of this.blocks){if(box.hp<=0)continue;
+ sight(a,b,pad=1,acrossPit=pad<=8){
+  for(let box of this.blocks){if(box.hp<=0||acrossPit&&box.tile==='pit')continue;
    let low=0,high=1;
    for(let axis of ['x','y']){
     let d=(b[axis]-a[axis])||.00001,k=box[axis]-a[axis],w=(axis==='x'?box.w:box.h)+pad;
@@ -273,34 +273,45 @@ class Run extends Constellation{
    if(low<high)return false;
   }return true
  }
- path(e){
-  if(this.sight(e,this.p,e.r))return angle(e,this.p);
+ path(e,fly=false){
+  if(this.sight(e,this.p,e.r,fly))return angle(e,this.p);
   const cols=ROOM_W/16,rows=ROOM_H/16;
   // Large elites need wider paths than scouts. Otherwise the cheapest
   // square can sit inside the corner of a pillar for the moving body.
-  const pad=Math.max(20,e.r+1); // keep the steering target off a tangent
+  const pad=Math.max(16,e.r)+.35; // centre a 48-unit elite in a two-tile lane
   const maps=this.grid??=new Map();
-  if(!maps.has(pad)){
+  const key=fly?-pad:pad;
+  if(!maps.has(key)){
    let h=new Int16Array(cols*rows);h.fill(9999);
-   const cell=(x,y)=>({x:L+8+x*16,y:T+8+y*16});
-   let start=0,min=1e6;
-   for(let i=0;i<h.length;i++){
-    let v=cell(i%cols,Math.floor(i/cols));
-    if(v.x<L+pad||v.x>R-pad||v.y<T+pad||v.y>B-pad||this.collision(v.x,v.y,pad)){h[i]=-1;continue}
-    let d=dist(v,this.p);if(d<min){min=d;start=i}
+   // Rasterize each obstacle once. A deeply stepped outline can contain
+   // dozens of spans, so querying the entire list at every tile is costly.
+   for(const box of this.blocks){
+    if(box.hp<=0||fly&&box.tile==='pit')continue;
+    const i0=Math.max(0,Math.floor((box.x-box.w-pad-L)/16)+1),i1=Math.min(cols,Math.ceil((box.x+box.w+pad-L)/16));
+    const j0=Math.max(0,Math.floor((box.y-box.h-pad-T)/16)+1),j1=Math.min(rows,Math.ceil((box.y+box.h+pad-T)/16));
+    for(let j=j0;j<j1;j++)h.fill(-1,j*cols+i0,j*cols+i1)
+   }
+   let start=0,min=Infinity;
+   const edge=Math.ceil(pad/16);
+   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+    const index=j*cols+i;
+    if(i<edge||i>cols-edge||j<edge||j>rows-edge){h[index]=-1;continue}
+    if(h[index]<0)continue;
+    const d=(L+i*16-this.p.x)**2+(T+j*16-this.p.y)**2;
+    if(d<min){min=d;start=index}
    }
    let q=[start];h[start]=0;
    for(let j=0;j<q.length;j++)for(let k of [-1,1,-cols,cols]){
     const i=q[j]+k;if(h[i]!==9999||Math.abs(i%cols-q[j]%cols)>1)continue;
     h[i]=h[q[j]]+1;q.push(i)
    }
-   maps.set(pad,h)
+   maps.set(key,h)
   }
-  const grid=maps.get(pad);
-  let x=Math.floor((e.x-L)/16),y=Math.floor((e.y-T)/16),best=Infinity,a=angle(e,this.p);
+  const grid=maps.get(key);
+  let x=Math.round((e.x-L)/16),y=Math.round((e.y-T)/16),best=Infinity,a=angle(e,this.p);
   for(let i=x-2;i<=x+2;i++)for(let j=y-2;j<=y+2;j++){
-   let c=grid[i+j*cols],pt={x:L+i*16+8,y:T+j*16+8};
-   if(i<1||i>=cols-1||j<1||j>=rows-1||c<0||c>=9999||!this.sight(e,pt,e.r-.1))continue;
+   let c=grid[i+j*cols],pt={x:L+i*16,y:T+j*16};
+   if(i<1||i>=cols-1||j<1||j>=rows-1||c<0||c>=9999||!this.sight(e,pt,e.r-.1,fly))continue;
    let k=c+dist(e,pt)/20;if(k<best){a=angle(e,pt);best=k}
   }return a
  }
@@ -310,7 +321,7 @@ class Run extends Constellation{
  }
 
  pop(o,text,color='#fff6b6',size=14){this.effects.push({kind:'text',x:o.x+Math.random()*14-7,y:o.y-(o===this.p?48:o.r||10),text,color,size,life:.6,max:.6})}
- ring(o,color,r,life=.38,kind='ring',a=0){this.effects.push({kind,x:o.x,y:o.y,color,r,a,life,max:life})}
+ ring(o,color,r,life=.38,kind=r<=52?'glint':'ring',a=0){this.effects.push({kind,x:o.x,y:o.y,color,r,a,life,max:life})}
  sparks(o,color,n=6,power=100){
   for(let i=0;i<n;i++){let a=Math.random()*TAU,s=power*(.3+Math.random());this.effects.push({kind:'dust',x:o.x,y:o.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,color,life:.17+Math.random()*.31,max:.5})}
  }
@@ -318,19 +329,31 @@ class Run extends Constellation{
  hurt(o){
   let p=this.p;if(p.iframe>0||this.busy||this.room.clear||this.practice)return;
   this.trialHit=true;
+  const harm=o?.damage===2?2:1;
+  if(harm===2)this.pop(p,'重弹','#ffba69',17);
   if(p.shield>0){
-   p.shield--;if(!p.shield)this.sound('shatter');this.ring(p,'#71e5ff',40);
+   p.shield=Math.max(0,p.shield-harm);
+   if(!p.shield)this.sound('shatter');
+   this.ring(p,'#71e5ff',40,.31,p.shield?'guardHit':'guardBreak',o?.a||0);
    if(!p.shield&&this.hero===5&&!this.buffs.feast){
-    this.buffs.feast=true;this.signature();this.erase(p,227);this.ring(p,'#fc8bea',227,.45);this.pop(p,'噬魂','#ffa0ee',16)
+    this.buffs.feast=true;this.signature();this.erase(p,227);this.ring(p,'#fc8bea',227,.45,'devour');this.pop(p,'噬魂','#ffa0ee',16)
    }
   }else{
-   p.hp--;
+   p.hp-=harm;
    if(this.perks.supply&&p.hp>0&&p.hp<=2&&!this.buffs.supplied){
     p.shield=Math.min(p.cap,p.shield+2);this.buffs.supplied=true;this.pop(p,'急救','#85feff',16)
    }
   }
   p.recover=p.recoverMax=this.hard?(this.perks.battery?5:7):(this.perks.battery?3:5);
-  p.iframe=.98;this.hit=.34;this.shake=6;this.sound('hurt');this.sparks(p,'#ff7966',10);
+  if(o?.statusTick&&Conditions.types[o.statusTick]){
+   p.iframe=.3;this.hit=.13;this.shake=Math.max(this.shake,1.1);
+   Conditions.burst(this,p,o.statusTick);this.notify('ailment',o.statusTick);
+   this.pop(p,Conditions.types[o.statusTick].name+' -1',Conditions.types[o.statusTick].color,14)
+  }else{
+   p.iframe=.98;this.hit=.34;this.shake=6;this.sound('hurt');
+   if(o?.affliction)Conditions.apply(this,o.affliction);
+   else this.sparks(p,'#ff7966',8)
+  }
   if(p.hp<=0){p.hp=0;this.finish(false)}
  }
  damage(e,d,crit=false,source=null,dot=false){
@@ -347,7 +370,7 @@ class Run extends Constellation{
   if(e.boss&&!e.rage&&e.hp<=e.max*.5){
    e.rage=true;e.hp=Math.ceil(e.max*.5);e.shielded=true;e.burst=e.wait=0;e.act='';e.cd=1.4;e.pattern=0;
    const f=FOES[e.id];
-   this.ring(e,f.aura,165,.8);this.shake=5;
+   this.ring(e,f.aura,165,.8,'phaseLock');this.shake=5;
    this.message(f.ward+' · 击破两名护卫',2.35);
    // Invalidate any hostile references still pending in this frame's sweep.
    for(const b of this.bullets)if(!b.friend)b.life=0;
@@ -358,6 +381,8 @@ class Run extends Constellation{
    })
   }
   if(!dot)this.noteHit(e,d,crit,source,e.hp<=0);
+  if(!dot||e.hp<=0)this.notify('contact',{id:e.dummy?-1:e.id,w:source?.w??this.held.id,blade:!!source?.blade,crit,ice:e.ice>0,fire:e.fire>0,volt:e.volt>0,echo:!!source?.echo,d,seq:this.streak});
+  if(e.hp<=0)this.notify('contact',{id:e.id,death:true});
   if(e.boss&&hpBefore>e.hp)this.mana(100*(hpBefore-Math.max(0,e.hp))/e.max);
   this.damageTotal+=e.dummy?d:hpBefore-Math.max(0,e.hp);this.bestHit=Math.max(this.bestHit,d);
   if(!dot||this.step%5===0){
@@ -379,26 +404,34 @@ class Run extends Constellation{
    this.fireEnemy(e,e.phase,7,0,137,true)
   }
   if(this.gold>cash)this.effects.push({kind:'coin',x:e.x,y:e.y,life:.55,max:.55});
-  this.sparks(e,e.id>=4&&e.id<=7?'#ffa555':'#afe987',13,155);this.ring(e,'#ffeaa0',e.r*2);
+  this.sparks(e,e.id>=4&&e.id<=7?'#ffa555':'#afe987',7,140);
   if(e.boss){this.shake=11;this.flash=.25;this.sparks(e,'#ffca60',45,270)}
-  this.sound('kill');
+  if(dot)this.effects.push({kind:'fracture',id:e.id,w:source?.w??this.held.id,ice:e.ice>0,elite:!!e.elite,boss:!!e.boss,x:e.x,y:e.y,a:angle(this.p,e),r:e.r,color:['#8fefb2','#ff9650','#e9abff'][this.floor],life:.415,max:.415});
   if(this.perks.vamp&&++this.vamp>=(this.hard?26:20)){this.vamp=0;this.heal(1)}
   if(this.perks.death)this.explode(e,36,68)
  }
  heal(n){const p=this.p;if(p.hp>=p.max)return;p.hp=Math.min(p.max,p.hp+n);this.pop(p,'+'+n,'#76fda5',20);this.sound('coin')}
  explode(o,d,r,team=true){
   r*=team?this.area:1;
-  this.ring(o,'#ff9736',r,.33,'boom');this.sparks(o,'#ffbc4e',9,150);
-  if(r>50){this.sound('boom');this.shake=Math.max(this.shake,3)}
+  this.effects.push({kind:team?'boom':'meteorDust',material:o.kind,x:o.x,y:o.y,color:'#ff9736',r,life:.33,max:.33});
+  this.sparks(o,o.kind==='blossom'?'#ffb9e7':'#ffbc4e',9,150);
+  if(r>50){this.sound(!team?'boom':o.kind==='kernel'?'kernelPop':o.kind==='pinecone'?'pineSnap':o.kind==='blossom'?'petalPop':'allyBlast');this.shake=Math.max(this.shake,3)}
   if(team){for(let e of this.enemies)if(e.hp>0&&dist(e,o)<r+e.r)this.damage(e,d,false,o)}
   else if(dist(this.p,o)<r+this.p.r)this.hurt(o)
  }
- freeze(e){e.slow=1.9;e.ice=e.boss?.22:e.elite?.46:1.1;this.sparks(e,'#52f6ff')}
+ freeze(e){if(!(e.ice>0))Conditions.burst(this,e,'frost');e.slow=1.9;e.ice=e.boss?.22:e.elite?.46:1.1}
+ boltLink(o,e,step=0,color='#8cfcff',w=0){
+  const delay=step*.047;
+  this.effects.push({kind:'fork',x:o.x,y:o.y,x2:e.x,y2:e.y,color,w,step,life:.245+delay,max:.245});
+  e.chargedAt=this.time+delay
+ }
  chain(e,d){
   let last=e,hit=[e];for(let i=0;i<(this.perks.volt?4:2);i++){
    let next=null,best=188;
    for(let t of this.enemies)if(t.hp>0&&!hit.includes(t)&&dist(t,last)<best){best=dist(t,last);next=t}
-   if(!next)break;hit.push(next);this.link(last,next);this.damage(next,d*.66);if(this.perks.volt)next.volt=2.5;last=next
+   if(!next)break;
+   if(!i)this.notify('sound','arcRelay');
+   hit.push(next);this.boltLink(last,next,i);this.damage(next,d*.66);if(this.perks.volt)next.volt=2.5;last=next
   }
  }
  proc(e,b){
@@ -422,7 +455,7 @@ class Run extends Constellation{
      const v=this.bullet(e,j*TAU/9,372,20*this.bonus,4,'#8affea',-3,true,.85);
      v.pierce=3;v.ignore=[e];v.fragment=true
     }
-    this.ring(e,'#78fff4',e.r+39,.3);this.sparks(e,'#8afffa',9,162);
+    this.ring(e,'#78fff4',e.r+39,.3,'syncHit');this.sparks(e,'#8afffa',9,162);
     this.pop({x:e.x,y:e.y-19,r:e.r},'合击','#83fff5',15);this.sound('chord')
    }
   }
@@ -451,6 +484,7 @@ class Run extends Constellation{
    b.motif=[1,2,21,32].includes(o.id)?1:[0,3,8,11,20,27,28].includes(o.id)?2:
     [4,5,6,7,10,12,22,23,29,30,31].includes(o.id)?3:[13,14,15,16,17,18,19,24,25,33,34].includes(o.id)?4:0
   }
+  if(!friend&&typeof Ordnance!=='undefined')Ordnance.arm(this,b,o);
   this.bullets.push(b);return b
  }
  impact(b){
@@ -471,6 +505,7 @@ class Run extends Constellation{
   if(Math.random()<.12&&this.p.hp<this.p.max)this.heal(1);else this.pop(box,'+1','#ffe06a')
  }
  tickBullet(b,dt){
+  if(b.w===120||b.w===121)return Conductors.step(this,b,dt);
   if(b.still>0&&!b.friend){b.still-=dt;return}
   if(b.arcFrost||b.swarm)Sidearms.travel(b,dt);
   if(b.w>=30)this.relicTick(b,dt);
@@ -480,11 +515,13 @@ class Run extends Constellation{
    let e=this.nearest(b,b.hunt?815:400,b.ignore[0],true);if(e){let a=angle(b,e)-b.a,turn=dt*(b.hunt?12.5:6);b.a+=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-turn,turn)}
   }
   const delta=!b.friend&&this.frosted(b)?dt*.28:dt;
+  if(!b.friend&&typeof Ordnance!=='undefined')Ordnance.fly(b,delta);
   let n=Math.ceil(delta*b.s/5);
   for(let j=0;j<n;j++){
    const x=b.x,y=b.y;
    b.x+=Math.cos(b.a)*b.s*delta/n;b.y+=Math.sin(b.a)*b.s*delta/n;
-   let box=b.air?null:this.collision(b.x,b.y,b.r),wall=b.x<L||b.x>R||b.y<T||b.y>B;
+   let box=this.collision(b.x,b.y,b.r,true),wall=b.x<L||b.x>R||b.y<T||b.y>B;
+   if(b.air&&box?.tile!=='rim')box=null;
    if(box||wall){
     if(b.w===89)b.wall=wall||box?.box;
     if(box?.box&&b.friend)this.breakBox(box,b.dmg);
@@ -496,7 +533,7 @@ class Run extends Constellation{
      if(b.w===86){b.s=Math.min(1140,b.s*1.22);b.ignore=[];this.ring(b,b.color,26,.18)}
      if(b.w===39){b.ignore=[];this.ring(b,b.color,48,.26)}
      if(b.w===18){b.dmg*=1.18;b.ignore=[]}
-     b.bounce--;b.a=b.x<L||b.x>R||this.collision(b.x,y,b.r)?Math.PI-b.a:-b.a;
+     b.bounce--;b.a=b.x<L||b.x>R||this.collision(b.x,y,b.r,true)?Math.PI-b.a:-b.a;
      b.x=x;b.y=y;this.sparks(b,b.color,3);continue
     }
     this.sparks(b,b.color,3,50);b.life=0;break
@@ -509,7 +546,8 @@ class Run extends Constellation{
      this.proc(e,b);b.ignore.push(e);
      if(b.pierce--<=0){b.life=0;break}
     }
-   }else if(dist(this.p,b)<this.p.r+b.r-2){this.hurt(b);b.life=0}
+   }else if(b.trapDart){if(Terrain.strikeDart(this,b))return}
+   else if(dist(this.p,b)<this.p.r+b.r-2){this.hurt(b);b.life=0}
    if(b.life<=0)break
   }
   if(b.life<=0){
@@ -520,7 +558,7 @@ class Run extends Constellation{
  searchWall(b){
   let r=this.room;
   for(let d in r.links){
-   let [x,y]=DOORS[d];if(!this.visible(d)&&Math.hypot(x-b.x,y-b.y)<48){r.revealed=true;this.message('发现密室');this.sound('reward');this.notify('room');this.save()}
+   let [x,y]=DOORS[d];if(this.rooms[r.links[d]]?.kind==='secret'&&!this.visible(d)&&Math.hypot(x-b.x,y-b.y)<48){r.revealed=true;this.message('发现密室');this.sound('reward');this.notify('room');this.save()}
   }
  }
  reflect(o,r,a=null){
@@ -531,10 +569,11 @@ class Run extends Constellation{
  shoot(o,a,id,mult,crit=false,echo=false,third=false,alt=false,power=1,accent=0){
   const w=armOf(id,alt),k=this.perks,d=w.dmg*mult*(w.charge?.26+.74*power**1.42:1);
   if(id===13){const target=this.nearest(o,1300,null,true);if(target)a=angle(o,target)}
-  if(!echo){if(w.mag)this.sound(w.kind);this.p.shake=.11;this.shake=Math.max(this.shake,[2,5,9,11,20,22,25,29,43,45,49,69].includes(id)?2.7:.85)}
+  if(!echo){const phase=this.buffs['cycle'+id]??Math.max(0,(this.held.fired||1)-1);this.notify('shot',{id,alt,step:phase,power});this.p.shake=.11;this.shake=Math.max(this.shake,[2,5,9,11,20,22,25,29,43,45,49,69].includes(id)?2.7:.85)}
   if(!w.mag)return Stances.fire(this,o,a,id,mult,crit,echo,third,power,accent);
   if(id===16||id===25||id===46)return Drawshot.launch(this,o,a,id,mult,crit,echo,power);
   if(id>=47&&id<=49)return this.shapeAttack(o,a,id,d,crit,echo,alt,power);
+  if(id===120||id===121)return Conductors.fire(this,o,a,id,d,crit,echo);
   if(id>=30)return this.fireRelic(o,a,id,d,crit,echo,third,alt,power);
   if(id>=15)return this.shootSpecial(o,a,id,d,crit,echo);
   const n=w.count,series={id,a};
@@ -620,7 +659,7 @@ class Run extends Constellation{
   const p=this.p,k=this.perks;
   if(p.skillCD>0||this.room.clear)return;
   p.skillCD=this.skillTime;p.iframe=Math.max(.4,p.iframe);
-  this.ring(p,HEROES[this.hero].color,118,.52);this.sparks(p,HEROES[this.hero].color,24,170);
+  this.sparks(p,HEROES[this.hero].color,7,116);
   let rec=this.history.slice(-180);
   if(!rec.length)rec=[{x:p.x,y:p.y,a:p.a,id:this.held.id,alt:!!this.held.alt}];
   let silent=!rec.some(f=>f.shot);
@@ -839,12 +878,16 @@ class Run extends Constellation{
    p.recover=Math.max(0,p.recover-dt);
    if(p.recover<1e-6){
     p.shield++;p.recoverMax=2;p.recover=p.shield<p.cap?2:0;
-    this.ring(p,'#72dfff',34);this.pop(p,'+1','#6fd6ff',15);this.sound('coin')
+    this.ring(p,'#72dfff',34,.43,'guardUp');this.pop(p,'+1','#6fd6ff',15);this.sound('coin')
    }
   }
   this.tickSpirit(dt);
   if(input.swap)this.swap();
-  if(input.reload)this.recoverMana();
+  if(input.reload){
+   const cured=Conditions.clear(this,'poison','解毒');
+   if(!cured||p.focusCD<=0&&p.mana<this.maxMana)this.recoverMana();
+   else this.sound('focus')
+  }
   if(input.use&&!this.room.clear)this.switchForm();
   // Accept a tap immediately before a cooldown ends. A held trigger must
   // not buffer a stray shot after the user releases it.
@@ -865,11 +908,11 @@ class Run extends Constellation{
   if(q.dash>0&&p.dashCD<=1e-6&&p.dash<=0){
    Sidearms.dash(this,p);
    q.dash=0;p.dash=.15;p.dashA=a;p.dashCD=this.dashTime;p.iframe=Math.max(.34,p.iframe);
-   this.sound('dash');this.ring(p,'#e1f9ff',32,.23);
+   this.sound('dash');this.ring(p,'#e1f9ff',32,.23,'dashCut',a);
    if(this.hero===4){p.evade=1;this.signature()}
    if(k.blink&&!this.room.clear)this.lure={x:p.x,y:p.y,a:p.a,r:12,life:1.15};
    if(k.parry){
-    this.reflect(p,110);this.ring(p,'#7cefff',110);
+    this.reflect(p,110);this.ring(p,'#7cefff',110,.38,'parryWake',a);
     for(let e of this.enemies)if(dist(e,p)<115)this.damage(e,24,false,p)
    }
   }
@@ -878,7 +921,7 @@ class Run extends Constellation{
    p.dash=Math.max(0,p.dash-dt);this.movePlayer(Math.cos(p.dashA)*stride,Math.sin(p.dashA)*stride);
    this.sparks(p,'#9cfaff',2,72);if(k.parry)this.reflect(p,72)
   }else if(moving){
-   let speed=(this.exploring?(this.inPassage>=0?394:314):226)*(k.speed?1.22:1)*(this.hero===4?1.1:1)*(p.mire>0?.72:1)*dt*amount,x=p.x,y=p.y;
+   let speed=(this.exploring?(this.inPassage>=0?394:314):226)*(k.speed?1.22:1)*(this.hero===4?1.1:1)*(p.mire>0||this.ailments.frost?.life>0?.72:1)*dt*amount,x=p.x,y=p.y;
    this.movePlayer(Math.cos(a)*speed,Math.sin(a)*speed);
    p.walk+=Math.hypot(p.x-x,p.y-y)*.077
   }else p.walk=0;
@@ -907,6 +950,8 @@ class Run extends Constellation{
   }
   if(this.exploring)input=this.steering(input,dt);
   this.playerTick(dt,input);
+  Conditions.tick(this,dt);if(this.busy)return;
+  Conductors.tick(this);
   this.tickEchoes(dt);Stances.tick(this,dt);this.tickAbilities(dt);this.tickHazards(dt);
   Terrain.tick(this,dt);
   if(this.hard&&!this.room.clear&&this.room.kind==='boss'&&this.step%391===0&&this.boss&&!this.boss.shielded)this.hostileCross(this.p.x,this.p.y,this.step%782?Math.PI/4:0,1.35);

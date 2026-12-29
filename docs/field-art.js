@@ -56,8 +56,272 @@ function fieldArt(kit){
   if(e.hit>0)circle(g,0,-10,19,'#fff59b81',true);
   g.restore()
  }
+ const calm=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const turn=Math.PI*2;
+ // Keep range at the simulation radius. Motion belongs to the spell itself,
+ // never an extra shrinking circle that looks like a second hitbox.
+ function shard(g,c,...pts){
+  g.beginPath();g.moveTo(pts[0],pts[1]);
+  for(let k=2;k<pts.length;k+=2)g.lineTo(pts[k],pts[k+1]);
+  g.closePath();g.fillStyle=c;g.fill()
+ }
+ function winter(g,o,t){
+  const {x,y,r}=o;
+  circle(g,x,y,r,'#46c2ff2b',true);
+  for(let i=0;i<6;i++){
+   const a=i*turn/6,c=Math.cos(a),s=Math.sin(a);
+   const branch=(p,b,q,d,h,w)=>line(g,x+r*(p*c-b*s),y+r*(p*s+b*c),x+r*(q*c-d*s),y+r*(q*s+d*c),h,w);
+   branch(.06,0,1,0,'#2d65cc77',9);branch(.06,0,1,0,'#aff7ff9c',3);
+   for(const side of [-1,1]){
+    branch(.32,0,.48,.18*side,'#a8efff80',3);
+    branch(.61,0,.77,.16*side,'#ddffffa8',4);
+    branch(.79,.11*side,.995,0,'#8aedffce',4);
+    branch(.87,.05*side,.995,0,'#e0ffff',3)
+   }
+   // Glints travel out from the hub with each damage pulse.
+   const d=r*(calm?.53:.12+.75*(1-Math.max(0,o.cd||0)/.46));
+   rect(g,x+d*c-3,y+d*s-3,7,7,'#deffff');
+   const u=a+.53,w=r*(.64+.09*Math.sin(i*13+t*1.7));
+   const dx=x+w*Math.cos(u),dy=y+w*Math.sin(u);
+   rect(g,dx-6,dy-1,12,3,'#97eeff');rect(g,dx-1,dy-6,3,12,'#d6ffff')
+  }
+  // Three gems light only after the corresponding hits counted for a shield.
+  for(let i=-1;i<=1;i++){
+   const u=x+i*16,v=y-51;
+   rect(g,u-6,v-6,12,12,ink);rect(g,u-3,v-9,6,18,ink);
+   circle(g,u,v,4,o.sigils>i+1?'#beffff':'#405f89',true)
+  }
+ }
+ function ward(g,p,t){
+  g.save();g.translate(p.x,p.y);
+  circle(g,0,0,87,'#ffcc491c',true);
+  g.rotate(.35*Math.sin(t*3));
+  for(let j=0;j<4;j++){
+   g.rotate(turn*.25);
+   // Four opposed horseshoes with a gap for returning projectiles.
+   g.beginPath();g.arc(0,0,84,-.48,.48);g.strokeStyle='#72341dc2';g.lineWidth=9;g.stroke();
+   g.strokeStyle=gold;g.lineWidth=5;g.stroke();
+   for(const k of [-1,1]){
+    line(g,74,k*38,66,k*29,'#ffefb7',8);
+    const v=57+9*Math.sin(t*7);
+    line(g,v,7*k,v+10,0,'#ffed92',3)
+   }
+  }
+  g.restore()
+ }
+ function execution(g,e){
+  const n=Math.max(0,Math.min(1,e.marked/2.5)),r=e.r+8+12*n;
+  const ripe=!e.boss&&e.hp<=e.max*.42,c=ripe?'#ffdf75':'#ff86db';
+  g.save();g.translate(e.x,e.y);
+  for(const side of [-1,1]){
+   g.save();g.scale(side,1);
+   shard(g,'#321039',r-5,-18,r+13,-12,r+3,14,r-7,19,r,-5);
+   shard(g,c,r,-13,r+10,-10,r+2,10,r-3,15,r+3,-6);
+   rect(g,r+3,-8,5,4,milk);g.restore()
+  }
+  // The suspended blade falls toward the target. Gold means an execution.
+  const y=-e.r-11-15*n;
+  shard(g,ink,-12,y-5,0,y-12,12,y-5,0,y+11);
+  shard(g,c,-8,y-4,0,y-8,8,y-4,0,y+7);
+  shard(g,milk,0,y-8,8,y-4,0,y+6);
+  if(ripe){rect(g,-14,y-7,5,4,gold);rect(g,9,y-7,5,4,gold)}
+  g.restore()
+ }
+ // Five phases, five silhouettes. Preserve a common contact radius for field
+ // intersections. The earth barrier intercepts shots inside its smaller wall.
+ function seal(g,o,t,c){
+  const r=o.r,n=o.element||0;
+  const pulse=calm?0:1-Math.max(0,o.cd||0)/.36;
+  const rad=r*(n===4?.83:1);
+  for(let j=0;j<4;j++){
+   g.save();g.rotate(turn*j/4);
+   switch(n){
+    case 0:{ // Metal — polished spears descend on each pulse.
+     const y=-rad+13*(1-pulse);
+     shard(g,c+'d6',-10,y+27,0,y,10,y+27,0,y+22);
+     shard(g,milk,0,y,5,y+21,0,y+18);
+     rect(g,-2,y+24,4,17,c);rect(g,-10,y+27,20,3,c);
+     line(g,0,y+44,0,y+59,c+'7e',3);break
+    }
+    case 1:{ // Wood — stems grow from the inside, opening into paired leaves.
+     const y=-rad*(.77+.22*pulse);
+     line(g,0,-rad*.26,0,y,c+'ba',3);
+     for(let s of [-1,1]){
+      const v=y+(s<0?17:1);
+      shard(g,c+'d0',0,v+25,s*15,v+19,s*20,v,s*4,v+9);
+      line(g,0,v+25,s*11,v+13,milk,2)
+     }break
+    }
+    case 2:{ // Water — broken waves flow transversely.
+     const y=-rad*.7,dx=calm?0:Math.sin(t*6)*7;
+     for(let i=0;i<3;i++){
+      const x=dx+i*18-22,v=y+(i===1?-7:3);
+      shard(g,c+'c4',x-13,v+12,x-3,v+3,x+3,v-9,x+14,v-11,x+7,v-3,x+8,v+5,x+18,v+12);
+      rect(g,x+2,v-10,10,4,milk)
+     }
+     rect(g,dx-12,y+18,32,3,c);break
+    }
+    case 3:{ // Fire — tapered flames lick outward at different heights.
+     const y=-rad*.51;
+     for(let i=-1;i<=1;i++){
+      const x=i*14,h=rad*(.36-.13*Math.abs(i))+(calm?0:Math.sin(i*3+t*14)*5);
+      shard(g,c+'d0',x-10,y,x-5,y-h*.65,x,y-h*.49,x+6,y-h,x+11,y-6,x+3,y+7);
+      shard(g,'#ffe686',x-4,y,x+3,y-h*.48,x+5,y)
+     }break
+    }
+    case 4:{ // Earth — staggered ramparts close from the four sides.
+     for(let i=-1;i<=1;i++){
+      const x=i*19-9,y=-rad+Math.abs(i)*7;
+      const h=9+(calm?5:9*Math.max(0,Math.cos(i*2+t*6)));
+      rect(g,x,y,17,h+5,'#683e3fb3');rect(g,x,y,16,h,c+'df');
+      rect(g,x,y,16,4,'#fff2c3');rect(g,x+12,y+4,4,h-4,'#906346')
+     }break
+    }
+   }
+   g.restore()
+  }
+  // A five-point knot remains visible between the larger glyphs.
+  g.beginPath();
+  for(let j=0;j<=5;j++){
+   const a=j*turn*.4-turn*.25,x=Math.cos(a)*rad*.27,y=Math.sin(a)*rad*.27;
+   if(!j)g.moveTo(x,y);else g.lineTo(x,y)
+  }
+  g.strokeStyle=c+'a3';g.lineWidth=2.6;g.stroke()
+ }
+ function hive(g,o,t){
+  g.globalAlpha*=Math.min(1,o.life*6);
+  glow(g,0,0,40,'#ffae2c',.4);
+  for(let j=0;j<7;j++){
+   const a=j*turn/6,x=j?Math.cos(a)*15:0,y=j?Math.sin(a)*15:0;
+   shard(g,ink,x-9,y-5,x,y-11,x+9,y-5,x+9,y+5,x,y+11,x-9,y+5);
+   shard(g,j?'#ffa940':'#fff4a9',x-7,y-4,x,y-8,x+7,y-4,x+7,y+4,x,y+8,x-7,y+4);
+   rect(g,x-4,y-3,8,7,j?'#ab5528':'#492137');
+   rect(g,x-3,y-5,6,2,'#fff1a8')
+  }
+  // Nectar drips and two scout bees mark a turret, never an area of damage.
+  for(let s of [-1,1]){
+   rect(g,s*7-2,18,5,s<0?9:5,'#ffc048');
+   const a=t*4+s*turn*.25,x=Math.cos(a)*32,y=-10+Math.sin(a*3)*19;
+   rect(g,x-7,y-5,14,10,ink);rect(g,x-5,y-3,10,6,gold);rect(g,x-2,y-3,3,6,ink);
+   rect(g,x-3,y-9+2*Math.sin(t*31),6,5,'#bafaff')
+  }
+  if(o.cd>.19)rect(g,-3,-3,6,6,milk)
+ }
+ const friendly=new Set(['meteor','lightning','rain','seal','kernel','pinecone','blossom','duststorm','surf','slag']);
+ function patch(g,o,t,z){
+  const r=o.r,c=o.color,q=1-z;
+  // Only these skills deal damage in a disk. Clock, jet, mirror and lantern
+  // are drawn separately, using their actual shape in SigilArt.
+  circle(g,0,0,r,c+'19',true);
+  switch(o.kind){
+   case 'meteor':{
+    const ghost=c==='#74ffff',hot=ghost?'#5bcfff':'#ff792b',rim=ghost?'#caffff':'#ffe481';
+    for(let i=0;i<4;i++){
+     g.rotate(turn*.25);
+     const d=r-12*z;
+     shard(g,c+'bc',-12,-d,0,-d+11,12,-d,0,-d+18)
+    }
+    g.translate(-75*q,-236*q);
+    glow(g,0,0,42,hot,.52);
+    shard(g,hot+'a0',-16,7,-34,-72,-14,-47,-19,-76,13,-4);
+    shard(g,rim+'ce',-7,7,-18,-49,10,-7);
+    for(let j=0;j<4;j++)rect(g,(j%2?-27:6)-j*2,-23-j*12,4,9,hot);
+    shard(g,hot,-17,-7,-8,-17,8,-15,18,-2,11,14,-4,19,-16,8);
+    shard(g,rim,-13,3,0,-12,13,-2,8,11,-4,15);
+    shard(g,milk,-6,6,5,-5,8,6,0,12);break
+   }
+   case 'rain':
+    for(let j=0;j<9;j++){
+     const x=Math.cos(j*2.4)*j*10,y=Math.sin(j*2.4)*j*10;
+     const h=q*(39+j*6),a=x+h*.255,b=y-h;
+     line(g,x-5,y+1,x+6,y-1,c+'a6',3);
+     line(g,a,b,a+8,b-32,'#419d69',5);line(g,a,b,a+8,b-32,'#efffd2',2);
+     shard(g,c,a,b+4,a-4,b-10,a+9,b-7);
+     shard(g,c,a+6,b-20,a+2,b-28,a+7,b-35,a+9,b-26,a+14,b-32,a+12,b-24)
+    }
+    break;
+   case 'lightning':{
+    const x=25*q,y=-130*q;
+    line(g,0,0,25,-130,c+'57',2);
+    g.translate(x,y);
+    shard(g,'#3263ba',-6,-57,21,-57,1,-30,15,-30,-5,3,0,-21,-15,-21);
+    shard(g,c,-2,-53,15,-53,-4,-26,10,-26,-3,1,3,-24,-10,-24);
+    line(g,5,-49,-2,-30,milk,3);
+    for(const s of [-1,1]){
+     line(g,8*s,-32,16*s,-19,c,3);line(g,16*s,-19,25*s,-26,c,2)
+    }break
+   }
+   case 'kernel':
+    g.translate(0,-7*Math.sin(z*Math.PI));g.rotate(.28*Math.sin(z*9));
+    rect(g,-9,-11,18,22,ink);rect(g,-12,-7,24,13,ink);
+    rect(g,-7,-9,14,17,'#ef9124');rect(g,-10,-5,20,10,'#ffca43');rect(g,-6,-7,9,6,milk);
+    for(const i of [-1,1]){
+     const x=i*(9+14*z);
+     line(g,x,-8,x+i*8,-17,c,3);rect(g,x+i*11-2,-22,5,5,milk)
+    }break;
+   case 'pinecone':
+    rect(g,-3,-20,6,8,'#9bc173');
+    for(let j=0;j<4;j++){
+     const n=j===1?3:j===3?1:2;
+     for(let k=0;k<n;k++){
+      const x=(k-(n-1)*.5)*(10+8*z),y=-14+j*8;
+      shard(g,'#522739',x-8,y,x+8,y,x+5,y+10,x,y+13,x-5,y+10);
+      shard(g,c,x-6,y+2,x+6,y+2,x,y+10);rect(g,x-4,y+2,8,3,gold)
+     }
+    }
+    rect(g,-2,-6,4,12,milk);break;
+   case 'blossom':
+    for(let j=0;j<8;j++){
+     const d=r*(.16+.68*z);
+     g.rotate(turn/8);
+     line(g,0,0,d,0,c+'b4',2.7);
+     shard(g,j%2?c:'#ffc562',d-22,0,d-5,-8,d+7,-4,d+3,0,d+7,4,d-5,8);
+     line(g,d-18,0,d-3,0,milk,2)
+    }
+    break;
+   case 'surf':{
+    const h=10+42*z;
+    for(const s of [-1,1]){
+     g.save();g.scale(s,1);
+     shard(g,'#3477cec9',0,9,2,-h,17,-h+17,33,-h+13,49,-h+24,25,-h+22,27,4,55,9,27,15);
+     shard(g,c,2,4,4,-h,16,-h+10,14,-h+20,10,-h+15,12,2);
+     rect(g,22,-h+11,13,5,milk);rect(g,41,-h+3,5,7,c);rect(g,28,12,18,4,c);g.restore()
+    }
+    rect(g,-3,-h-6,6,h,milk);break
+   }
+   case 'slag':
+    for(let j=0;j<7;j++){
+     g.rotate(turn/7);
+     const w=r*(.14+.06*(j%3)),x=r*(j%2?.39:.54),y=8*Math.sin(j*7);
+     shard(g,'#6d2c2dbb',x-w,y-9,x,y-w,x+w,y-3,x+w*.7,y+12,x-w+2,y+7);
+     line(g,x-w,y-8,x,y-w,'#ff8936',5);line(g,x,y-w,x+w,y-3,'#ffd570',3);
+     line(g,x,y-w,x-9,y+3,c,2.4);
+     const u=(t*3+j*.33)%1;
+     rect(g,x-3,y-w-21*u,5,5,'#ffe181')
+    }
+    break;
+   case 'duststorm':
+    // Counter-clockwise streamers follow the inward force on an enemy.
+    for(let j=0;j<3;j++){
+     let x,y;
+     for(let i=0;i<=12;i++){
+      const a=turn*j/3-t*2.95-.197*i,d=r*(.98-i*.073);
+      const u=Math.cos(a)*d,v=Math.sin(a)*d;
+      if(i){
+       line(g,x,y,u,v,i<5?'#bc66396b':'#f599448a',10-i*.51);
+       if(i%4)line(g,x,y,u,v,i%2?c:'#ffe5a0',3);
+       if(i%2)rect(g,u-2+Math.cos(a)*11,v-2+Math.sin(a)*11,4,5,c)
+      }
+      x=u;y=v
+     }
+    }
+    break;
+   case 'seal':seal(g,o,t,c);break
+  }
+ }
  function field(g,r,t,label){
   const k=r.buffs,p=r.p;
+  if(calm)t=0;
 
   if(k.fireline&&r.sight(k.fireline.a,k.fireline.b,2)){
    const {a,b,cd}=k.fireline,on=cd<=0;
@@ -73,19 +337,7 @@ function fieldArt(kit){
    }
    g.restore()
   }
-  if(k.winter){
-   const o=k.winter;
-   for(let i=-1;i<=1;i++){
-    const x=o.x+i*15,y=o.y-49;
-    circle(g,x,y,6,ink,true);circle(g,x,y,4,o.sigils>i+1?'#beffff':'#405f89',true)
-   }
-   circle(g,o.x,o.y,o.r,'#3aaff930',true);circle(g,o.x,o.y,o.r,'#8cdfff',false,2);
-   for(let j=0;j<28;j++){
-    let a=j*2.41+t*.42,rad=o.r*(.18+.027*j);
-    const x=o.x+Math.cos(a)*rad,y=o.y+Math.sin(a)*rad;
-    rect(g,x-3,y,7,2,'#beeeff');rect(g,x,y-3,2,7,'#d7fbfc')
-   }
-  }
+  if(k.winter)winter(g,k.winter,t);
   if(k.swords>0){
    for(let i=0;i<4;i++){
     const a=t*7+i*TAU*.25;g.save();g.translate(p.x,p.y);g.rotate(a);
@@ -93,12 +345,13 @@ function fieldArt(kit){
     glow(g,68,0,30,aqua,.35);rect(g,52,-4,31,8,'#55fffc');rect(g,54,-2,31,4,milk);rect(g,52,-8,4,16,gold);g.restore()
    }
   }
-  if(k.magnet>0){
-   circle(g,p.x,p.y,87,'#ffcb581c',true);circle(g,p.x,p.y,87,gold,false,2);
-   for(let j=0;j<6;j++)rect(g,p.x+Math.cos(t*4+j*TAU/6)*87-4,p.y+Math.sin(t*4+j*TAU/6)*87-4,8,8,'#fff5ac')
-  }
+  if(k.magnet>0)ward(g,p,t);
   if(k.wind>0||p.evade>0){
-   glow(g,p.x,p.y,54,'#8cff7e',.36);circle(g,p.x,p.y,32,'#c9ff91a0')
+   glow(g,p.x,p.y,54,'#8cff7e',.36);
+   for(const s of [-1,1])for(let j=0;j<3;j++){
+    const x=p.x+s*(18+3*j),y=p.y+11*j-7,h=10+4*Math.sin(t*8+j);
+    shard(g,j===0?'#efffc1':'#92ff95c7',x,y,x+17*s,y-h,x+13*s,y,x+3*s,y+5)
+   }
   }
   if(k.pull>0){
    const l=TAU/14;
@@ -112,7 +365,11 @@ function fieldArt(kit){
    line(g,o.x-u,o.y-v,o.x+u,o.y+v,col,width)
   };
   for(let o of r.hazards){
-   if(!o.color||o.work)continue;
+   if(o.life<=0||o.work||o.kind==='venom'||o.kind==='hookline')continue;
+   if(o.kind==='hive'){
+    g.save();g.translate(o.x,o.y);hive(g,o,t);g.restore();continue
+   }
+   if(!o.color)continue;
    const v=1-o.life/o.max;
    if(o.kind==='cross'||o.kind==='rift'){
     let bad=o.kind==='cross';
@@ -122,13 +379,8 @@ function fieldArt(kit){
      clip(o,d,1400*v,bad?'#ffe4a6':'#fdfffb',2)
     }
     if(bad)label(g,'!',o.x,o.y,'#ffe677',20)
-   }else{
-    circle(g,o.x,o.y,o.r,o.color+'17',true);circle(g,o.x,o.y,o.r,o.color+'90',false,2);
-    circle(g,o.x,o.y,o.r*(1-v),o.color,false,2);
-    if(o.kind==='meteor'){
-     let x=o.x-75*(1-v),y=o.y-236*(1-v);
-     glow(g,x,y,37,'#ff8122',.52);circle(g,x,y,15,'#ff7824',true);circle(g,x,y,9,'#ffeb9b',true)
-    }
+   }else if(friendly.has(o.kind)){
+    g.save();g.translate(o.x,o.y);patch(g,o,t,v);g.restore()
    }
   }
   for(let e of r.enemies){
@@ -137,11 +389,7 @@ function fieldArt(kit){
     line(g,e.x,e.y,x,y,'#ff376459',23);line(g,e.x,e.y,x,y,'#ff5270',3);
     line(g,e.x,e.y,e.x+(x-e.x)*k,e.y+(y-e.y)*k,'#ffe795',3)
    }
-   if(e.marked>0){
-    const rad=e.r+15;
-    circle(g,e.x,e.y,rad,'#ff89e3',false,2);
-    for(let j=0;j<3;j++){let a=t*4+j*TAU/3;rect(g,e.x+rad*Math.cos(a)-3,e.y+rad*Math.sin(a)-3,7,7,'#ff99e3')}
-   }
+   if(e.marked>0)execution(g,e)
   }
  }
  const sprites=[];
