@@ -476,7 +476,9 @@ const Sound=(()=>{
   const offset=info.loopStart||0,duration=info.loopEnd?info.loopEnd-offset:info.length||buffer.duration;
   // Stop a prefix before its padded last MP3 frames. Switch sources on
   // one sample boundary, keeping the same gain envelope and playback clock.
-  const through=partial?buffer.duration-offset-.105:duration;
+  // A nearly complete MP3 can include padding beyond the loop point. Keep
+  // 50ms for a late full decode to resume and enter its first loop.
+  const through=partial?Math.min(duration-.05,buffer.duration-offset-.105):duration;
   if(same&&(!prior.partial||partial&&through<=prior.through+.05))return;
   const ahead=same?prior.through-(now-prior.started):0;
   const at=now+(same&&ahead>.06?.024:0);
