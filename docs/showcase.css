@@ -102,3 +102,27 @@
 }
 
 #panel .item:has(.compare-entry) em{display:inline-block;white-space:nowrap}
+
+/* Keep the name and the two actions above the description. */
+#panel .item>div:has(.kill-entry){
+ display:grid;grid-template-columns:1fr auto auto;align-items:center;align-self:start;column-gap:5px
+}
+#panel .item:has(.kill-entry) b{grid-area:1/1}
+#panel .item:has(.kill-entry) small{grid-column:1/-1}
+#panel .item:has(.kill-entry) button{
+ min-height:30px;font-size:13px;margin:0;white-space:nowrap;scroll-margin-block:12px
+}
+#panel .item .kill-entry{
+ width:6.6em;gap:4px;color:#ffe8a7;font-weight:700;
+ border:1px solid #856448;background:#3b2f35;box-shadow:inset 0 -2px #301e26
+}
+#panel .item .kill-entry:is(:focus-visible,:hover){border-color:#ffdc8a}
+#panel .item .kill-entry[data-state="载入中"]{background:#584339}
+#panel .item .kill-entry[data-state="试听中"]{color:#251e26;background:#ffda89;border-color:#fff1b9;box-shadow:none;filter:none}
+#panel .item .kill-entry[data-state="试听中"] i{filter:brightness(.18)}
+@media(max-width:740px),(max-height:500px){
+ #panel .item:has(.kill-entry) button{min-height:28px;font-size:12px}
+}
+@media(max-width:630px){
+ #panel[data-view=book] .gallery:has(.kill-entry){grid-template-columns:1fr}
+}

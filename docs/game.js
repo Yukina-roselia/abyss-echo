@@ -205,7 +205,9 @@ class Run extends Constellation{
   this.resetBuffer();this.windup=null;
   this.ailments={};this.statusDelay=0;this.bullets=[];this.pending=[];this.hazards=[];this.echoes=[];this.flying=[];this.lure=null;this.casts=[];this.buffs={};this.bots=[];this.p.evade=0;this.p.shield=Math.min(this.p.cap,this.p.shield+this.repair);this.p.skillCD=this.p.dashCD=this.p.double=this.p.combo=this.p.dash=this.p.recover=0;
   this.blades=[];this.p.swing=null;this.mana(Math.ceil(this.maxMana*.36)+this.orbs.reduce((n,o)=>n+o.n,0));this.orbs=[];this.guns.forEach(w=>{w.wait=w.fired=0});
-  this.sound('win');this.message(r.kind==='boss'?'首领已击败':'房间已清理',1.3)
+  // The drill already plays its victory cue on the result screen.
+  if(!this.duel)this.sound('win');
+  this.message(r.kind==='boss'?'首领已击败':'房间已清理',1.3)
  }
  reward(){
   let r=this.room;
@@ -386,8 +388,15 @@ class Run extends Constellation{
   }
   if(!dot)this.notify('hit',crit);
   if(!dot)this.noteHit(e,d,crit,source,e.hp<=0,credit);
-  if(!dot||e.hp<=0)this.notify('contact',{id:e.dummy?-1:e.id,side:clamp((e.x-this.p.x)/520,-1,1),w:(credit&&Ballistics.idOf(credit))??this.held.id,alt:!!credit?.alt,blade:!!credit?.blade,crit,ice:e.ice>0,fire:e.fire>0,volt:e.volt>0,echo:!!credit?.echo,d,seq:this.streak});
-  if(e.hp<=0)this.notify('contact',{id:e.id,death:true,hatch:!!e.hatch,side:clamp((e.x-this.p.x)/520,-1,1)});
+  // The killing blow replaces the body sound. Keep the real source on a
+  // delayed kill, including an unarmed trap or an enemy's own detonation.
+  if(!dot||e.hp<=0){
+   const death=e.hp<=0;
+   this.notify('contact',{id:e.dummy?-1:e.id,side:clamp((e.x-this.p.x)/520,-1,1),
+    w:(credit&&Ballistics.idOf(credit))??(death?null:this.held.id),alt:!!credit?.alt,blade:!!credit?.blade,crit,
+    ice:e.ice>0,fire:e.fire>0,volt:e.volt>0,echo:death?credit?.echo==='replay':!!credit?.echo,d,seq:this.streak,
+    death,hatch:!!e.hatch,elite:!!e.elite,dot})
+  }
   if(e.boss&&hpBefore>e.hp)this.mana(100*(hpBefore-Math.max(0,e.hp))/e.max);
   this.damageTotal+=e.dummy?d:hpBefore-Math.max(0,e.hp);this.bestHit=Math.max(this.bestHit,d);
   if(!dot||this.step%5===0){

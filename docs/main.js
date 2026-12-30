@@ -55,7 +55,7 @@ function focusPanel(on){for(let el of [hud,$('#tools'),$('#title')])el.inert=on}
 function home(){
  screen='home';run=null;waitingCamp=null;plannedRooms=null;activePlay(false);veil.hidden=true;focusPanel(false);side=-1;clearInput();
  $('#menu .gold').innerHTML=ico('play')+(saved?'继续游戏':'开始游戏');Art.icons($('#menu'));
- $('#version').textContent='v3.0.1'+(record.win?'　通关 × '+record.win:'')
+ $('#version').textContent='v3.0.2'+(record.win?'　通关 × '+record.win:'')
 }
 function modal(type,title,html,style='',close=true){
  screen=type;veil.hidden=false;focusPanel(true);clearInput();
@@ -140,19 +140,51 @@ function armStats(w){
 function gearText(w){
  return '<b style="color:'+COLORS[w.q]+'">'+w.name+'</b><em>'+RARITY[w.q]+(w.mode?' · '+w.mode:'')+'</em><small>'+armStats(w)+'</small><span>'+w.desc+'</span>'
 }
+// Audition the live contact voice. A pending decode belongs to the clicked
+// card only, even when the same monster is tapped twice in quick succession.
+let killSample;
+function killLabel(b,state=''){
+ const text=state||(!audioOn||!Sound.levels.fx?'开声试听':'听击杀');
+ b.dataset.state=state;b.lastChild.data=text;
+ b.ariaLabel=text+' · '+b.parentNode.querySelector('b').textContent+'击杀音'
+}
+function stopKill(){
+ if(!killSample)return;
+ const {b,timer}=killSample;killSample=null;
+ clearTimeout(timer);Sound.stopPreview();killLabel(b)
+}
+async function killVoice(id){
+ if(screen!=='book'||bookTab!==2)return;
+ const b=$('[data-go="killVoice/'+id+'"]');if(!b)return;
+ stopKill();
+ if(!audioOn||!Sound.levels.fx){
+  Sound.volume('fx',Sound.levels.fx||76);
+  for(const el of $$('.kill-entry'))killLabel(el)
+ }
+ const sample=killSample={b};killLabel(b,'载入中');
+ let played=false;
+ try{played=await Sound.previewKill(id)}catch{}
+ if(killSample!==sample)return;
+ killLabel(b,played?'试听中':'重试');
+ if(played)sample.timer=setTimeout(()=>killLabel(b),1050)
+}
 function tryEntry(o){
  // The title catalog can open practice runs. Keep a live camp intact.
- if(run||bookTab!==0&&bookTab!==2)return '';
+ if(bookTab!==0&&bookTab!==2)return '';
  const arm=bookTab===0,label=arm?'试招':'演练';
- return (arm?`<button class="compare-entry" title="并排试射" data-go="compare/${o.id}" aria-label="对照${o.name}">对照</button>`:'')+`<button class="try-entry" data-go="${arm?'tryArm':'tryMob'}/${o.id}" aria-label="${o.name}${label}">${label}</button>`
+ const hear=arm?'':`<button class="kill-entry" data-silent data-go="killVoice/${o.id}">${ico('sound')}听击杀</button>`;
+ if(run)return hear;
+ return (arm?`<button class="compare-entry" title="并排试射" data-go="compare/${o.id}" aria-label="对照${o.name}">对照</button>`:hear)+`<button class="try-entry" data-go="${arm?'tryArm':'tryMob'}/${o.id}" aria-label="${o.name}${label}">${label}</button>`
 }
 function book(){
  let arr=[GUNS,TALENTS,FOES,COMPANIONS][bookTab];
+ if(bookTab===2)Sound.prepareKills();
  if(bookTab===2)arr=[...FOES.filter(f=>!ELITE_IDS.includes(f.id)&&!BOSS_IDS.includes(f.id)),...[...ELITE_IDS,...BOSS_IDS].map(i=>FOES[i])];
  if(bookTab===0)arr=arr.filter(byType).map(w=>armOf(w.id,bookModes.has(w.id)));
  modal('book','地牢图鉴',`<div class="tabs">${['武器 · '+GUNS.length,'强化 · '+TALENTS.length,'敌人 · '+FOES.length,'伙伴 · '+COMPANIONS.length].map((a,i)=>`<button class="${i===bookTab?'active':''}" data-go="tab/${i}">${a}</button>`).join('')}</div>
  ${bookTab===3?'<p class="minitext">靠近或攻击墙上发紫光的裂缝，进入密室。伙伴会跟随你直至本局结束。</p>':''}<div class="gallery">${arr.map(o=>`<div class="item">${bookTab===0?entryArt(o):bookTab===1?ico(o.icon):pic(bookTab===3?'pal':'mob',o.id)}<div>${tryEntry(o)}${bookTab===0?gearText(o):`<b style="color:${bookTab===2&&(ELITE_IDS.includes(o.id)||BOSS_IDS.includes(o.id))?'#ffba71':'#e7f8ff'}">${o.name}</b><small>${bookTab===3?THEMES[o.id]+' · ':bookTab===2&&o.style?THEMES[o.floor]+'首领 · '+o.style+'　':''}${o.desc}</small>`}</div></div>`).join('')}</div>
  ${bookTab===0?filterBar(arr):'<div class="buttons">'+btn('back','返回')+'</div>'}`,'wide')
+ if(bookTab===2)for(const b of $$('.kill-entry'))killLabel(b)
 }
 function notify(type,v){
  if(type==='hit'){Aim.hit(v);return}
@@ -292,6 +324,7 @@ function action(a){
    book();$('.gallery').scrollTop=y;break
   }
   case 'tab':bookTab=i;book();break;
+  case 'killVoice':killVoice(i);break;
   case 'guide':guideBack=screen;guide();break;
   case 'effects':EffectDeck.show();break;
   case 'jukebox':openAlbum('guide');break;
@@ -357,6 +390,7 @@ function interruptAttack(){
  if(run){run.windup=null;run.buffer.fire=0;run.buffer.held=false}
 }
 function clearInput(){
+ if(killSample)stopKill();
  hudTouches.clear();
  keys.clear();pressed={};pointer.fire=false;pointer.used=false;tapShot=false;Aim.reset();
  for(let k in sticks){
@@ -779,6 +813,7 @@ function openPreviewLink(){
  if(screen==='home'&&location.hash==='#throw')return Compare.open(122);
  if(screen==='home'&&location.hash==='#scatter')return Arena.command('throwKit');
  if(screen==='home'&&location.hash==='#effects')return EffectDeck.show();
+ if(screen==='home'&&location.hash==='#kills'){bookTab=2;volumeFilter='all';bookModes.clear();return book()}
  if(screen!=='home'||!['#duel','#weapons','#new','#hunt','#arms','#spark','#ray'].includes(location.hash))return;
  Arena.command(['#hunt','#arms'].includes(location.hash)?'hunt':'duel');
  if(location.hash==='#arms')Arena.command('fieldArms');

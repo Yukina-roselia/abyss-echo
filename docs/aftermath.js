@@ -178,7 +178,9 @@ const Aftermath=(()=>{
    case 14:drop(r,shore(r,e),'wick',5);r.sound('wickDrop');break;
    case 17:
     if(cold)break;
-    drop(r,e,'jelly',.89,{a:angle(e,r.p)+Math.PI/4,fuse:true});r.sound('jellyFuse');break;
+    // A final mine disappears on room clear. Wait for this frame's other
+    // hits to resolve before announcing a fuse that might not survive.
+    drop(r,e,'jelly',.89,{a:angle(e,r.p)+Math.PI/4,fuse:true,warnAt:r.step+1});break;
    case 27:if(!hot&&!cold)seed(r,e);break;
    case 29:{
     const a=e.burst>0?e.aim:angle(r.p,e);
@@ -272,7 +274,7 @@ const Aftermath=(()=>{
       for(let i=0;i<4;i++)r.bullet({x:q.x,y:q.y,id:17},q.a+i*TAU/4,208,1,5.5,'#d79cff',null,false,2.1);
       Detonation.emit(r,q,52,'jelly',q,true);r.sparks(q,'#ce9fff',8);r.sound('jellyPop')
      }else burst(r,q)
-    }
+    }else if(k==='jelly'&&r.step===q.warnAt)r.sound('jellyFuse')
    }
   }
   r.buffs.remains=a.filter(q=>q.life>0)
