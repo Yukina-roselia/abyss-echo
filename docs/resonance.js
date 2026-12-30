@@ -2,7 +2,7 @@
 // A single mix bus handles loop crossfades and choking of repeated effects.
 // One data file per track works online and in an extracted file:// build.
 const Sound=(()=>{
- let audition='',ctx,music,fxBus,master,limiter,bank,impactBank,responseBank,burstBank,killBank,want='',active=null,paused=false,low=false;
+ let audition='',ctx,music,fxBus,master,limiter,bank,impactBank,responseBank,burstBank,killBank,strikeBank,want='',active=null,paused=false,low=false;
  const pending=new Set(),meta={},encoded={},played={},loaded=new Map(),errors=[];
  const soundtrack={camp:'炉边晚风',moss:'苔庭来信',marsh:'浮萤夜话',forge:'铜心沸点',foundry:'发条纪元',astral:'群星航线',mirror:'镜中余月',boss:'裂隙之王',
   lord11:'棘冠之下',lord20:'悬丝夜曲',lord21:'逆风断羽',
@@ -11,7 +11,7 @@ const Sound=(()=>{
  const trim={camp:.90,moss:.91,marsh:.90,forge:1.01,foundry:1.095,astral:.97,mirror:1.13,boss:.96};
  const crown=room=>'lord'+bossFor(room);
  const fieldTunes=['moss','marsh','forge','foundry','astral','mirror'];
- const levels={music:42,fx:76};
+ const levels={music:42,fx:76,punch:85};
  const voices={
   // Sample, rate, gain, delay, max length. Transients precede their tails.
   quickdraw:[['nick',1.08,.35],['punch',1.46,.51,.029],['glass',1.73,.24,.07,.14]],
@@ -109,66 +109,6 @@ const Sound=(()=>{
   ravens:[['blade',.79,.44],['wisp',1.74,.29,.032,.41]],goldblade:[['sword',.95,.58],['blade',1.56,.43,.117]],
   compass:[['lever',1.62,.42],['crystal',1.73,.39,.06],['orb',.81,.44,.16]],
   locomotive:[['cannon',.86,.65],['lever',.59,.46,.044],['great',.88,.35,.16],['drum',.83,.4,.35]],
-  // Workshop tools. Contact, charge release and finishing blows have their
-  // own cues, so leave room for them in the dry swing. The rake, top and
-  // chain have a quieter second transient at their reversal.
-  strike70:[['thump',1.25,.47],['sword',.79,.33,.014,.28],['bells',.69,.16,.028,.27]],
-  strike71:[['wood',1.61,.3,0,.077],['click',.86,.35,.033],['click',1.09,.28,.066],['nick',1.44,.34,.099,.12]],
-  strike72:[['wood',.92,.27,0,.18],['lever',1.28,.28,.018,.18],['tear',.83,.33,.175,.23]],
-  strike73:[['whip',1.14,.28],['orb',1.18,.36,.044,.27],['wind',.7,.29,.295,.25],['nick',1.28,.21,.49,.08]],
-  strike74:[['lever',1.61,.29,0,.26],['beam',.84,.19,0,.26],['laser',1.26,.14,.11,.18]],
-  strike75:[['lever',.79,.38,0,.27],['coins',.72,.28,.018,.25],['lever',1.42,.29,.315,.19]],
-  strike76:[['wood',1.08,.31,0,.19],['wind',.69,.37,.017,.24],['glass',1.4,.16,.13,.14]],
-  strike77:[['blade',.9,.27,0,.17],['punch',1.53,.29,.014,.14],['whip',1.28,.27,.132,.14]],
-  strike78:[['drum',.65,.41],['bells',.63,.46,.009,.69],['sword',.57,.18,.031,.4]],
-  strike79:[['click',.7,.32],['click',.85,.3,.096],['blade',.66,.26,.128,.25],['smash',.84,.2,.209,.26]],
-  strike80:[['tear',.86,.32,0,.26],['drum',1.84,.32,.012,.12],['wood',1.56,.23,.164,.32]],
-  strike81:[['chest',1.65,.34],['wisp',1.62,.26,.019,.48],['bells',1.23,.32,.115,.55],['blade',.95,.19,.21,.26]],
-  // Pneumatic darts, ricochets, liquids and early mechanical launchers.
-  cast82:[['wind',1.4,.28,0,.155],['orb',1.84,.24,0,.088],['orb',1.99,.25,.052,.09],['orb',2.45,.28,.106,.101]],
-  cast83:[['whip',.82,.34],['wood',1.14,.31,.027,.18],['drum',1.72,.23,.23,.16]],
-  cast84:[['wood',1.85,.26,0,.14],['whip',1.08,.33,.015],['wind',1.14,.28,.063]],
-  cast85:[['glass',.85,.25,0,.23],['orb',.78,.36,.018,.31],['tear',1.23,.22,.116,.19]],
-  cast86:[['wood',1.78,.28,0,.15],['nick',.87,.42,.021],['click',1.26,.24,.105]],
-  cast87:[['orb',.68,.33,0,.31],['lever',1.12,.25,.055,.19],['wisp',1.82,.21,.124,.34]],
-  cast88:[['orb',1.6,.32,0,.108],['tear',1.79,.22,.023,.115]],
-  cast89:[['thump',.9,.42],['wind',.77,.38,.029],['break',1.37,.21,.215,.17]],
-  cast90:[['orb',1.58,.35,0,.184],['orb',1.09,.29,.049,.21],['glass',.72,.17,.102,.16]],
-  cast91:[['punch',1.71,.39,0,.14],['laser',.78,.19,.01,.143],['click',1.3,.18,.082]],
-  cast92:[['lever',.73,.37,0,.28],['sword',.69,.28,.035,.3],['wind',1.42,.31,.076]],
-  cast93:[['bang',.82,.4],['great',1.76,.41,.01,.44],['beam',1.36,.17,.076,.32]],
-  // Camera shutter, planted traps, clockwork and charged ranged weapons.
-  cast94:[['click',.58,.48],['lever',1.7,.31,.019,.133],['click',1.38,.32,.105],['crystal',1.24,.24,.129,.154]],
-  cast95:[['wood',.79,.36,0,.21],['break',1.69,.23,.079,.21],['nick',1.14,.23,.19]],
-  cast96:[['lever',1.49,.34,0,.23],['click',.83,.34,.109],['click',.68,.33,.194],['drum',1.45,.25,.207]],
-  cast97:[['tear',1.76,.32,0,.144],['nick',1.42,.25,.038],['laser',1.1,.17,.056,.129]],
-  cast98:[['blade',1.02,.32],['wind',.82,.36,.054],['wind',1.38,.32,.282]],
-  cast99:[['thump',1.45,.4],['whip',.91,.32,.022],['rift',1.42,.19,.095,.26]],
-  cast100:[['punch',.8,.39],['wood',1.1,.23,.031,.24],['boom',1.35,.2,.085,.47]],
-  cast101:[['sword',1.09,.33,0,.21],['rift',1.28,.23,.021,.263],['beam',.64,.15,.079,.21]],
-  cast102:[['orb',2.12,.29,0,.121],['glass',1.1,.21,.027,.127]],
-  cast102b:[['tear',.71,.37,0,.31],['orb',.82,.32,.047,.32],['smash',1.32,.22,.14,.21]],
-  cast103:[['wind',.71,.43],['wind',1.24,.31,.137],['chest',1.46,.27,.208,.27]],
-  cast104:[['whip',1.31,.25],['orb',1.28,.19,.01,.19],['beam',1.53,.19,.026,.26],['crystal',1.07,.25,.124,.25]],
-  cast105:[['lever',.88,.36,0,.22],['lever',1.47,.28,.137,.24],['nick',.69,.24,.282,.137]],
-  cast106:[['tear',.92,.33,0,.213],['growl',1.38,.2,.03,.36],['bells',.86,.25,.137,.41]],
-  cast107:[['glass',.7,.3,0,.31],['orb',1.01,.26,.026],['crystal',.83,.27,.16,.32]],
-  cast108:[['nick',1.12,.37],['orb',1.98,.26,.021,.118],['orb',1.98,.23,.176,.118],['great',1.28,.38,.21,.42]],
-  cast109:[['laser',1.07,.21,0,.17],['orb',1.66,.28,.02,.152],['glass',1.46,.14,.038,.12]],
-  cast109b:[['punch',.93,.38],['rift',.91,.24,.01,.33],['beam',1.22,.2,.138,.265]],
-  // Heavy and legendary gear. Keep tails quiet enough for attack warnings.
-  cast110:[['wind',.81,.38],['growl',.96,.2,.046,.54],['whip',.8,.31,.145]],
-  cast111:[['orb',.94,.32,0,.22],['wisp',1.51,.26,.031,.34],['orb',1.15,.29,.195,.22]],
-  cast112:[['blade',1.15,.28,0,.2],['wisp',1.26,.34,.038,.52],['coins',.91,.28,.129,.29]],
-  cast113:[['bang',.96,.37,0,.183],['wood',1.29,.21,.014,.155],['boom',1.87,.16,.033,.2]],
-  cast114:[['orb',1.29,.33,0,.22],['wind',.79,.28,.027],['orb',.86,.29,.122,.25]],
-  cast114b:[['wind',.64,.4],['smash',.72,.28,.045,.38],['tear',.97,.27,.289,.31]],
-  cast115:[['void',1.36,.48,0,.59],['orb',.69,.3,0,.33],['rift',.81,.21,.24,.39]],
-  cast116:[['chest',1.04,.43],['growl',2.03,.21,.058,.24],['wisp',1.97,.24,.143,.33],['nick',1.65,.25,.354]],
-  cast117:[['beam',.89,.21,0,.46],['crystal',.94,.28,.061],['bells',1.47,.34,.124,.56]],
-  cast118:[['thump',.77,.36],['drum',.87,.31,.116],['break',.74,.25,.225,.34],['cannon',1.48,.18,.233,.48]],
-  cast118b:[['great',.85,.56,0,.58],['wind',.68,.36,.037],['wind',.91,.31,.126],['smash',.68,.3,.265,.33]],
-  cast119:[['sword',.75,.31,0,.29],['whip',.87,.32,.027],['orb',1.4,.28,.087],['bells',1.15,.36,.17,.62]],
   // All six traps use the same short double warning before distinct impacts.
   trapWarn:[['orb',1.9,.31,0,.112],['orb',1.9,.27,.134,.107],['click',.92,.18,.134]],
   trap0:[['lever',1.5,.28,0,.13],['sword',1.09,.28,.03,.182]],
@@ -231,8 +171,13 @@ const Sound=(()=>{
   axeFall:[['clank',.94,.2,0,.128],['woodchip',.9,.18,.012,.14]],
   plowIce:[['frost',1.23,.19,0,.145],['grit',1.74,.16,.042,.089]],
   lotusClose:[['swish',1.37,.16,0,.135],['peal',1.59,.16,.056,.152]],
-  cast120:ShotVoices.get(120),cast121:ShotVoices.get(121),cast122:ShotVoices.get(122)
  };
+ // The workshop's named cues follow the same mechanisms as paid shots.
+ // Don't pack a second, outdated recipe for each weapon into the entry.
+ for(let i=70;i<=122;i++){
+  friendlyFX[(i<82?'strike':'cast')+i]=ShotVoices.get(i);
+  if([102,109,114,118].includes(i))friendlyFX['cast'+i+'b']=ShotVoices.get(i,true)
+ }
  for(const [cue,parts] of Object.entries(friendlyFX)){
   voices[cue]=parts.map(([sample,...row])=>[ImpactVoices.fallback[sample]||sample,...row])
  }
@@ -415,13 +360,13 @@ const Sound=(()=>{
   }
  }
  function decode(k){
-  if(loaded.has(k)||pending.has(k)||(k==='fx'&&bank)||(k==='impact'&&impactBank)||(k==='response'&&responseBank)||(k==='burst'&&burstBank)||(k==='kill'&&killBank))return;
+  if(loaded.has(k)||pending.has(k)||(k==='fx'&&bank)||(k==='impact'&&impactBank)||(k==='response'&&responseBank)||(k==='burst'&&burstBank)||(k==='kill'&&killBank)||(k==='strike'&&strikeBank))return;
   const retry=retries.get(k);
   if(retry&&retry.at>Date.now())return;
   if(k==='burst')leadIn();
   if(!encoded[k]){
-   const url='score-'+k+'.js?v='+(k==='kill'?'3.0.2':k==='burst'?'3.0':k==='response'||k.startsWith('lord')?'2.8':k==='impact'?'2.7':'2.6');
-   const priority=k==='fx'||k==='impact'||k==='burst'||k==='kill'||k===want&&screen==='music'?'high':k===want?'auto':'low';
+   const url='score-'+k+'.js?v='+(k==='strike'?'3.0.3':k==='kill'?'3.0.2':k==='burst'?'3.0':k==='response'||k.startsWith('lord')?'2.8':k==='impact'?'2.7':'2.6');
+   const priority=k==='strike'||k==='fx'||k==='impact'||k==='burst'||k==='kill'||k===want&&screen==='music'?'high':k===want?'auto':'low';
    pending.add(k);
    if(k==='fx'){if(!firstBankAt)firstBankAt=Date.now();prime()}
    if(typeof location!=='undefined'&&/^https?:$/.test(location.protocol)&&window.fetch&&window.AbortController){
@@ -440,6 +385,7 @@ const Sound=(()=>{
    if(k==='fx'){bank=b;earlyBank=null;return}
    if(k==='impact'){impactBank=b;return}
    if(k==='kill'){killBank=b;return}
+   if(k==='strike'){strikeBank=b;return}
    if(k==='response'){responseBank=b;return}
    if(k==='burst'){burstBank=b;leadBank=null;return}
    loaded.set(k,b);
@@ -539,6 +485,8 @@ const Sound=(()=>{
   if(want&&track!==want)retire(want);
   want=track;
   if(!album&&levels.fx&&!document.hidden){
+   if(!strikeBank&&levels.punch&&(run||typeof screen!=='undefined'&&
+    (['heroes','duelArms','duel','combos','compare'].includes(screen)||screen==='settings'&&document.querySelector('[data-mix=punch]'))))decode('strike');
    if(!killBank&&run&&!run.practice)decode('kill');
    if(!bank)decode('fx');if(!impactBank)decode('impact');
    if(!burstBank&&(run||typeof screen!=='undefined'&&['duel','duelArms','compare','combos'].includes(screen)))decode('burst');
@@ -569,6 +517,11 @@ const Sound=(()=>{
      mask=ctx.createBiquadFilter();mask.type='peaking';mask.frequency.value=2230;mask.Q.value=.91;mask.connect(master)
     }
     music=bus(mask||master,0);fxBus=bus(master,.6);
+    if(mask){
+     warningEQ=ctx.createBiquadFilter();warningEQ.type='peaking';
+     warningEQ.frequency.value=684;warningEQ.Q.value=1.05;warningEQ.connect(fxBus)
+    }
+    weaponBus=bus(warningEQ||fxBus);
     mix()
    }
    if(ctx.state!=='running')ctx.resume().catch(()=>{});
@@ -593,9 +546,10 @@ const Sound=(()=>{
   s.buffer=firstClick;s.playbackRate.value=1.39;s.connect(gain);
   s.onended=()=>{s.disconnect();gain.disconnect()};s.start()
  }
- let activeCount=0,tellCount=0,tellBus,nextTell=0,previewBus;
+ let activeCount=0,tellCount=0,tellBus,nextTell=0,previewBus,weaponBus,warningEQ;
+ let armVoices=0,armStep=0,playedShot={},demoShot={};
  function stopPreview(){
-  ear++;
+  ear++;demoShot={};
   if(!previewBus)return;
   ramp(previewBus.gain,0,.015);previewBus=null;
   for(const v of kills)if(v.priority===4){v.src.stop(ctx.currentTime+.017);kills.delete(v)}
@@ -663,7 +617,20 @@ const Sound=(()=>{
   if(!audioOn||!levels.fx||document.hidden||killBank)return;
   if(ctx||(!encoded.kill&&typeof location!=='undefined'&&/^https?:$/.test(location.protocol)&&window.fetch&&window.AbortController))decode('kill')
  }
+ function makeRoom(t,amount=.56){
+  const gain=weaponBus.gain;
+  ramp(gain,amount,.006);
+  gain.setValueAtTime(amount,t+.127);gain.linearRampToValueAtTime(1,t+.245)
+ }
  function protectTell(t){
+  makeRoom(t);
+  // Leave room around the two peaks of the danger call without thinning
+  // the first 35 ms of the shot or cutting its low end.
+  if(warningEQ){
+   const band=warningEQ.gain;
+   ramp(band,-5.3,.016,t+.035);band.setValueAtTime(-5.3,t+.136);
+   band.linearRampToValueAtTime(0,t+.229)
+  }
   if(!killBus)return;
   ramp(killBus.gain,.48,.008);
   killBus.gain.setValueAtTime(.48,t+.135);
@@ -765,7 +732,7 @@ const Sound=(()=>{
   }
   return ticket===ear&&defeat({id,elite:ELITE_IDS.includes(id),death:true,side:0},true)
  }
- function fx(name,layers=null,preview=false,side=0){
+ function fx(name,layers=null,preview=false,side=0,shot=null){
   if(!ctx||!audioOn||document.hidden||!levels.fx)return;
   const boss=run?.boss;
   if(boss&&boss.hp>0){
@@ -778,21 +745,36 @@ const Sound=(()=>{
   if(!layers&&responseBank)layers=cues[name];
   if(!layers&&impactBank)layers=friendlyFX[name];
   if(!bank&&!layers&&name==='click'){menuClick();return}
-  if(!bank&&!earlyBank&&!impactBank&&!responseBank)return;
+  if(!bank&&!earlyBank&&!impactBank&&!responseBank&&!(shot&&strikeBank))return;
   const t=ctx.currentTime;
   if(name==='gateOut')name+=run?.floor??0;
   if(danger||name==='warn'||name==='hurt'||name==='trapWarn'){warningUntil=t+.23;protectTell(t)}
   // Leave the last hit in front of the room-clear cue.
-  const later=name==='win'?Math.max(0,clearAt-t,blastTime+.14-t):0;
+  let later=name==='win'?Math.max(0,clearAt-t,blastTime+.14-t):0;
+  let weight;
+  if(shot){
+   // A slow frame can deliver two paid shots, or one followed immediately
+   // by a skill reset. Queue on the audio clock, with a short hard ceiling.
+   const clock=preview?demoShot:playedShot,prev=clock[name]??-1;
+   later=Math.max(0,prev+.036-t);
+   if(later>.082)return;
+   clock[name]=t+later;
+   if(!strikeBank&&levels.punch)decode('strike');
+   else if(levels.punch&&armVoices<9){
+    const layer=ShotVoices.attack(shot,t+later-prev);
+    if(meta.strike[layer[0]])weight=layer
+   }
+  }
   if(name==='deathBlast'&&t-Math.max(played['burst:cinder']??-1,played['burst:forge']??-1)<.05||
      name==='jellyPop'&&t-(played['burst:jelly']??-1)<.05)return;
   const tell=name.startsWith('tell');
-  const limit=danger?.178:name==='hitBody'?.052:name.startsWith('shot:')?.025:tell?.44:({confirm:.07,foe:.104,kill:.068,boom:.104,edge:.081,warn:.16,beam:.122,slam:.13,combo:.35,mote:.17,critical:.091,box:.1,trapWarn:.31,arcRelay:.158})[name]||(name.startsWith('trap')?.14:.043);
-  if(played[name]!=null&&t-played[name]<limit)return;
+  const limit=danger?.178:name==='hitBody'?.052:tell?.44:({confirm:.07,foe:.104,kill:.068,boom:.104,edge:.081,warn:.16,beam:.122,slam:.13,combo:.35,mote:.17,critical:.091,box:.1,trapWarn:.31,arcRelay:.158})[name]||(name.startsWith('trap')?.14:.043);
+  if(!shot&&played[name]!=null&&t-played[name]<limit)return;
   // Only one tell at a time. A major warning always wins, including when
   // a smaller enemy planned its move earlier in the very same frame.
   if(tell){
    if(t<nextTell||activeCount>23)return;
+   if(t>=warningUntil)makeRoom(t,.78);
    nextTell=t+.22;
    tellBus??=bus(fxBus);
    tellBus.gain.setValueAtTime(1,t)
@@ -808,15 +790,16 @@ const Sound=(()=>{
    duckUntil=t+(danger?.19:.13);
    ramp(n,normal*(danger?.67:.54),.036);n.linearRampToValueAtTime(normal,t+(danger?.39:.47))
   }
-  if(activeCount>32&&!featured&&name!=='trapWarn'&&name!=='win')return;
+  if(activeCount>32&&!featured&&name!=='trapWarn'&&name!=='win'&&!weight&&(!shot||activeCount>38))return;
   // Tells neither draw a random number nor take a slot from ordinary FX.
-  const rand=tell||danger||showpiece||name.startsWith('defeat')?1:.975+Math.random()*.05;
+  const rand=shot?[1,.973,1.031,.989,.955,1.016,.98][armStep++%7]:
+   tell||danger||showpiece||name.startsWith('defeat')?1:.975+Math.random()*.05;
   // Let a rapid weapon keep its attack between overlapping kill tails.
   // Never undo the stronger duck used for hazard and boss warnings.
   let lift=1;
-  if(!preview&&name.startsWith('shot:')){
+  if(!preview&&shot){
    if(killBus&&t-muzzle<.2&&t-lastKill<.26&&t>warningUntil+.06){
-    lift=1.2;
+    lift=weight?1.04:1.2;
     ramp(killBus.gain,.66,.003);
     killBus.gain.setValueAtTime(.66,t+.023);
     killBus.gain.linearRampToValueAtTime(1,t+.058)
@@ -829,43 +812,73 @@ const Sound=(()=>{
   let spatialCount=0;
   if(pan){pan.pan.value=clamp(side,-1,1)*.52;pan.connect(fxBus)}
   if(preview)previewBus??=bus(fxBus,.74);
-  for(const [k,rate,level,at=0,dur=5] of arr){
+  // The initial impulse never competes for a regular FX slot. Discard
+  // secondary mechanics first under load. A warning ducks the entire arm.
+  const sustain=weight&&weight[0].endsWith('s'),amount=levels.punch/85;
+  // Equal-power blend so the lightest slider positions keep their natural
+  // motion. The upper part adds weight without attenuating the mechanism.
+  const accent=sustain?(shot.id===61&&shot.step%3===2?.63:.31):.97;
+  const direct=weight&&Math.sqrt(1-Math.min(1,amount**2)*(1-accent**2));
+  const parts=weight?[weight,...(activeCount>28?[]:arr)]:shot&&activeCount>28?arr.slice(0,1):arr;
+  for(const [k,rate,level,at=0,dur=5] of parts){
+   const lead=weight&&k===weight[0];
    const response=responseBank&&meta.response[k],fresh=impactBank&&meta.impact[k];
    const base=rescue[k]||ImpactVoices.fallback[k]||k;
-   const clip=response||fresh||(bank?meta.fx[base]:earlyBank&&attacks[base]);
+   const clip=lead?meta.strike[k]:response||fresh||(bank?meta.fx[base]:earlyBank&&attacks[base]);
    if(!clip)continue;
-   const amp=level*lift*crowd*(['release','cleave','edge'].includes(name)?.54:1);
-   const [pos,len]=clip,s=ctx.createBufferSource(),g=bus(pan||(preview?previewBus:tell?tellBus:fxBus),amp);
+   const gain=lead?amount:shot?(weight?(sustain||at<.065?direct:1.06):1+.12*Math.min(1,amount)):
+    ['release','cleave','edge'].includes(name)?.54:name.startsWith('draw:')?1.23:1;
+   const amp=level*lift*gain*(shot?1:crowd);
+   const [pos,len]=clip,s=ctx.createBufferSource(),g=bus(pan||(preview?previewBus:tell?tellBus:shot?weaponBus:fxBus),amp);
    if(pan)spatialCount++;
-   s.buffer=response?responseBank:fresh?impactBank:bank||earlyBank;const speed=rate*rand;
+   s.buffer=lead?strikeBank:response?responseBank:fresh?impactBank:bank||earlyBank;
+   const speed=rate*rand*(shot&&!lead?.954:1);
    s.playbackRate.value=speed;s.connect(g);
    const from=t+at+later,play=Math.min(len/speed,dur);
+   let offset=pos;
+   if(sustain&&lead){
+    offset+=(len-play*speed)*((armStep*7)%13)/13;
+    g.gain.setValueAtTime(0,from);
+    g.gain.linearRampToValueAtTime(amp,from+.022)
+   }
    g.gain.setValueAtTime(amp,from+play*.68);g.gain.linearRampToValueAtTime(0,from+play);
-   if(tell)tellCount++;else activeCount++;
-   s.onended=()=>{if(tell)tellCount--;else activeCount--;s.disconnect();g.disconnect();if(pan&&!--spatialCount)pan.disconnect()};
-   s.start(from,pos);s.stop(from+play+.001)
+   if(lead)armVoices++;else if(tell)tellCount++;else activeCount++;
+   s.onended=()=>{if(lead)armVoices--;else if(tell)tellCount--;else activeCount--;s.disconnect();g.disconnect();if(pan&&!--spatialCount)pan.disconnect()};
+   s.start(from,offset);s.stop(from+play+.001)
   }
   if(pan&&!spatialCount)pan.disconnect()
  }
  function load(){
   const old=storage.read('levels');
-  for(const k of ['music','fx'])if(Number.isFinite(old?.[k]))levels[k]=clamp(old[k],0,100)
+  for(const k of Object.keys(levels))if(Number.isFinite(old?.[k]))levels[k]=clamp(old[k],0,100)
  }
  function volume(k,n){
   if(k in levels)levels[k]=clamp(Math.round(+n),0,100);
-  storage.set('levels',levels);if(!audioOn&&n>0){audioOn=true;storage.set('sound',true);updateTools()}
+  storage.set('levels',levels);if(!audioOn&&n>0&&k!=='punch'){audioOn=true;storage.set('sound',true);updateTools()}
   init();mix()
  }
  function pane(){
-  return '<div class="mixer">'+[['music','背景音乐'],['fx','战斗音效']].map(([k,label])=>`<label><b>${label}</b><input aria-label="${label}" type="range" min="0" max="100" data-mix="${k}" value="${levels[k]}"><output>${levels[k]}%</output></label>`).join('')+
-    '<div class="now-playing">'+ico('echo')+'<div><small>当前曲目</small><b>'+soundtrack[zone()]+'</b></div>'+btn('listen',audioOn?'静音':'开启声音')+btn('previewfx','试听斩击')+'</div></div>'
+  return '<div class="mixer">'+[['music','背景音乐'],['fx','战斗音效'],['punch','武器重音']].map(([k,label])=>`<label><b>${label}</b><input aria-label="${label}" type="range" min="0" max="100" data-mix="${k}" value="${levels[k]}"><output>${levels[k]}%</output></label>`).join('')+
+    '<div class="now-playing">'+ico('echo')+'<div><small>当前曲目</small><b>'+soundtrack[zone()]+'</b></div>'+btn('listen',audioOn?'静音':'开启声音')+btn('previewfx',armLabel())+'</div></div>'
  }
  document.addEventListener('input',e=>{
   const k=e.target.dataset.mix;if(!k)return;
   volume(k,+e.target.value);e.target.nextElementSibling.value=levels[k]+'%';
-  const b=document.querySelector('[data-go="listen"]');if(b)b.textContent=audioOn?'静音':'开启声音'
+  const b=document.querySelector('[data-go="listen"]');if(b)b.textContent=audioOn?'静音':'开启声音';
+  const a=document.querySelector('[data-go="previewfx"]');if(a)a.textContent=armLabel()
  });
- document.addEventListener('change',e=>{if(e.target.dataset.mix==='fx')fx('sabre')});
+ function armLabel(){return audioOn&&levels.fx?'试听武器':'开声试听'}
+ async function previewArm(){
+  if(!audioOn||!levels.fx||document.hidden)return;
+  stopPreview();init();if(!ctx)return;
+  const token=ear,button=document.querySelector('[data-go=previewfx]'),until=Date.now()+1800;
+  while(levels.punch&&!strikeBank&&!errors.includes('strike')&&Date.now()<until){
+   if(token!==ear||!button?.isConnected)return;
+   await new Promise(done=>setTimeout(done,24))
+  }
+  if(token===ear&&button?.isConnected)Sound.shot({id:run?.held?.id??0,alt:!!run?.held?.alt,power:1,step:0},true)
+ }
+ document.addEventListener('change',e=>{if(['fx','punch'].includes(e.target.dataset.mix))previewArm()});
  document.addEventListener('visibilitychange',()=>{mix();if(ctx&&document.hidden)ctx.suspend().catch(()=>{});else if(ctx)init()});
  // The gallery, the comparison room and the tutorial all listen to the
  // same paid shots, weapon finishers and detonation hooks. Ignore practice
@@ -877,7 +890,7 @@ const Sound=(()=>{
   else if(type==='sound'&&(/^(fistRock|lotusClose|tidalBreak|drillArc|anchorLand|axeFall|plowIce|bell|riposte|arcRelay)$/.test(q)||
     combo&&/^(skill|fanCast|aftershock|starping|nock|release|comet)/.test(q)))Sound.fx(q,null,true)
  }
- return {init,fx,blast,preview,prepareKills,previewKill,sync,ingest,shot(q,preview=false){fx((q.draw?'draw:':'shot:')+q.id+(q.alt?'b':''),q.draw?ShotVoices.windup(q.id,q.alt):ShotVoices.get(q.id,q.alt,q.step,q.power),preview)},contact(q){
+ return {init,fx,blast,preview,previewArm,prepareKills,previewKill,sync,ingest,shot(q,preview=false){fx((q.draw?'draw:':'shot:')+q.id+(q.alt?'b':''),q.draw?ShotVoices.windup(q.id,q.alt):ShotVoices.get(q.id,q.alt,q.step,q.power),preview,0,q.draw?null:q)},contact(q){
    if(q.death)return defeat(q);
    fx(q.crit?'critical':'hitBody',ImpactVoices.contact(q,!!impactBank),false,q.side)
   },ailment(k,preview=false){if(Object.hasOwn(weaponFeedback,k))fx(k,null,preview);else if(!preview)fx('state:'+k,ImpactVoices.state(k))},stopPreview,mix,pane,volume,load,levels,soundtrack,zone,audition(k){
@@ -887,10 +900,11 @@ const Sound=(()=>{
    if(!audioOn||!levels.music||!ctx)return ['试听',0];
    if(active?.name!==key||active.partial&&ctx.currentTime>=active.started+active.through)return [errors.includes(key)?'重试':'载入中',0];
    return ['播放中',((ctx.currentTime-active.started)/active.duration)%1]
-  },reset(){volume('music',42);volume('fx',76)},get previewReady(){
+  },reset(){volume('music',42);volume('fx',76);volume('punch',85)},get previewReady(){
    const waited=Date.now()-firstBankAt;
-   if(bank&&(impactBank||errors.includes('impact')||waited>=1800))return 'ready';
+   if(bank&&(impactBank||errors.includes('impact')||waited>=1800)&&
+     (!levels.punch||strikeBank||errors.includes('strike')||waited>=1800))return 'ready';
    if(earlyBank&&(errors.includes('fx')||waited>=5500))return 'ready';
    return errors.includes('fx')&&!priming?'failed':'wait'
-  },get info(){return {key:active?.name,partial:!!active?.partial,target:want,status:ctx?.state,voices:activeCount+tellCount+blastPool.size+kills.size,kill:!!killBank,killVoices:kills.size,killSamples:Object.keys(meta.kill||{}).length,burst:!!burstBank,burstLite:!!leadBank,blastVoices:blastPool.size,burstSamples:Object.keys(meta.burst||{}).length,cues:Object.keys(voices).length,recent:Object.keys(played),missing:Object.keys(played).filter(k=>!voices[k]&&!/^(burst:|shot:|draw:|state:|hitBody$|defeat)/.test(k)),invalid:meta.fx?Object.values(voices).flat().filter(x=>!meta.fx[x[0]]).map(x=>x[0]):[],bank:!!bank,early:!!earlyBank,impact:!!impactBank,response:!!responseBank,custom:Object.keys(meta.response||{}).length,loaded:[...loaded.keys()],intensity,samples:Object.keys(meta.impact||{}).length,errors:[...errors],gain:master?.gain.value,bgm:music?.gain.value}}}
+  },get info(){return {key:active?.name,partial:!!active?.partial,target:want,status:ctx?.state,voices:activeCount+tellCount+blastPool.size+kills.size+armVoices,strike:!!strikeBank,strikeVoices:armVoices,strikeSamples:Object.keys(meta.strike||{}).length,kill:!!killBank,killVoices:kills.size,killSamples:Object.keys(meta.kill||{}).length,burst:!!burstBank,burstLite:!!leadBank,blastVoices:blastPool.size,burstSamples:Object.keys(meta.burst||{}).length,cues:Object.keys(voices).length,recent:Object.keys(played),missing:Object.keys(played).filter(k=>!voices[k]&&!/^(burst:|shot:|draw:|state:|hitBody$|defeat)/.test(k)),invalid:meta.fx?Object.values(voices).flat().filter(x=>!meta.fx[x[0]]).map(x=>x[0]):[],bank:!!bank,early:!!earlyBank,impact:!!impactBank,response:!!responseBank,custom:Object.keys(meta.response||{}).length,loaded:[...loaded.keys()],intensity,samples:Object.keys(meta.impact||{}).length,errors:[...errors],gain:master?.gain.value,bgm:music?.gain.value}}}
 })();

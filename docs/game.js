@@ -598,7 +598,7 @@ class Run extends Constellation{
  shoot(o,a,id,mult,crit=false,echo=false,third=false,alt=false,power=1,accent=0,phaseIndex=null){
   const w=armOf(id,alt),k=this.perks,d=w.dmg*mult*(w.charge?.26+.74*power**1.42:1);
   if(id===13){const target=this.nearest(o,1300,null,true);if(target)a=angle(o,target)}
-  if(!echo){const phase=phaseIndex??this.buffs['cycle'+id]??Math.max(0,(this.held.fired||1)-1);this.notify('shot',{id,alt,step:phase,power});this.p.shake=.11;this.shake=Math.max(this.shake,[2,5,9,11,20,22,25,29,43,45,49,69].includes(id)?2.7:.85)}
+  if(!echo){const phase=phaseIndex??this.buffs['cycle'+id]??(id===102&&!alt?0:Math.max(0,(this.held.fired||1)-1));this.notify('shot',{id,alt,step:phase,power});this.p.shake=.11;this.shake=Math.max(this.shake,[2,5,9,11,20,22,25,29,43,45,49,69].includes(id)?2.7:.85)}
   Ballistics.release(this,o,a,id,alt,power,third,echo,accent);
   if(!w.mag)return Stances.fire(this,o,a,id,mult,crit,echo,third,power,accent);
   if(id===16||id===25||id===46)return Drawshot.launch(this,o,a,id,mult,crit,echo,power);

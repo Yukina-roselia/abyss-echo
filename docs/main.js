@@ -55,7 +55,7 @@ function focusPanel(on){for(let el of [hud,$('#tools'),$('#title')])el.inert=on}
 function home(){
  screen='home';run=null;waitingCamp=null;plannedRooms=null;activePlay(false);veil.hidden=true;focusPanel(false);side=-1;clearInput();
  $('#menu .gold').innerHTML=ico('play')+(saved?'继续游戏':'开始游戏');Art.icons($('#menu'));
- $('#version').textContent='v3.0.2'+(record.win?'　通关 × '+record.win:'')
+ $('#version').textContent='v3.0.3'+(record.win?'　通关 × '+record.win:'')
 }
 function modal(type,title,html,style='',close=true){
  screen=type;veil.hidden=false;focusPanel(true);clearInput();
@@ -502,7 +502,7 @@ document.addEventListener('pointercancel',mouseCancel);
 field.addEventListener('lostpointercapture',mouseCancel);
 field.addEventListener('contextmenu',e=>e.preventDefault());
 field.addEventListener('auxclick',e=>e.preventDefault());
-const togglesSound=b=>b&&('silent' in b.dataset||['sound','listen','musicMute','jukebox'].includes(b.dataset.go));
+const togglesSound=b=>b&&('silent' in b.dataset||['sound','listen','previewfx','musicMute','jukebox'].includes(b.dataset.go));
 document.addEventListener('click',e=>{
  let button=e.target.closest('button[data-go]');if(!button||button.disabled)return;
  if(e.detail&&instant.includes(button.dataset.go))return;

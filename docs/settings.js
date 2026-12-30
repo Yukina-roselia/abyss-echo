@@ -181,7 +181,9 @@ const Controls=(()=>{
    case 'senseMinus':case 'sensePlus':tune(k,sensitivity[k]+(cmd==='sensePlus'?5:-5));break;
    case 'narrow':case 'wide':zoom(k,cmd==='wide'?5:-5);break;
    case 'listen':audioOn=!audioOn;storage.set('sound',audioOn);Sound.init();Sound.mix();updateTools();show();break;
-   case 'previewfx':Sound.fx('sabre');break;
+   case 'previewfx':
+    if(!audioOn||!Sound.levels.fx){Sound.volume('fx',Sound.levels.fx||76);show()}
+    Sound.previewArm();break;
    case 'prefReset':
     if(tab==='mix')Sound.reset();
     if(tab==='sense')for(const k in sensitivity)sensitivity[k]=100;

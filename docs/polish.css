@@ -1186,6 +1186,16 @@
 }
 
 
+@media(max-height:316px) and (orientation:landscape){
+ #panel .mixer{grid-template-columns:minmax(0,1fr) 112px;column-gap:16px;width:100%;margin:1px auto}
+ #panel .mixer label{grid-template-columns:4.2em minmax(0,1fr) 3em}
+ #panel .mixer+.pref-foot{margin-top:2px;padding-top:4px}
+ #panel .now-playing{grid-area:1/2/4/3;display:flex;flex-direction:column;justify-content:center;margin:0;padding:3px;gap:3px;align-items:center}
+ #panel .now-playing>i,#panel .now-playing small{display:none}
+ #panel .now-playing>div{padding:0}
+ #panel .now-playing .boxbtn{width:100%;min-height:32px;height:32px}
+}
+
 /* Observatory ornament. These two small, self-contained line drawings are
    masks, so each selected hero or branch supplies the colour of the engraving. */
 #veil {

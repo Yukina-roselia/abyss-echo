@@ -277,5 +277,19 @@ const ShotVoices=(()=>{
    default:return []
   }
  }
- return Object.freeze({get,windup,fallback})
+ // One extra mono recording under the moving parts. Trigger density, not
+ // fire-button state, decides whether a jet is igniting or sustaining.
+ function attack({id,alt,step=0,power=1},gap){
+  const key=id+(alt?'b':''),p=Number.isFinite(power)?Math.max(0,Math.min(1,power)):1;
+  const hold=gap<.205&&[13,28,61,120].includes(id);
+  const end=id===0?step%6===5:[1,30,35,62,97,113,121].includes(id)&&step%3===2;
+  const alternate=step%2&&!alt&&[1,3,15,40,47,88,91,122].includes(id);
+  const pick=key+(hold?'s':end?'x':alternate?'r':'');
+  // A light tap keeps the tip, a full draw releases the entire body.
+  const punch=(p>=.99?1:.72+p*.19)*(gap<.062?.82:gap<.145?.92:1);
+  // Crossfade sliding windows of the same texture. Rapid triggers need
+  // shorter windows so a haste bonus doesn't double the sustained level.
+  return hold?[pick,1,punch,0,.105+Math.min(.14,gap)]:[pick,1.15-.15*p,punch,0,p>=.99?1:.108+.1*p]
+ }
+ return Object.freeze({get,windup,fallback,attack})
 })();
