@@ -185,7 +185,7 @@ const Arena=(()=>{
   film?.close();
   if(run){run=null;activePlay(false)}
   const hunt=setup===hunting,f=hunt?SQUADS[setup.party]:FOES[setup.bossId],h=HEROES[setup.hero],skill=!setup.hero&&!setup.variant&&Quiver.specs[setup.primary]?Quiver.scatter:h.skills[setup.variant],g=armOf(setup.primary,setup.primaryAlt),alt=armOf(setup.secondary,setup.secondaryAlt);
-  const title=`<span class="drill-tabs"><button data-go="arenaMode/0" aria-pressed="${!hunt}">${ico('crown')}首领演练</button><button data-go="arenaMode/1" aria-pressed="${hunt}">${ico('trial')}敌群演练</button></span>`;
+  const title=`<span class="drill-tabs"><button data-go="arenaMode/0" aria-pressed="${!hunt}">${ico('crown')}首领演练</button><button data-go="arenaMode/1" aria-pressed="${hunt}">${ico('trial')}敌群演练</button><button class="lab-tab" data-go="openCombo">${ico('echo')}联动演练</button></span>`;
   const tile=(id,i,j)=>{
    const foe=hunt?SQUADS[i*3+j]:FOES[id];
    const go=hunt?'party/':'quarry/';
@@ -220,7 +220,7 @@ const Arena=(()=>{
   const left=seen?Math.ceil(100*Math.max(0,seen.hp)/seen.max):100;
   modal(mode,paused?'演练暂停':win?'演练成功':'演练结束',`<div class="duel-summary" style="--glint:${f.aura}">${pic('mob',f.lead??f.id)}<div><b>${f.name}</b><small>${setup.hard?'逆潮':'标准'} · ${f.style}</small></div></div>
    <p>${win?(hunt?'已清空全部敌群':'首领已击败'):!hunt&&seen?.hp>0?Sovereigns.cue(run,seen):f.hint}</p>
-   <div class="stats"><div>用时<strong>${dur(run.time)}</strong></div><div>受击<strong>${run.hitsTaken}</strong></div><div>${hunt?'击败敌人':'首领生命'}<strong>${hunt?run.kills:left+'%'}</strong></div></div>
+   ${paused?ComboLab.summary(run):''}<div class="stats"><div>用时<strong>${dur(run.time)}</strong></div><div>受击<strong>${run.hitsTaken}</strong></div><div>${hunt?'击败敌人':'首领生命'}<strong>${hunt?run.kills:left+'%'}</strong></div></div>
    <div class="stack">${paused?btn('back','继续演练','gold'):''}${btn('duelStart','重新挑战',paused?'':'gold')}${btn('duelList',hunt?'更换敌群与武器':'更换首领与武器')}</div>
    <div class="buttons">${paused?btn('settings',ico('settings')+' 设置'):''}${btn('duelExit',backRange?'返回试武场':backCatalog?'返回图鉴':'返回标题')}</div>`,'small',paused);
  }
@@ -307,7 +307,7 @@ const Arena=(()=>{
   '118b':{gap:199,span:539,depth:305,pose:34},
   119:{gap:194,span:528,depth:269,pose:18,tap:7,dx:72,dy:28},
   120:{gap:156,span:435,depth:216,pose:43,dx:75,dy:54,hold:118,wall:132},
-  121:{gap:170,span:471,depth:226,pose:40,dx:41,dy:64,hold:33,wall:96},
+  121:{gap:170,span:471,depth:226,pose:40,dx:41,dy:64,hold:33,wall:54},
   122:{gap:194,span:452,depth:172,pose:33,hold:30}
  };
  let film=null;
@@ -416,8 +416,7 @@ const Arena=(()=>{
     return
    }
    if(!audible||paused||document.hidden||!c.isConnected||screen!=='duelArms')return;
-   if(type==='shot')Sound.shot(q,true);
-   else if(type==='ailment')Sound.ailment(q,true)
+   Sound.preview(type,q)
   }
   let acc=0,prev=0;
   const {r,tick,end,openingPose}=rehearse(c,focusId,secondForm,light,listen,setup.hero,setup.variant,rack);
@@ -530,11 +529,24 @@ const Arena=(()=>{
   show()
  }
 
+ function equipCombo(hero,variant,w,spare,enter){
+  if(setup===hunting)manual=true;
+  Object.assign(setup,{hero,variant,primary:w.id,secondary:spare.id,primaryAlt:!!w.alt,secondaryAlt:!!spare.alt});
+  if(enter)fight();else show()
+ }
  function command(cmd,i){
   switch(cmd){
    case 'tryMob':fromCatalog(false,i);break;
    case 'tryArm':fromCatalog(true,i);break;
    case 'duel':open();break;
+   case 'openCombo':if(screen==='duel')ComboLab.open(setup);break;
+   case 'comboKit':{
+    if(screen!=='home'||run)return true;
+    const [hero,variant,primary,secondary,party]=[[3,0,120,22,2],[4,0,16,119,1],[6,1,22,46,0],[3,0,120,13,2],[5,0,11,108,3]][i];
+    setup=hunting;backCatalog=backRange=null;manual=true;
+    Object.assign(setup,{hero,variant,primary,secondary,party,primaryAlt:false,secondaryAlt:false,hard:false});
+    ComboLab.open(setup);break
+   }
    case 'throwKit':
     if(screen!=='home'||run)return true;
     setup=bosses;backCatalog=backRange=null;
@@ -576,6 +588,6 @@ const Arena=(()=>{
   const n=Number(e.target.value);
   setup[k]=n;show();$('[data-duel="'+k+'"]')?.focus({preventScroll:true})
  });
- return {command,exit,leavePreview,show,stop,rehearse,fromPair}
+ return {command,exit,equipCombo,leavePreview,show,stop,rehearse,fromPair}
 
 })();

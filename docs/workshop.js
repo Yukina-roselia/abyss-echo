@@ -373,7 +373,7 @@ class Workshop extends Masterwork{
  }
  rainbow(e,b,q){
   e.palette=0;e.paletteLife=0;
-  this.benchField(b,'Rainbow',82,.39,e);this.benchArea(b,e,82,q);
+  Detonation.emit(this,e,82,'blossom',b);this.benchField(b,'Rainbow',82,.39,e);this.benchArea(b,e,82,q);
   for(const c of ['#ff91d6','#58e4ff','#ffe475'])this.sparks(e,c,5,171)
  }
  relicEnd(b){
@@ -388,7 +388,13 @@ class Workshop extends Masterwork{
    }
   };
   const flash=(at,r,q)=>{
-   this.ring(at,c,r,.26,({83:'rubble',87:'unseal',93:'boom',95:'arrowsDown',108:'steam',117:'polarLight',118:'rubble'})[b.w]);this.sparks(at,c,9,127);this.benchArea(b,at,r*this.area,q)
+   const blast=({87:'jelly',93:'guided',95:'pinecone',108:'siege',117:'nova'})[b.w];
+   if(blast){
+    Detonation.emit(this,at,r*this.area,blast,b);
+    Synergy.burst(this,at,r*this.area,b)
+   }
+   if(b.w!==93&&b.w!==108)this.ring(at,c,r,.26,({83:'rubble',87:'unseal',95:'arrowsDown',117:'polarLight',118:'rubble'})[b.w]);
+   this.sparks(at,c,9,127);this.benchArea(b,at,r*this.area,q)
   };
   switch(b.w){
    case 83:if(!b.stone){
@@ -402,7 +408,7 @@ class Workshop extends Masterwork{
     else{
      const all=same('Oil');
      for(const q of pool)for(const f of all)if(!pool.includes(f)&&dist(q,f)<q.r+f.r)pool.push(f);
-     for(const f of pool){f.life=0;field('Blaze',84,1.16,f);this.sparks(f,c,9)}
+     for(const f of pool){f.life=0;Detonation.emit(this,f,84,'ember',b);field('Blaze',84,1.16,f);this.sparks(f,c,9)}
     }break
    }
    case 87:flash(p,88,.82);break;

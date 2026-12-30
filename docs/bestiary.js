@@ -191,11 +191,11 @@ const Bestiary=(()=>{
   if(m.rails||m.disks){
    if(touches(r.p,m))r.contact(e,false);
    const color=FOES[e.id].aura;
-   for(const q of m.disks||[])r.ring(q,color,q.r,.27,'boom');
+   for(const q of m.disks||[])Detonation.emit(r,q,q.r,'enemy',q,true);
    for(const q of m.rails||[]){
     r.link(q.u,q.v,color,'laser');r.sparks(q.v,color,5)
    }
-   r.sound(e.id===34?'beam':'slam')
+   if(m.rails?.length||!m.disks?.length)r.sound(e.id===34?'beam':'slam')
   }
   if(m.blink&&clear(r,m.blink,e.r)&&dist(r.p,m.blink)>e.r+r.p.r+47){
    r.ring(e,'#ddaaff',e.r+19,.28);r.sparks(e,'#d285ff',9);

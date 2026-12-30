@@ -214,6 +214,7 @@ const EffectDeck=(()=>{
    }
    for(const f of r.effects){
     if(f.kind==='element')continue;
+    if(f.blast){if(t-f.at<f.max){g.save();BurstArt.draw(g,f,1-(t-f.at)/f.max,reduced,false);g.restore()}continue}
     const u=(t-f.at)/.35;
     if(u>=1)continue;
     for(let i=0;i<6;i++){

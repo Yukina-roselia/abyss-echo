@@ -96,7 +96,7 @@ function nextMenu(){
  Rift.preview($('#gate-vista'),floor,terrain(n),home)
 }
 function practicePause(){
- modal('pause','试武场',`<p class="sub">${HEROES[run.hero].name} · ${run.activeSkill.name}</p><h3>${run.weapon.name}</h3><p>${run.weapon.desc}</p>
+ modal('pause','试武场',`<p class="sub">${HEROES[run.hero].name} · ${run.activeSkill.name}</p><h3>${run.weapon.name}</h3><p>${run.weapon.desc}</p>${ComboLab.summary(run)}
  <div class="stats"><div>累计伤害<strong>${run.rangeDmg}</strong></div><div>回响合击<strong>${run.chords}</strong></div></div>
  <div class="stack">${btn('back','继续试射','gold')}${btn('settings',ico('settings')+' 游戏设置')}${btn('kits','更换武器')}${btn('roster',waitingCamp?'返回营地':'返回选角')}</div>
  <div class="buttons">${btn('resetRange','重置靶场')}${btn('home','返回标题')}</div><p class="minitext">试武不影响正式冒险的存档。</p>`,'small')

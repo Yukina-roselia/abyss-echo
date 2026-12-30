@@ -64,7 +64,7 @@ class Arsenal extends Expedition{
     p.double=3;this.mana(24,true);p.wait=0;break;
    case 1:
     for(let j=0;j<6;j++)this.after(j*.106,()=>{
-     const e=this.nearest(p,1300,null,true);if(!e)return;
+     const e=Synergy.duel(this)||this.nearest(p,1300,null,true);if(!e)return;
      p.a=angle(p,e);p.shake=.10;
      const b=this.bullet(p,p.a,1210,32*power,5,'#ffdc75',9,true,1.03);b.pierce=7;b.crit=true;
      this.ring(p,'#ffe59a',43,.22,'thrust',p.a);this.sound('pierce')
@@ -111,7 +111,7 @@ class Arsenal extends Expedition{
     this.restoreShield(2);this.buffs.magnet=3;break;
    case 8:
     for(let i=0;i<5;i++)this.after(i*.36,()=>{
-     const target=this.nearest(p,1300,null,true)||this.nearest(p)||where;
+     const target=Synergy.rain(this)||this.nearest(p,1300,null,true)||this.nearest(p)||where;
      this.mark(target,'rain',107*this.area,.26,'#aeff8c',o=>{
       this.ring(o,'#b0ff87',o.r,.28,'arrowsDown');
       for(let j=0;j<9;j++){
@@ -217,6 +217,7 @@ class Arsenal extends Expedition{
    }
   }
   if(k.swords>0){
+   const p=k.swordFocus?.until>this.time?k.swordFocus:this.p;
    k.swords-=dt;k.spin-=dt;
    for(let j=0;j<4;j++){
     const theta=this.time*7+j*TAU/4,orb={x:p.x+Math.cos(theta)*68,y:p.y+Math.sin(theta)*68};

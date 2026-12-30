@@ -450,7 +450,7 @@ const Stances=(()=>{
   e.venomUntil=r.time+mark.max;e.venomDoses=++mark.doses;
   if(mark.doses>=3){
    e.venomUntil=0;
-   mark.life=0;Conditions.burst(r,e,'poison',3);
+   mark.life=0;Conditions.burst(r,e,'poison',3);Detonation.sound(r,e,74,'venom',s);
    for(const q of r.enemies)if(q.hp>0&&dist(q,e)<74+q.r)r.damage(q,mark.dmg,false,e,false,mark)
   }
  }

@@ -1,0 +1,130 @@
+/* Fight the preview with the same scales and sprites as the actual game. */
+#panel[data-view=combos] {
+ --pad:clamp(8px,2.85vh,27px);--g:clamp(8px,1.72vh,16px);
+ --lab-h:clamp(242px,42vh,343px);--card:clamp(68px,12.6vh,97px);
+ width:min(1050px,100%);padding:var(--pad);overflow-x:hidden
+}
+#panel[data-view=combos] h2 {margin-bottom:var(--g);font-size:clamp(19px,3.4vh,33px);line-height:1.24}
+.lab,.lab-roster,.lab-body,.lab-go,.lab-skills,.lab-details,.lab-sets {display:grid;align-items:stretch;min-width:0;gap:var(--g);text-align:left}
+.lab-roster{grid-template-columns:repeat(8,minmax(0,1fr));gap:calc(.58 * var(--g))}
+.lab button:not(.boxbtn),.lab-weapon{
+ display:flex;align-items:center;justify-content:center;min-width:0;position:relative;height:100%;
+ color:#c1dbec;font-weight:700;font-size:clamp(13px,1.9vh,17px);white-space:nowrap;
+ background:#0a1932;border:1px solid #34516d;gap:.42em;letter-spacing:0;padding:0;line-height:1.25
+}
+.lab button:focus-visible,.lab-weapon:focus-within{outline:2px solid #9ffbff;outline-offset:2px}
+.lab button:hover,.lab-weapon:hover{filter:brightness(1.17)}
+.lab .lab-roster button{
+ height:var(--card);flex-direction:column;font-size:clamp(13px,1.92vh,16px);gap:.24em;justify-content:center;
+ background:linear-gradient(0deg,#0a182c,transparent 75%),radial-gradient(ellipse at center top,color-mix(in srgb,var(--team) 14%,#091830),#0a172b)
+}
+.lab-roster .portrait{width:calc(var(--card) * .64);height:calc(var(--card) * .64);aspect-ratio:1;display:block;flex:none;image-rendering:pixelated}
+.lab button[aria-pressed=true]:not(.boxbtn){color:var(--team);border-color:var(--team);background:linear-gradient(180deg,color-mix(in srgb,var(--team) 19%,#101e38),#091b32);box-shadow:inset 0 -2px var(--team)}
+.lab-roster button[aria-pressed=true]::after{content:"";position:absolute;top:8px;right:10%;width:6px;height:6px;background:var(--team);transform:rotate(45deg);box-shadow:0 0 8px currentColor}
+.lab-body{grid-template-columns:1.56fr 1fr;min-height:var(--lab-h)}
+.lab-stage,.lab-details{position:relative}
+.lab-stage{isolation:isolate;overflow:hidden;background:#0c2033;border:1px solid #478497;box-shadow:inset 0 0 0 3px #07111f}
+.lab-stage:after{content:"";inset:0;position:absolute;background:linear-gradient(0deg,#041124d9,transparent 25%,transparent 80%,#04112491);pointer-events:none;z-index:-1}
+#lab-scene{position:absolute;width:100%;height:100%;inset:0;image-rendering:pixelated;z-index:-2}
+#lab-prompt{display:block;position:absolute;top:4.2%;left:2%;color:#f4ffe9;padding:.35em .86em;font-size:clamp(12px,1.9vh,16px);background:#061426df;border-left:3px solid var(--team);text-shadow:1px 2px #020c1a}
+.lab-transport{position:absolute;left:2.2%;bottom:5%;right:2.2%;height:clamp(31px,4.5vh,40px);display:flex;gap:6px}
+.lab .lab-transport button{background:#051427dc;padding:0 .83em;color:#e4f4ff;border-color:#63869e;min-width:38px;font-size:clamp(13px,2vh,16px)}
+.lab-transport button i,.lab-skills button i{height:1.38em;width:1.38em;flex-shrink:0}
+.lab-transport button:last-child{margin-left:auto}
+.lab-line{position:absolute;bottom:0;width:100%;height:3px;background:#0009}
+#lab-fill{display:block;height:100%;background:var(--team);transform-origin:left}
+.lab-details{gap:calc(.69 * var(--g));grid-template-rows:clamp(35px,6.3vh,50px) clamp(45px,8.2vh,64px) clamp(32px,5.2vh,42px) 1fr}
+.lab-skills{grid-template-columns:1fr 1fr;gap:calc(.5 * var(--g))}
+.lab .lab-weapon{background:linear-gradient(105deg,color-mix(in srgb,var(--rarity) 15%,#0e1e36),#0b192c);border-color:color-mix(in srgb,var(--rarity) 44%,#21334d);padding:0 .8em;justify-content:start;gap:12px}
+.lab .lab-weapon b{font-size:clamp(15px,2.39vh,21px);color:var(--rarity);letter-spacing:.04em;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lab-weapon small{font-size:.86em;color:#c6e1ff;margin-left:auto}
+.lab-weapon .pic,.lab-go .pic{width:clamp(37px,6.7vh,58px);height:80%;object-fit:contain;flex:none;image-rendering:pixelated}
+.lab-weapon select{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0;font-size:16px}
+.lab-sets{grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
+.lab .lab-sets button{font-size:clamp(12px,1.88vh,16px)}
+.lab-recipe{position:relative;font-size:clamp(14px,2.14vh,17px);line-height:1.55;align-content:center;padding:.56em .91em;background:linear-gradient(110deg,#17354c,#0c2137);border-left:3px solid var(--team)}
+.lab-recipe b{color:var(--team);font-size:1.23em;letter-spacing:.09em}
+.lab-recipe span{float:right;color:#a9c6d6;font-size:.87em;margin-top:.24em}
+.lab-details .lab-recipe p{margin:.22em 0 0;font-size:inherit;line-height:1.48;color:#e1f3ff;text-align:left}
+.lab-go{grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:calc(var(--g) * .68)}
+.lab-go>div{display:flex;align-items:center;gap:1em;min-width:0}
+.lab-go>div>div{display:grid;gap:2px;font-size:clamp(13px,1.95vh,17px);white-space:nowrap}
+.lab-go>div>div b{color:var(--team)}
+.lab-go>div>div small{color:#b6d0e8;font-size:.88em}
+.lab-go .pic{height:clamp(28px,5vh,46px)}
+#panel .lab-go .gold{min-width:clamp(130px,19vw,221px)}
+.lab-summary{text-align:left;line-height:1.46;padding:9px 13px;font-size:15px;border-left:3px solid var(--team);background:#122c42;margin:12px 0}
+.lab-summary b{font-size:1.06em;letter-spacing:.04em;color:var(--team)}
+.lab-summary small{margin-left:.8em;color:#c4dceb;white-space:nowrap}
+#panel .lab-summary p{line-height:1.35;font-size:.96em;margin:.24em 0 0;color:#daedff}
+.lab-link{color:#91ffdf;font-weight:bold}
+#hotkeys button[data-bond]{--lab-a:#86ebef}
+#hud #hotkeys button.action[data-go=skill]:is([data-bond=ready],[data-bond=live]){border-color:var(--lab-a);box-shadow:inset 0 0 0 2px var(--lab-a),inset 0 0 17px color-mix(in srgb,var(--lab-a) 27%,transparent)}
+#hud #hotkeys button.action[data-go=skill][data-bond=live]::before{content:"";position:absolute;left:8%;bottom:1px;width:84%;height:3px;transform-origin:left;transform:scaleX(var(--window));background:var(--lab-a);pointer-events:none}
+#hud #tip.bond-tip{color:#fff3c7;font-weight:700;text-shadow:0 1px 4px #000,0 1px 2px #051424}
+#hud #dropinfo em .lab-link{margin-left:.74em;letter-spacing:0;font-size:.92em}
+#panel .drill-tabs .lab-tab{color:#98f9e7}
+@media(max-width:900px),(max-height:625px){
+ #panel[data-view=combos]{--lab-h:clamp(186px,49vh,269px);--card:clamp(52px,12.8vh,76px);--g:clamp(6px,1.55vh,11px);--pad:clamp(6px,2.2vh,14px)}
+ .lab-body{grid-template-columns:1.37fr minmax(285px,1fr)}
+ .lab .lab-roster button{font-size:12px}
+ .lab-roster .portrait{height:calc(.59 * var(--card));width:calc(.59 * var(--card))}
+ .lab-details{grid-template-rows:clamp(29px,8vh,41px) clamp(35px,9.1vh,46px) clamp(28px,7.3vh,36px) auto}
+ .lab-transport{height:28px}
+ .lab-recipe{font-size:13px;padding:.35em .68em;line-height:1.25}
+ .lab-details .lab-recipe p{line-height:1.34}
+ #panel .lab-go .boxbtn{font-size:14px;min-height:34px;height:35px;padding-inline:1.13em}
+ .lab-weapon small{font-size:12px}
+ .lab .lab-weapon{gap:7px}
+ .lab .lab-weapon b{font-size:14px;letter-spacing:0}
+ .lab-sets{gap:3px}
+ .lab .lab-transport button{font-size:12px;padding-inline:.64em;min-width:30px}
+ .lab-summary{padding:6px 10px;font-size:13px;margin:6px 0}
+}
+@media(max-height:375px),(max-width:650px){
+ #panel[data-view=combos]{--lab-h:156px;--g:5px;--pad:6px;--card:44px}
+ #panel[data-view=combos] h2{font-size:17px}
+ #panel[data-view=duel] .drill-tabs button{font-size:12px;padding:0 .58em}
+ #panel[data-view=duel] .drill-tabs button i{display:none}
+ .lab-body{grid-template-columns:minmax(0,1fr) 251px}
+ .lab .lab-roster button{font-size:11px;gap:0}
+ .lab .lab-roster .portrait{width:26px;height:26px}
+ .lab-details{grid-template-rows:26px 29px 26px auto}
+ .lab .lab-skills button,.lab .lab-sets button{font-size:11px}
+ .lab .lab-skills button i{width:14px;height:14px}
+ .lab .lab-weapon b{font-size:13px}
+ .lab-weapon .pic{width:31px}
+ .lab-weapon small{font-size:11px}
+ .lab-recipe{font-size:12px;padding:.24em .58em}
+ .lab-details .lab-recipe p{line-height:1.26}
+ .lab-recipe b{font-size:1.12em}
+ #panel .lab-go .boxbtn{height:29px;min-height:29px;font-size:13px;padding-inline:1em}
+ #panel .lab-go .gold{min-width:111px}
+ .lab-go>div{gap:6px}
+ .lab-go>div>div{font-size:12px}
+ .lab-transport,.lab-go .pic{height:25px}
+ #lab-prompt{font-size:11px;padding:.2em .45em}
+}
+@media(max-height:375px) and (orientation:landscape){
+ #panel[data-view=pause]:has(.duel-summary):has(.lab-summary){padding-block:5px}
+ #panel:has(.lab-summary) .duel-summary .pic.mob{width:31px}
+ #panel:has(.lab-summary) .duel-summary b{display:inline;font-size:16px}
+ #panel:has(.lab-summary) .duel-summary small{display:inline;margin-left:.78em;font-size:12px}
+ #panel:has(.lab-summary) .duel-summary+p{margin:1px 0 3px;line-height:1.3}
+ #panel:has(.lab-summary) .stats {padding-block:3px;margin-block:3px}
+ #panel:has(.lab-summary) .stats strong{display:inline;font-size:15px;margin-left:.6em}
+ #panel:has(.lab-summary) .stats>div{font-size:12px}
+ #panel .lab-summary{padding:4px 8px;margin-block:4px;font-size:12px}
+}
+@media(max-height:333px) and (orientation:landscape){
+ #panel[data-view=combos]{--card:42px;--g:4px;--pad:5px}
+ #panel[data-view=combos] .lab-recipe{padding-block:2px}
+ #panel .lab-details .lab-recipe p{line-height:1.24;margin:0}
+}
+@media(max-width:520px) and (orientation:portrait){
+ .lab-body{display:flex;flex-direction:column}
+ .lab-stage{height:170px}
+ .lab-roster{grid-template-columns:repeat(4,1fr)}
+ .lab-go>div{display:none}
+ .lab-go{grid-template-columns:1fr 1fr 1.35fr}
+}

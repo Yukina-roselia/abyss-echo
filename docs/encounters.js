@@ -290,7 +290,8 @@ class EncounterRun extends Run{
    const b=this.bullet(origin,a+delta,speed*(this.hard?1.15:1)*(e.boss||e.elite?1.1:1),1,e.boss?6.4:5.4,'#ff594a',null,false,5);
    if(e.charged)b.s*=1.07
   }
-  this.sound('foe')
+  if(key==='pods')Detonation.emit(this,e,49,'enemy',{style:'bud'},true);
+  else this.sound('foe')
  }
  opening(e,seconds,voice='ward'){
   e.sequence++;e.stagger=seconds;e.cd=.14;e.moveName='失衡';

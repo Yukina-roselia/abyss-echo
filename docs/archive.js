@@ -262,7 +262,7 @@ class Archive extends Relics{
     }
     break;
    case 59:{
-    this.explode(pos,d*.62,79);
+    this.explode(pos,d*.62,79,true,b,'blossom');
     for(let j=0;j<8;j++){
      const f=this.shard(pos,b.a+j*TAU/8,d*.31,j%2?'#ffd775':c,b.echo,.48);
      f.tracer=59;f.ignore=b.ignore.slice()

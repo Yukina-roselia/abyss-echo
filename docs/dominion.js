@@ -288,13 +288,13 @@ const Dominion=(()=>{
   }
   if(q.shape!=='volley'){
    if(touches(run.p,q))run.contact(q,false);
-   if(q.shape==='disk')run.sparks(q,'#ffb474',7,122)
+   if(q.shape==='disk'){run.sparks(q,'#ffb474',7,122);Detonation.emit(run,q,q.r,'enemy',q,true)}
   }
   // A short painted imprint is cosmetic; it has no second hit tick.
   const linger=q.hold||.19;
   run.hazards.push({...q,kind:'sealGlow',life:linger,max:linger});
-  if(!(e.decreeSound>run.time)){
-   run.sound(q.warp?'phase':q.shape==='volley'?'foe':q.shape==='disk'?'boom':q.style==='chain'||q.style==='wind'?'blade':'beam');
+  if(q.shape!=='disk'&&!(e.decreeSound>run.time)){
+   run.sound(q.warp?'phase':q.shape==='volley'?'foe':q.style==='chain'||q.style==='wind'?'blade':'beam');
    e.decreeSound=run.time+.082
   }
  }

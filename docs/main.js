@@ -55,7 +55,7 @@ function focusPanel(on){for(let el of [hud,$('#tools'),$('#title')])el.inert=on}
 function home(){
  screen='home';run=null;waitingCamp=null;plannedRooms=null;activePlay(false);veil.hidden=true;focusPanel(false);side=-1;clearInput();
  $('#menu .gold').innerHTML=ico('play')+(saved?'继续游戏':'开始游戏');Art.icons($('#menu'));
- $('#version').textContent='v2.9'+(record.win?'　通关 × '+record.win:'')
+ $('#version').textContent='v3.0'+(record.win?'　通关 × '+record.win:'')
 }
 function modal(type,title,html,style='',close=true){
  screen=type;veil.hidden=false;focusPanel(true);clearInput();
@@ -78,6 +78,7 @@ function guide(){
  <p class="info"><b>出发准备</b>　直接点营地摆设就会走过去。帐篷换英雄，武器架试用全部 ${GUNS.length} 把武器，餐桌选一次补给。点书台查看图鉴，点留声机听原声。</p>
  <p class="info"><b>投掷与散射</b>　点射一枚，按住连投。库存随时间补充，换到副手也能攒。赏金猎人选「双枪齐射」，手持投掷物时变为「疾羽散阵」。攒满后${touch?'点技能':'按 '+Controls.label('skill')}，消耗库存和对应魔力，每枚分三路，末轮收束。贴近目标能让更多飞针命中。散阵就绪时，自动开火会留半仓，按住射击可投完。</p>
  <p class="info"><b>蓄力与变形</b>　按住攻击蓄力，松手出招。拉满后还能移动和瞄准，开启自动开火则会蓄满即放。手持双形态武器时，战斗中${touch?'点「切换」':('按 '+Controls.label('use'))}变形。试武场里也能练习。</p>
+ <p class="info"><b>武器联动</b>　从实战演练进入「联动演练」，切换英雄、技能和武器看招式。战斗中手持对应武器再放技能。先蓄力再开技能也可以。暂停可查看当前招式。</p>
  <p class="info"><b>实战演练</b>　从标题或试武场进入。点主、副武器可预览招式。「敌群演练」有九组对手，按每波提示练习反击。点「跟随推荐」可以锁定配装。切到「首领演练」可单独挑战九位首领。血条的金色刻度标记变招时机，按提示反制，趁首领失衡追击可多造成 30% 伤害。演练不影响冒险存档。</p>
  <p class="info"><b>灵敏度与视野</b>　暂停后打开设置。在「触控布局」中拖动按键，单独调整大小和不透明度。移动和射击摇杆可分别选择固定或浮动中心，灵敏度也可单独设置。鼠标准星在 100% 时跟随指针。探索视野可调至 300%，战斗视野可调至 250%。手机建议先用默认值。</p>
  <p class="info"><b>战斗技巧</b>　开启自动开火后，遇到可攻击的敌人就会开火。近战的攻击部位可以打碎敌弹。用锤头迎击，或让飞剑拦住弹路。激光只能靠走位或闪避。标准模式连续 6 秒无伤开始回盾。首领和第二层起的部分精英会打出「重击 ×2」，护盾可挡住溢出伤害。敌人解冻后会短暂抵抗冰封。</p>
@@ -156,6 +157,7 @@ function book(){
 function notify(type,v){
  if(type==='hit'){Aim.hit(v);return}
  if(type==='shot'){Sound.shot(v);return}
+ if(type==='blast'){Sound.blast(v);return}
  if(type==='contact'){Sound.contact(v);return}
  if(type==='ailment'){Sound.ailment(v);return}
  if(type==='sound'){Sound.fx(v);return}
@@ -225,7 +227,7 @@ function displayMode(m){
  if(m==='kits')return rangeKit();
  if(m==='pause'){
   if(run.practice)return practicePause();
-  modal(m,'暂停冒险',`<p class="sub">${HEROES[run.hero].name} · ${run.activeSkill.name} · ${chapter(run.room)} ${regionName(run.room)}${run.hard?' · 逆潮':''}</p>${stats()}${badges()}
+  modal(m,'暂停冒险',`<p class="sub">${HEROES[run.hero].name} · ${run.activeSkill.name} · ${chapter(run.room)} ${regionName(run.room)}${run.hard?' · 逆潮':''}</p>${ComboLab.summary(run)}${stats()}${badges()}
   ${run.readyUps?'<p class="sun">还有 '+run.readyUps+' 次强化，可在安全房间领取。</p>':''}
   <div class="stack">${btn('back','继续游戏','gold')}${btn('settings',ico('settings')+' 游戏设置')}${btn('map','地牢地图')}${btn('guide','操作指南')}</div><div class="buttons">${btn('assist',aimHelp?'辅助瞄准 · 开':'辅助瞄准 · 关')}${btn('auto',autoFire?'自动开火 · 开':'自动开火 · 关')}</div>
   <div class="buttons">${btn('sound',audioOn?'关闭声音':'开启声音')}${document.fullscreenEnabled?btn('full',document.fullscreenElement?'退出全屏':'全屏'):''}${btn('leave','返回标题')}</div>`,'small')
@@ -245,6 +247,7 @@ function displayMode(m){
 }
 function back(){
  if(screen==='music'&&run?.mode!=='music')return closeAlbum();
+ if(screen==='combos')return ComboLab.back();
  if(screen==='compare')return Compare.close();
  if(screen==='effects')return EffectDeck.close();
  if(screen==='duelArms')return Arena.leavePreview();
@@ -266,7 +269,7 @@ function back(){
 function action(a){
  let [cmd,val,extra]=a.split('/'),i=Number(val);
  if(screen==='warp'){if(cmd==='skipWarp')run.skipWarp();return}
- if(Compare.command(cmd,i)||Arena.command(cmd,i))return;
+ if(ComboLab.pick(cmd,i)||Compare.command(cmd,i)||Arena.command(cmd,i))return;
  if(campAction(cmd,val)||Controls.process(cmd,val,extra))return;
  switch(cmd){
   case 'sound':audioOn=!audioOn;storage.set('sound',audioOn);Sound.init();Sound.mix();updateTools();if(audioOn)Sound.fx('coin');if(screen==='pause')displayMode('pause');break;
@@ -478,7 +481,7 @@ document.addEventListener('click',e=>{
 });
 window.addEventListener('keyup',e=>release(e.code),true);
 document.addEventListener('keydown',e=>{
- if(root.inert||e.target.matches?.('select[data-duel],select[data-compare]')&&e.code!=='Escape')return;
+ if(root.inert||e.target.matches?.('select[data-duel],select[data-compare],select[data-lab]')&&e.code!=='Escape')return;
  if(Controls.key(e)||e.metaKey||e.altKey||e.ctrlKey&&!e.code.startsWith('Control'))return;
  const a=Controls.actionOf(e.code);
  if(screen==='settings'||screen==='layout'){
@@ -592,6 +595,8 @@ function fieldActions(){
    status.hidden=false;status.style.setProperty('--rarity',COLORS[w.q]);
    status.dataset.item=w.id;
    status.innerHTML=pic('gun',w.id,'',ground?.alt)+'<div>'+gearText(w)+'</div>';
+   const link=ComboLab.recipe(run.hero*2+run.variant,w);
+   if(link){const tag=document.createElement('span');tag.className='lab-link';tag.textContent='联动 · '+link.name;tag.title=link.desc;status.querySelector('em').append(tag)}
    decorate(status);
    if(recycle){
     sell.hidden=false;sell.textContent=run.confirmSell>run.time?'确认回收？':prefix('sell')+'回收 +7';
@@ -733,7 +738,7 @@ function updateHUD(){
   else if(p.mana<w.mana)tip=p.focusCD<=0?(touch?'点主武器回魔':key('reload')+' 回魔'):run.ailments.shock?'感电中　·　拾取魔晶或切换零耗武器':'停火恢复魔力　·　近战和左轮无消耗';
   else if(!run.squad&&!w.mag&&run.elapsed<6)tip='近战可截弹　·　激光须闪避';
  }
- setText('#tip',tip);TouchLayout.fitHUD()
+ setText('#tip',ComboLab.hud(run,tip));TouchLayout.fitHUD()
 }
 function paintWarp(){
  const w=run.warp,c=$('#warp-scene'),anchor=w.landed?'exit':'origin';
@@ -767,6 +772,8 @@ function loop(now){
 }
 // Shared links open only a safe preview. Never abandon a live run on a hash change.
 function openPreviewLink(){
+ const lab=['#combos','#bow','#hammer','#laser','#blast'].indexOf(location.hash);
+ if(screen==='home'&&lab>=0)return Arena.command('comboKit',lab);
  if(screen==='home'&&location.hash==='#music')return openAlbum('home');
  if(screen==='home'&&location.hash==='#compare')return Compare.open();
  if(screen==='home'&&location.hash==='#throw')return Compare.open(122);

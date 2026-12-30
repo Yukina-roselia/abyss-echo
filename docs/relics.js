@@ -188,7 +188,7 @@ class Relics extends Battlecraft{
       if(count)this.sound('riposte')
      },{shots})
     }
-    this.ring(e,'#ffe5ac',194,.38,'rewindHands');
+    this.ring(e,'#ffe5ac',194,.38,'rewindHands');Detonation.sound(this,e,80,'clock',b);
     for(let q of this.foes)if(q.needles){
      this.damage(q,q.needles*b.dmg*.81,false,b);q.needles=0;this.sparks(q,b.color)
     }

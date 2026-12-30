@@ -411,17 +411,17 @@ class Run extends Constellation{
   }
   if(this.gold>cash)this.effects.push({kind:'coin',x:e.x,y:e.y,life:.55,max:.55});
   this.sparks(e,e.id>=4&&e.id<=7?'#ffa555':'#afe987',7,140);
-  if(e.boss){this.shake=11;this.flash=.25;this.sparks(e,'#ffca60',45,270)}
+  if(e.boss){Detonation.emit(this,e,139,'boss');this.shake=11;this.flash=.25;this.sparks(e,'#ffca60',45,270)}
   if(dot)this.effects.push({kind:'fracture',id:e.id,w:(credit&&Ballistics.idOf(credit))??this.held.id,alt:!!credit?.alt,ice:e.ice>0,elite:!!e.elite,boss:!!e.boss,x:e.x,y:e.y,a:angle(this.p,e),r:e.r,color:['#8fefb2','#ff9650','#e9abff'][this.floor],life:.415,max:.415});
   if(this.perks.vamp&&++this.vamp>=(this.hard?34:26)){this.vamp=0;this.heal(1)}
-  if(this.perks.death)this.explode(e,36,68,true,credit)
+  if(this.perks.death)this.explode(e,36,68,true,credit,'rupture')
  }
  heal(n){const p=this.p;if(p.hp>=p.max)return;p.hp=Math.min(p.max,p.hp+n);this.pop(p,'+'+n,'#76fda5',20);this.sound('coin')}
- explode(o,d,r,team=true,credit=o){
+ explode(o,d,r,team=true,credit=o,style=null){
   r*=team?this.area:1;
-  this.effects.push({kind:team?'boom':'meteorDust',material:o.kind,x:o.x,y:o.y,color:'#ff9736',r,life:.33,max:.33});
+  Detonation.explode(this,o,r,team,credit||o,style);
+  if(team&&credit&&style!=='chip'&&style!=='rupture'&&o.kind!=='blossom')Synergy.burst(this,o,r,credit);
   this.sparks(o,o.kind==='blossom'?'#ffb9e7':'#ffbc4e',9,150);
-  if(r>50){this.sound(!team?'boom':o.kind==='kernel'?'kernelPop':o.kind==='pinecone'?'pineSnap':o.kind==='blossom'?'petalPop':'allyBlast');this.shake=Math.max(this.shake,3)}
   if(team){for(let e of this.enemies)if(e.hp>0&&dist(e,o)<r+e.r)this.damage(e,d,false,o,false,credit)}
   else if(dist(this.p,o)<r+this.p.r)this.hurt(o)
  }
@@ -481,7 +481,7 @@ class Run extends Constellation{
   }
   if(b.echo==='scatter')return;
   if((k.arc&&Math.random()<.28)||(w===5&&Math.random()<.35)||(k.volt&&crit))this.chain(e,Math.max(12,b.dmg),b);
-  if(k.blast)this.explode(e,b.dmg*.16,36,true,b);
+  if(k.blast)this.explode(e,b.dmg*.16,36,true,b,'chip');
   if(!b.fragment&&!b.didSplit&&(k.split||w===8)){
    b.didSplit=true;
    let count=w===8?3:2;for(let n=0;n<count;n++){
@@ -507,7 +507,7 @@ class Run extends Constellation{
   if(b.w===10)this.hazards.push(Ballistics.stamp({x:b.x,y:b.y,r:113*this.area,life:1.85,max:1.85,kind:'void',dmg:b.dmg,cd:0},b));
   if(b.w===11){
    this.explode(b,b.dmg*.86,83);for(let i=-1;i<=1;i++){
-    let m=this.bullet(b,b.a+i*1.15,322,b.dmg*.53,4,'#ffa658',-2,true,.92);m.tracer=11;m.seek=true;m.fragment=true
+    let m=this.bullet(b,b.a+i*1.15,322,b.dmg*.53,4,'#ffa658',-2,true,.92);m.tracer=11;m.echo=b.echo;m.seek=true;m.fragment=true
    }
   }
   if(b.w===-7)this.starburst(b);
@@ -674,7 +674,9 @@ class Run extends Constellation{
   this.frame.shot={id:w.id,a,crit,third,alt:!!g.alt,power,double:p.double>0,assisted:this.frame.assisted};
   if(accent)this.frame.shot.accent=accent;
   if(sites)this.frame.shot.sites=sites;
+  Synergy.before(this,this.frame.shot);
   this.shoot(p,a,w.id,this.bonus,crit,false,third,!!g.alt,power,accent);
+  Synergy.attack(this,this.frame.shot);
   if([0,2,3,5,9].includes(w.id))this.effects.push({kind:'shell',x:p.x+Math.cos(a)*9,y:p.y-2,vx:-Math.sign(Math.cos(a))*49,vy:-109,life:.5,max:.5});
   if(p.double>0)this.shoot(p,a+(Math.random()-.5)*.12,w.id,this.bonus*.9,crit,true,third,!!g.alt,power,accent);
   if(k.wave&&p.wave<=0){let b=this.bullet(p,a,440,26*this.bonus,11,'#b6fcff',6,true);b.pierce=9;p.wave=.6}
@@ -692,7 +694,8 @@ class Run extends Constellation{
    this.echoes.push({x:p.x,y:p.y,a:p.a,rec,offset,initialChords:this.chords,idx:0,silent,id:this.held.id,cycles:k.long?2:1,walk:0})
   }
   if(k.turret)this.bots.push({x:p.x,y:p.y,cd:0,life:7,a});
-  this.castActive(a)
+  this.castActive(a);
+  Synergy.cast(this,a)
  }
  echoAim(z,shot){
   // Keep manually placed shots exact. For a recorded lock, allow a small
@@ -747,10 +750,12 @@ class Run extends Constellation{
   if(this.perks.drone&&!this.bots.some(b=>b.drone))this.bots.push({drone:true,life:Infinity,cd:0});
   for(let bot of this.bots){
    bot.life-=dt;bot.cd-=dt;
-   if(bot.spirit){bot.x=this.p.x+Math.cos(this.time*3+bot.phase)*37;bot.y=this.p.y-14+Math.sin(this.time*3+bot.phase)*28}
+   if(bot.spirit){bot.x=this.p.x+Math.cos(this.time*3+bot.phase)*37;bot.y=this.p.y-14+Math.sin(this.time*3+bot.phase)*28;Synergy.spirit(this,bot)}
    if(bot.drone){bot.x=this.p.x+Math.cos(this.time*2)*28;bot.y=this.p.y-30+Math.sin(this.time*2)*12}
    let target=this.nearest(bot,570,null,true);
-   if(target&&bot.cd<=0){bot.cd=bot.drone?.52:bot.spirit?.39:bot.heavy?.29:.24;bot.a=angle(bot,target);this.bullet(bot,bot.a,492,(bot.heavy?20:bot.spirit?18:14)*this.allyPower,4,bot.heavy?'#ffbc5c':bot.spirit?'#91ff88':'#6afee6',-3,true)}
+   if(target&&bot.cd<=0){bot.cd=bot.drone?.52:bot.spirit?.39:bot.heavy?.29:.24;bot.a=angle(bot,target);
+    if(Synergy.bot(this,bot,target))continue;
+    this.bullet(bot,bot.a,492,(bot.heavy?20:bot.spirit?18:14)*this.allyPower,4,bot.heavy?'#ffbc5c':bot.spirit?'#91ff88':'#6afee6',-3,true)}
   }
   this.bots=this.bots.filter(o=>o.life>0)
  }
@@ -878,7 +883,7 @@ class Run extends Constellation{
   if(this.exploring)input=this.steering(input,dt);
   this.playerTick(dt,input);
   Conditions.tick(this,dt);if(this.busy)return;
-  Conductors.tick(this);
+  Conductors.tick(this);Synergy.tick(this,dt);
   this.tickEchoes(dt);Stances.tick(this,dt);this.tickAbilities(dt);this.tickHazards(dt);
   if(this.buffs.remains?.length)Aftermath.tick(this,dt);
   if(this.busy)return;

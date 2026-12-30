@@ -2,7 +2,7 @@
 // A single mix bus handles loop crossfades and choking of repeated effects.
 // One data file per track works online and in an extracted file:// build.
 const Sound=(()=>{
- let audition='',ctx,music,fxBus,master,limiter,bank,impactBank,responseBank,want='',active=null,paused=false,low=false;
+ let audition='',ctx,music,fxBus,master,limiter,bank,impactBank,responseBank,burstBank,want='',active=null,paused=false,low=false;
  const pending=new Set(),meta={},encoded={},played={},loaded=new Map(),errors=[];
  const soundtrack={camp:'炉边晚风',moss:'苔庭来信',marsh:'浮萤夜话',forge:'铜心沸点',foundry:'发条纪元',astral:'群星航线',mirror:'镜中余月',boss:'裂隙之王',
   lord11:'棘冠之下',lord20:'悬丝夜曲',lord21:'逆风断羽',
@@ -403,12 +403,12 @@ const Sound=(()=>{
   }
  }
  function decode(k){
-  if(loaded.has(k)||pending.has(k)||(k==='fx'&&bank)||(k==='impact'&&impactBank)||(k==='response'&&responseBank))return;
+  if(loaded.has(k)||pending.has(k)||(k==='fx'&&bank)||(k==='impact'&&impactBank)||(k==='response'&&responseBank)||(k==='burst'&&burstBank))return;
   const retry=retries.get(k);
   if(retry&&retry.at>Date.now())return;
   if(!encoded[k]){
-   const url='score-'+k+'.js?v='+(k==='response'||k.startsWith('lord')?'2.8':k==='impact'?'2.7':'2.6');
-   const priority=k==='fx'||k==='impact'||k===want&&screen==='music'?'high':k===want?'auto':'low';
+   const url='score-'+k+'.js?v='+(k==='burst'?'3.0':k==='response'||k.startsWith('lord')?'2.8':k==='impact'?'2.7':'2.6');
+   const priority=k==='fx'||k==='impact'||k==='burst'||k===want&&screen==='music'?'high':k===want?'auto':'low';
    pending.add(k);
    if(k==='fx'){if(!firstBankAt)firstBankAt=Date.now();prime()}
    if(typeof location!=='undefined'&&/^https?:$/.test(location.protocol)&&window.fetch&&window.AbortController){
@@ -427,6 +427,7 @@ const Sound=(()=>{
    if(k==='fx'){bank=b;earlyBank=null;return}
    if(k==='impact'){impactBank=b;return}
    if(k==='response'){responseBank=b;return}
+   if(k==='burst'){burstBank=b;return}
    loaded.set(k,b);
    // Keep the current cue and one adjacent cue; very fast jukebox
    // switches may also finish decoding an already discarded request.
@@ -525,6 +526,7 @@ const Sound=(()=>{
   want=track;
   if(!album&&levels.fx&&!document.hidden){
    if(!bank)decode('fx');if(!impactBank)decode('impact');
+   if(!burstBank&&(run||typeof screen!=='undefined'&&['duel','duelArms','compare','combos'].includes(screen)))decode('burst');
    if(run&&!run.practice&&!responseBank)decode('response')
   }
   if((!album||audition||active)&&(!active||active.name!==want||active.partial))change(want);
@@ -581,6 +583,53 @@ const Sound=(()=>{
   if(!previewBus)return;
   ramp(previewBus.gain,0,.015);previewBus=null
  }
+ // One pre-mixed pressure hit per explosion. Keep a separate pool so contacts,
+ // arpeggios of shots and simultaneous deaths cannot steal every blast voice.
+ const blastPool=new Set(),blastAt=Object.create(null);
+ let blastIndex=0,warningUntil=0;
+ function blast(q,preview=false){
+  if(!ctx||!audioOn||document.hidden||!levels.fx)return;
+  if(!burstBank)decode('burst');
+  const t=ctx.currentTime,k=q.type,light=Detonation.light.has(k),boss=k==='boss';
+  const key=(preview?'listen/':q.enemy?'danger/':q.echo?'echo/':'play/')+k;
+  // A volley arriving on the same frame shares its transient. A later fuse,
+  // the parent shell and the submunitions all have independent attacks.
+  if(t-(blastAt[key]??-10)<(k==='chip'?.074:k==='rime'?.061:.044))return;
+  const fresh=burstBank&&meta.burst[k],fallback=k==='rime'||k==='clock'?'glass':k==='jelly'||k==='venom'?'orb':light?'punch':q.enemy?'cannon':'boom';
+  const samples=fresh?burstBank:bank||earlyBank,clip=fresh||(bank?meta.fx[fallback]:earlyBank&&attacks[fallback]);
+  if(!clip||!samples)return;
+  const heavy=boss||q.enemy,group=heavy?2:light||q.echo?0:1;
+  let count=0,lead;
+  for(const bound of blastPool)if(bound.group===group){count++;lead??=bound}
+  if(count>=(group===2?3:4)){
+   if(!boss&&t-lead.time<.048)return;
+   ramp(lead.node.gain,0,.016);lead.src.stop(t+.019);blastPool.delete(lead)
+  }
+  const variation=[.987,1.017,.959,1.054,1,.98,1.036][blastIndex++%7];
+  const scale=clamp((q.r||80)/80,.42,1.72),power=k==='chip'?.36:k==='rime'||k==='kernel'?.43:k==='venom'||k==='clock'?.79:light?.57:boss?1.08:q.enemy?.86:.94;
+  const rate=variation*(1.09-.091*scale)*(fresh?1:light?1.15:.89);
+  const amp=power*(q.echo?.53:1)*(q.far?1-.24*q.far:1)*(heavy||t>=warningUntil?1:.63)*Math.max(.56,1-.105*count);
+  if(preview)previewBus??=bus(fxBus,.74);
+  let aim=preview?previewBus:fxBus,pan;
+  if(!preview&&ctx.createStereoPanner&&Math.abs(q.side)>.055){
+   pan=ctx.createStereoPanner();pan.pan.value=q.side*.6;pan.connect(aim);aim=pan
+  }
+  const src=ctx.createBufferSource(),node=bus(aim,amp),[from,len]=clip;
+  src.buffer=samples;src.playbackRate.value=rate;src.connect(node);
+  const tail=t+Math.min(len/rate,fresh?1.35:light?.19:.46);
+  node.gain.setValueAtTime(amp,t+(tail-t)*.73);
+  node.gain.linearRampToValueAtTime(0,tail);
+  const voice={group,node,src,time:t};blastPool.add(voice);
+  src.onended=()=>{blastPool.delete(voice);src.disconnect();node.disconnect();pan?.disconnect()};
+  src.start(t,from);src.stop(tail+.001);
+  blastAt[key]=t;played['burst:'+k]=t;
+  if(!preview&&!light&&!q.echo&&t>duckUntil&&t>=warningUntil&&levels.music){
+   const level=musicLevel();
+   duckUntil=t+.105;
+   ramp(music.gain,level*.65,.014);
+   music.gain.linearRampToValueAtTime(level,t+.26)
+  }
+ }
  function fx(name,layers=null,preview=false,side=0){
   if(!ctx||!audioOn||document.hidden||!levels.fx)return;
   const boss=run?.boss;
@@ -597,6 +646,9 @@ const Sound=(()=>{
   if(!bank&&!earlyBank&&!impactBank&&!responseBank)return;
   const t=ctx.currentTime;
   if(name==='gateOut')name+=run?.floor??0;
+  if(danger||name==='warn'||name==='hurt'||name==='trapWarn')warningUntil=t+.23;
+  if(name==='deathBlast'&&t-Math.max(played['burst:cinder']??-1,played['burst:forge']??-1)<.05||
+     name==='jellyPop'&&t-(played['burst:jelly']??-1)<.05)return;
   const tell=name.startsWith('tell');
   const limit=danger?.178:name==='hitBody'?.052:name==='defeat'?.075:name.startsWith('shot:')?.025:tell?.44:({confirm:.07,foe:.104,kill:.068,boom:.104,edge:.081,warn:.16,beam:.122,slam:.13,combo:.35,mote:.17,critical:.091,box:.1,trapWarn:.31,arcRelay:.158})[name]||(name.startsWith('trap')?.14:.043);
   if(played[name]!=null&&t-played[name]<limit)return;
@@ -666,7 +718,17 @@ const Sound=(()=>{
  });
  document.addEventListener('change',e=>{if(e.target.dataset.mix==='fx')fx('sabre')});
  document.addEventListener('visibilitychange',()=>{mix();if(ctx&&document.hidden)ctx.suspend().catch(()=>{});else if(ctx)init()});
- return {init,fx,sync,ingest,shot(q,preview=false){fx((q.draw?'draw:':'shot:')+q.id+(q.alt?'b':''),q.draw?ShotVoices.windup(q.id,q.alt):ShotVoices.get(q.id,q.alt,q.step,q.power),preview)},contact(q){
+ // The gallery, the comparison room and the tutorial all listen to the
+ // same paid shots, weapon finishers and detonation hooks. Ignore practice
+ // target deaths and the common blade impacts beneath each finisher.
+ function preview(type,q,combo=false){
+  if(type==='shot')Sound.shot(q,true);
+  else if(type==='blast')Sound.blast(q,true);
+  else if(type==='ailment')Sound.ailment(q,true);
+  else if(type==='sound'&&(/^(fistRock|lotusClose|tidalBreak|drillArc|anchorLand|axeFall|plowIce|bell|riposte|arcRelay)$/.test(q)||
+    combo&&/^(skill|fanCast|aftershock|starping|nock|release|comet)/.test(q)))Sound.fx(q,null,true)
+ }
+ return {init,fx,blast,preview,sync,ingest,shot(q,preview=false){fx((q.draw?'draw:':'shot:')+q.id+(q.alt?'b':''),q.draw?ShotVoices.windup(q.id,q.alt):ShotVoices.get(q.id,q.alt,q.step,q.power),preview)},contact(q){
    if(q.hatch&&q.death)return fx('young',null,false,q.side);
    fx(q.death?BOSS_IDS.includes(q.id)?'defeatBoss':'defeat':q.crit?'critical':'hitBody',ImpactVoices.contact(q,!!impactBank),false,q.side)
   },ailment(k,preview=false){if(Object.hasOwn(weaponFeedback,k))fx(k,null,preview);else if(!preview)fx('state:'+k,ImpactVoices.state(k))},stopPreview,mix,pane,volume,load,levels,soundtrack,zone,audition(k){
@@ -681,5 +743,5 @@ const Sound=(()=>{
    if(bank&&(impactBank||errors.includes('impact')||waited>=1800))return 'ready';
    if(earlyBank&&(errors.includes('fx')||waited>=5500))return 'ready';
    return errors.includes('fx')&&!priming?'failed':'wait'
-  },get info(){return {key:active?.name,partial:!!active?.partial,target:want,status:ctx?.state,voices:activeCount+tellCount,cues:Object.keys(voices).length,recent:Object.keys(played),missing:Object.keys(played).filter(k=>!voices[k]&&!/^(shot:|draw:|state:|hitBody$|defeat)/.test(k)),invalid:meta.fx?Object.values(voices).flat().filter(x=>!meta.fx[x[0]]).map(x=>x[0]):[],bank:!!bank,early:!!earlyBank,impact:!!impactBank,response:!!responseBank,custom:Object.keys(meta.response||{}).length,loaded:[...loaded.keys()],intensity,samples:Object.keys(meta.impact||{}).length,errors:[...errors],gain:master?.gain.value,bgm:music?.gain.value}}}
+  },get info(){return {key:active?.name,partial:!!active?.partial,target:want,status:ctx?.state,voices:activeCount+tellCount+blastPool.size,burst:!!burstBank,blastVoices:blastPool.size,burstSamples:Object.keys(meta.burst||{}).length,cues:Object.keys(voices).length,recent:Object.keys(played),missing:Object.keys(played).filter(k=>!voices[k]&&!/^(burst:|shot:|draw:|state:|hitBody$|defeat)/.test(k)),invalid:meta.fx?Object.values(voices).flat().filter(x=>!meta.fx[x[0]]).map(x=>x[0]):[],bank:!!bank,early:!!earlyBank,impact:!!impactBank,response:!!responseBank,custom:Object.keys(meta.response||{}).length,loaded:[...loaded.keys()],intensity,samples:Object.keys(meta.impact||{}).length,errors:[...errors],gain:master?.gain.value,bgm:music?.gain.value}}}
 })();

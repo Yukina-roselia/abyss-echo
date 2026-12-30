@@ -9,8 +9,8 @@ const dir=path.join(base,fs.existsSync(path.join(base,'dist','main.js'))?'dist':
 const text=(name,root=dir)=>fs.readFileSync(path.join(root,name),'utf8').replace(/\r\n/g,'\n');
 const source=name=>text(name,__dirname);
 const url=(name,root=__dirname)=>'data:image/'+(name.endsWith('.svg')?'svg+xml':'webp')+';base64,'+fs.readFileSync(path.join(root,name)).toString('base64');
-const cssNames='style touch replay-ui expedition treasure settings polish crown arena showcase gate conditions effect-deck compare quiver'.split(' ');
-const jsNames='content room-grid art treasure travel arsenal battlecraft relics archive masterwork workshop conductors stances drawshot constellation terrain sidearms ordnance conditions ballistics quiver game encounters tactics dominion bestiary canopy foundry orrery sovereigns formation aftermath bestiary-art bench-art terrain-art field-art lords weapon-art inlay landscapes room-art waystation scenery crest-art battle-art kinetic bow-art sigil-art crossfire-art element-art conductor-art salvo-art reliquary-art cabinet-art edge-art arms-fx remains-art render replay-ui aim rift lodge settings voiceprint impact-voices resonance hall arena effect-deck compare quiver-ui main touch landscape'.split(' ');
+const cssNames='style touch replay-ui expedition treasure settings polish crown arena showcase gate conditions effect-deck compare quiver combolab'.split(' ');
+const jsNames='content room-grid art treasure travel arsenal battlecraft relics archive masterwork workshop conductors stances drawshot constellation terrain sidearms ordnance conditions ballistics detonation quiver fletching anvil optics keepsakes powder synergy game encounters tactics dominion bestiary canopy foundry orrery sovereigns formation aftermath bestiary-art bench-art terrain-art field-art lords weapon-art inlay landscapes room-art waystation scenery crest-art battle-art kinetic bow-art sigil-art crossfire-art element-art conductor-art salvo-art reliquary-art cabinet-art edge-art arms-fx remains-art fletching-art anvil-art optics-art keepsakes-art powder-art burst-art render replay-ui aim rift lodge settings voiceprint impact-voices resonance hall arena effect-deck compare quiver-ui combolab main touch landscape'.split(' ');
 function min(code,loader){
  // Classic scripts, deliberately no IIFE: inline score scripts and game
  // extensions use the same global lexical bindings, including Sound.
@@ -45,7 +45,7 @@ if(/<script[^>]+src=|rel="(?:stylesheet|preload)"|\.png\b/.test(html)||!html.inc
 const gzip=s=>zlib.gzipSync(s).length;
 const sizes={firstFrame:gzip(html.split('</script>')[0]),css:gzip(styles),javascript:gzip(game),gzip:gzip(html),raw:Buffer.byteLength(html)};
 console.log('Launch bytes',sizes);
-if(sizes.firstFrame>33000||sizes.gzip>555000)throw Error('Over the initial download budget');
+if(sizes.firstFrame>33000||sizes.gzip>606000)throw Error('Over the initial download budget');
 if(process.argv.includes('--check')){
  if(text('index.html')!==html)throw Error('Run node launch/build.cjs to refresh the entry');
 }else fs.writeFileSync(path.join(dir,'index.html'),html);

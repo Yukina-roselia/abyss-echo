@@ -104,7 +104,7 @@ class Constellation extends Workshop{
     const a=this.time*4.2+s.n*TAU/7;
     s.x=p.x+Math.cos(a)*62;s.y=p.y+Math.sin(a)*62;
     this.erase(s,14);
-    if((s.life-=dt)>0)continue;
+    if((s.life-=dt)>0||Synergy.comet(this,s))continue;
     const start=this.collision(s.x,s.y,7)||s.x<L+7||s.x>R-7||s.y<T+7||s.y>B-7?p:s;
     const e=this.nearest(start,1600,null,true)||this.nearest(p);
     const b=this.bullet(start,e?angle(start,e):p.a,543,37*this.bonus,7,'#c7acff',-7,true,1.9);
@@ -116,7 +116,7 @@ class Constellation extends Workshop{
  }
  starburst(b){
   const r=72*this.area;
-  this.crest('nova',b,.33,r);
+  Detonation.emit(this,b,r,'nova',b);this.crest('nova',b,.33,r);
   for(const e of this.foes)if(dist(b,e)<r+e.r)this.damage(e,b.dmg*.55,false,b)
  }
 }

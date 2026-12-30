@@ -54,6 +54,8 @@ const ReplayUI=(()=>{
   if(z){g.fillStyle='#fff';g.fillRect(head-1,0,2,15)}
   let name=combo?'回响合击':z?'重演 × '+r.echoes.length:ready?'回响就绪':'回响记录';
   let label=combo?'累计 '+r.chords+' 次':z&&z.silent?'自主射击':amount+' 击  /  '+(rec.length/60).toFixed(1)+'s';
+  const art=Synergy.live(r);
+  if(art&&r.held===art.g&&r.weapon===art.w&&!combo)name=art.name;
   if(mode.textContent!==name)mode.textContent=name;
   if(count.textContent!==label)count.textContent=label;
   panel.classList.toggle('active',!!z);panel.classList.toggle('chord',combo);

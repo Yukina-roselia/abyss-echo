@@ -341,8 +341,9 @@ function fieldArt(kit){
   }
   if(k.winter)winter(g,k.winter,t);
   if(k.swords>0){
+   const center=k.swordFocus?.until>r.time?k.swordFocus:p;
    for(let i=0;i<4;i++){
-    const a=t*7+i*TAU*.25;g.save();g.translate(p.x,p.y);g.rotate(a);
+    const a=t*7+i*TAU*.25;g.save();g.translate(center.x,center.y);g.rotate(a);
     g.beginPath();g.arc(0,0,68,-1.21,0);g.strokeStyle='#69fbef98';g.lineWidth=3;g.stroke();
     glow(g,68,0,30,aqua,.35);rect(g,52,-4,31,8,'#55fffc');rect(g,54,-2,31,4,milk);rect(g,52,-8,4,16,gold);g.restore()
    }

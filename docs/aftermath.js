@@ -208,6 +208,7 @@ const Aftermath=(()=>{
  }
  function burst(r,q){
   const blade=q.kind==='scythe';
+  if(!blade)Detonation.emit(r,q,q.kind==='forge'?52:43,q.kind,q,true,q.cells);
   r.sound(blade?'lastSlice':'deathBlast');r.shake=Math.max(r.shake,blade?1.5:3.5);
   for(const c of q.cells)r.sparks(c,blade?'#ceadff':fire,3,95);
   drop(r,q,'flash',.32,{cells:q.cells,blade});
@@ -269,7 +270,7 @@ const Aftermath=(()=>{
     }else if(q.life<=0){
      if(k==='jelly'){
       for(let i=0;i<4;i++)r.bullet({x:q.x,y:q.y,id:17},q.a+i*TAU/4,208,1,5.5,'#d79cff',null,false,2.1);
-      r.sparks(q,'#ce9fff',8);r.sound('jellyPop')
+      Detonation.emit(r,q,52,'jelly',q,true);r.sparks(q,'#ce9fff',8);r.sound('jellyPop')
      }else burst(r,q)
     }
    }

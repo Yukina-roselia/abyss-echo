@@ -195,8 +195,7 @@ const Compare=(()=>{
   const c=el.querySelector('.cm-live canvas');
   function listen(type,q){
    if(audible!==i||paused||document.hidden||!c.isConnected||screen!=='compare')return;
-   if(type==='shot')Sound.shot(q,true);
-   else if(type==='ailment')Sound.ailment(q,true)
+   Sound.preview(type,q)
   }
   const clip=Arena.rehearse(c,w.id,!!w.alt,false,listen);
   return {...clip,c,name,attack:0,sound:el.querySelector('.cm-live small'),badge:el.querySelector('.cm-live span'),progress:el.querySelector('.cm-live em')}

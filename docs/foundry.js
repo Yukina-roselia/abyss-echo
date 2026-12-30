@@ -316,7 +316,9 @@ const Foundry=(()=>{
    if(r.time<b.at+b.total+.11-1e-6&&e.stagger<=0){
     e.veil=.28+.49*Math.sin(u*pi);return true
    }
-   z.bore=null;e.veil=0;r.sparks(e,gold,12,167);r.sound('slam');
+   z.bore=null;e.veil=0;r.sparks(e,gold,12,167);
+   // The delayed underground shell owns the surfacing sound and impact.
+   if(r.time<b.at+b.total+.11-1e-6)r.sound('slam');
    if(b.jam)r.pop(e,'卡钻',gold,16)
   }
   if(e.id===22){

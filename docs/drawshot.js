@@ -105,13 +105,14 @@ const Drawshot=(()=>{
    const q=reverse?{x:clamp(2*o.x-at.x,L+9,R-9),y:clamp(2*o.y-at.y,T+9,B-9)}:at;
    r.mark(q,'meteor',radius,.28+j*.125,echo?'#74ffff':'#ffb369',p=>{
     r.link({x:p.x-54,y:p.y-192},p,'#ffd465','laser');
-    r.ring(p,echo?'#64ffed':'#ffc66b',p.r,.31,'boom');
+    Detonation.emit(r,p,p.r,'mortar',{a,echo});
+    Synergy.burst(r,p,p.r,{w:25,a,echo});
     r.sparks(p,'#ffda79',echo?3:10,176);
     const hit={x:p.x,y:p.y,w:25,a,crit,echo,dmg:d,fragment:true,charge:f};
     if(r.boss?.hp>0)Sovereigns.of(r.boss).ray?.(r,p,p,{...hit,r:p.r});
     for(const e of r.foes)if(dist(e,p)<e.r+p.r)r.proc(e,hit);
     for(const b of r.blocks)if(b.hp>0&&b.box&&dist(b,p)<p.r+13)r.breakBox(b,d);
-    r.searchWall(p);if(!echo){r.shake=Math.max(r.shake,2.8);r.sound('meteorLand')}
+    r.searchWall(p);if(!echo)r.shake=Math.max(r.shake,2.8)
    })
   })
  }
@@ -139,7 +140,7 @@ const Drawshot=(()=>{
   if(++b.count>16||r.room.clear)return;
   const color=b.echo?'#83fff8':'#90ddff';
   const q=r.mark(b,'rime',53*r.area,.33,'',u=>{
-   r.ring(u,color,u.r,.23,'rimeBreak');r.sparks(u,color,3,72);
+   Detonation.emit(r,u,u.r,'rime',b);r.ring(u,color,u.r,.23,'rimeBreak');r.sparks(u,color,3,72);
    for(const e of r.foes){
     // An enemy can be caught in several crystals, but the same arrow can
     // deal its delayed damage to that enemy only once.
