@@ -38,6 +38,7 @@ const Compare=(()=>{
  }
  function open(id=0,alt=false){
   if(screen==='compare')return;
+  Sound.prepareArm();
   backTo={page:screen,top:screen==='book'?$('.gallery').scrollTop:panel.scrollTop,button:screen==='book'?'compare/'+id:'compare'};
   const w=armOf(id,alt),p=pairs.find(([,a,b])=>a===id||b===id);
   const partner=FORMS[id]?armOf(id,!alt):p?GUNS[p[1]===id?p[2]:p[1]]:sibling(w);
