@@ -1,14 +1,14 @@
 # 深渊回响 · Echoes of the Abyss
 
-**[直接游玩](https://yukina-roselia.github.io/abyss-echo/?v=3.0)**　·　[手机扫码](media/play.png)　·　[下载离线版](https://github.com/Yukina-roselia/abyss-echo/archive/refs/heads/main.zip)
+**[直接游玩](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1)**　·　[手机扫码](media/play.png)　·　[下载离线版](https://github.com/Yukina-roselia/abyss-echo/archive/refs/heads/main.zip)
 
 一款可以和三秒前的自己并肩战斗的像素地牢游戏。进入余火营地，挑选英雄，带上两把武器，沿石桥深入地牢。无需登录，电脑和手机都能打开。手机请横屏游玩。
 
-[![深渊回响标题画面](media/title.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0)
+[![深渊回响标题画面](media/title.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1)
 
-## v3.0　联动演练
+## v3.0.1　联动演练
 
-**[先听一发火箭](https://yukina-roselia.github.io/abyss-echo/?v=3.0#blast)**　·　[蓄力弓](https://yukina-roselia.github.io/abyss-echo/?v=3.0#bow)　·　[重锤](https://yukina-roselia.github.io/abyss-echo/?v=3.0#hammer)　·　[激光](https://yukina-roselia.github.io/abyss-echo/?v=3.0#laser)　·　[全部联动](https://yukina-roselia.github.io/abyss-echo/?v=3.0#combos)
+**[先听一发火箭](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#blast)**　·　[蓄力弓](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#bow)　·　[重锤](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#hammer)　·　[激光](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#laser)　·　[全部联动](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#combos)
 
 在标题页点「实战演练」，再进「联动演练」。选英雄、技能和武器，点「试听音效」听完整一轮，或点「开始演练」直接上场。演练保留冒险存档。正式冒险里从宝箱拾取武器，手持对应形态开技能，暂停时能查看招式。
 
@@ -22,15 +22,15 @@
 
 8 位英雄的 16 个主动技能都有新配合。新加的 **75 种招式**覆盖 62 把武器，按技能与武器形态计共 852 种搭配。加上原来的 10 种投掷配置，演练可以试 862 种组合。
 
-**辨认爆点。** 火箭主爆后面跟着分裂弹的短促爆响，制导弹沿射向喷出碎片，燃烧弹向两侧铺开火舌。蛇骨鞭的第三层毒液、停时怀表的第三针、首领的孢子和破岩也有独立声音。28 种爆炸音效随战斗按需加载，设置里的「战斗音效」控制音量。
+**辨认爆点。** 火箭主爆后面跟着分裂弹的短促爆响，制导弹沿射向喷出碎片，燃烧弹向两侧铺开火舌。蛇骨鞭的第三层毒液、停时怀表的第三针、首领的孢子和破岩也有独立声音。在慢速网络上，主爆、分裂弹、重炮和能量爆破可以先用随页面提供的声音播放，完整的 28 种爆音就绪后自动切换。在设置的「战斗音效」中可以调节音量。
 
-[![暮魂使演示负压爆破](media/blast.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0#blast)
+[![暮魂使演示负压爆破](media/blast.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#blast)
 
-[![机巧师用霜潮鳐灯指挥双塔合焦](media/link.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0#combos)
+[![机巧师用霜潮鳐灯指挥双塔合焦](media/link.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#combos)
 
 ## v2.9　疾羽散阵
 
-**[带满投掷物挑战腐化树王](https://yukina-roselia.github.io/abyss-echo/?v=3.0#scatter)**　·　[并排看雨燕翎针和风暴折星](https://yukina-roselia.github.io/abyss-echo/?v=3.0#throw)
+**[带满投掷物挑战腐化树王](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#scatter)**　·　[并排看雨燕翎针和风暴折星](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#throw)
 
 演练已选好赏金猎人的「双枪齐射」。点「开始演练」，等树王出现，靠近后按 **E** 或点右侧技能键。手持投掷武器时，技能会自动变为「疾羽散阵」。雨燕翎针满仓 6 枚，消耗 12 点魔力发出 18 针，先散开再收束。主针插满 3 根会拔出，横移可以让回程的针穿过另一排敌人。按 **Q** 或点副武器换风暴折星，投出两枚架电网，第三枚召回三刃。
 
@@ -40,13 +40,13 @@
 
 标准冒险普通房和精英房清场回 1 盾，试炼回 2 盾，首领回满。连续 6 秒无伤开始回盾，逆潮需 8 秒。每层第 1 和第 5 场普通或精英战后可领强化，前两层首领各再给一次。
 
-[![横屏实战，雨燕翎针六轮三路散射](media/scatter.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0#scatter)
+[![横屏实战，雨燕翎针六轮三路散射](media/scatter.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#scatter)
 
 [投掷对照画面](media/throw.png)
 
 ## v2.8　九座王庭
 
-[武器对照](https://yukina-roselia.github.io/abyss-echo/?v=3.0#compare)　·　[首领演练](https://yukina-roselia.github.io/abyss-echo/?v=3.0#duel)　·　[敌群演练](https://yukina-roselia.github.io/abyss-echo/?v=3.0#hunt)　·　[特效与解法](https://yukina-roselia.github.io/abyss-echo/?v=3.0#effects)　·　[原声试听](https://yukina-roselia.github.io/abyss-echo/?v=3.0#music)
+[武器对照](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#compare)　·　[首领演练](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#duel)　·　[敌群演练](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#hunt)　·　[特效与解法](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#effects)　·　[原声试听](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#music)
 
 **先试两把弓。** 在「武器对照」里选「蓄力弓」，风语长弓的三箭随蓄力收束，霜昼长弓会沿箭路留下延迟爆开的冰棱。可以逐帧看发射、轨迹和命中，切到黑白模式比轮廓，再点「带入演练」自己试。当前共 123 把武器、130 种形态。
 
@@ -56,17 +56,17 @@
 
 **每位首领有自己的曲子。** 营地留声机和「操作指南 → 原声试听」可听 17 首原声。首领登场、出招预警、换阶段和被反制也各有声音。背景音乐与音效可单独调节。打开原声页后，点哪首就优先加载哪首。网速慢时，支持分段解码的浏览器能边下边播。
 
-[![两把蓄力弓的并排实战对照](media/compare.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0#compare)
+[![两把蓄力弓的并排实战对照](media/compare.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#compare)
 
 [九位首领攻略 · 电脑横图](media/bosses.png)　·　[手机长图](media/bosses-mobile.png)　·　[击倒后的应对演示](media/reactions.png)　·　[原声曲目](media/music.png)
 
 ## v2.7　毒雾与雷光
 
-**[并排看六种特效](https://yukina-roselia.github.io/abyss-echo/?v=3.0#effects)**　·　**[试投风暴折星](https://yukina-roselia.github.io/abyss-echo/?v=3.0#spark)**　·　**[试射霜潮鳐灯](https://yukina-roselia.github.io/abyss-echo/?v=3.0#ray)**
+**[并排看六种特效](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#effects)**　·　**[试投风暴折星](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#spark)**　·　**[试射霜潮鳐灯](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#ray)**
 
 打开「操作指南 → 特效与解法」。点选「状态效果」里的任意一格可重播动作和声音，「击倒后」两页为静音演示。切到「黑白对照」可单看轮廓。演示和试招都保留冒险存档。
 
-[![六种战斗特效与应对方法](media/effects.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0#effects)
+[![六种战斗特效与应对方法](media/effects.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#effects)
 
 | 看见什么 | 发生了什么 | 怎么应对 |
 |---|---|---|
@@ -79,7 +79,7 @@
 
 **风暴折星**沿路放电，撞墙后悬停。把两枚旋刃分投到走廊两侧，电网就能封住通路。绕到敌人身后，再投第三枚，把三枚旋刃一起拉回来。**霜潮鳐灯**用穿透冷光追着目标照，连续命中同一目标六次就能冻结它并召出光鳐。两把武器均可从冒险宝箱取得。
 
-[![双刃架网与冷光穿透的武器演示](media/spark.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0#spark)
+[![双刃架网与冷光穿透的武器演示](media/spark.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#spark)
 
 [八位英雄的 16 个主动技能和 8 个被动](media/heroes.png)各有出招动作。武器发射、蓄力、命中以及 35 种敌人的倒地声已按动作分别配音。普通敌人可以直接开火，重击和激光仍有预警。近战能截住普通弹和飞镖，激光需要走位或闪避。
 
@@ -93,9 +93,9 @@
 
 ## v2.6　拆招与反击
 
-**[练习对付九组敌群](https://yukina-roselia.github.io/abyss-echo/?v=3.0#hunt)**　·　**[试用 18 把改造武器](https://yukina-roselia.github.io/abyss-echo/?v=3.0#arms)**
+**[练习对付九组敌群](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#hunt)**　·　**[试用 18 把改造武器](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#arms)**
 
-[![九组敌群演练与推荐配装](media/hunt.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0#hunt)
+[![九组敌群演练与推荐配装](media/hunt.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#hunt)
 
 先试「雷火矿道」。等掘金者把蓝芯炸药扔到脚边，朝它挥动墨潮笔刃，炸药就会飞回敌群。趁墨痕还在，按 **F** 或点 **切换**，画卷的第一击会多飞出两只墨燕。
 
@@ -111,7 +111,7 @@
 | 镜海伏雷 | 水母留下的紫色星雷 | 踩亮后闪开，把追兵留在圈里。 |
 | 群星审判 | 带四枚菱形的蓝环 | 集火打断吟唱，实心砸地区域要撤出。 |
 
-[![墨潮笔刃挥刀反投蓝芯炸药](media/counter.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0#hunt)
+[![墨潮笔刃挥刀反投蓝芯炸药](media/counter.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#hunt)
 
 从标题页的「实战演练」进入，每组有 2 或 3 波，覆盖全部 26 种普通和精英敌人。每波的应对提示在房间名下方。「跟随推荐」会随敌群更换两把武器，点一下就能固定配装。选错武器可以再换，重试和退出都不改冒险进度。
 
@@ -127,11 +127,11 @@
 
 [20 种敌人的起手与反击图解](media/enemies.png)　·　[18 把武器招式图解](media/gear.png)
 
-[![末星列车在靶场变轨追击](media/refit.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0#arms)
+[![末星列车在靶场变轨追击](media/refit.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#arms)
 
 ## v2.5　九道星门
 
-**[试用 50 把新武器](https://yukina-roselia.github.io/abyss-echo/?v=3.0#new)**　·　[123 把武器图鉴](media/armory.png)　·　[开始冒险](https://yukina-roselia.github.io/abyss-echo/?v=3.0)
+**[试用 50 把新武器](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#new)**　·　[123 把武器图鉴](media/armory.png)　·　[开始冒险](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1)
 
 从 **1-1** 打到 **3-3**。每小关的主路尽头是精英或首领，岔路可以找到宝箱、隐藏伙伴、商店、祭坛、试炼或锻炉。守门战结束后，可以先在当前小关内折回去拿东西。门前能看下一关的地形和机关，确认后传送，动画可跳过。
 
@@ -152,15 +152,15 @@
 
 ![六种地形与陷阱](media/landscapes.png)
 
-[![新增武器实战试招](media/new.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0#new)
+[![新增武器实战试招](media/new.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#new)
 
 ## 首领演练与试招
 
-**[武器试招](https://yukina-roselia.github.io/abyss-echo/?v=3.0#weapons)**　·　**[首领演练](https://yukina-roselia.github.io/abyss-echo/?v=3.0#duel)**
+**[武器试招](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#weapons)**　·　**[首领演练](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#duel)**
 
 在「实战演练」里选择「首领演练」，点主武器或副武器就能预览攻击。点画面可以暂停或继续。蓄力武器能对比轻点和满蓄，双形态武器可以选定出场形态。默认配装是流浪剑士、潮汐重锤和霜昼长弓。
 
-[![九位首领和英雄配装](media/arena.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0#duel)
+[![九位首领和英雄配装](media/arena.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#duel)
 
 | 试试这把 | 打法 |
 |---|---|
@@ -179,7 +179,7 @@
 | 发条弹弓 | 沿虚线瞄准墙壁，用两次反弹绕开掩体。 |
 | 日蚀天秤 | 切到月蚀形态，满蓄制造黑洞。黑洞最多吸收 4 发敌弹，坍缩时将它们变成追踪星。 |
 
-[![演练配装页和动态木靶演示](media/arms.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0#weapons)
+[![演练配装页和动态木靶演示](media/arms.png)](https://yukina-roselia.github.io/abyss-echo/?v=3.0.1#weapons)
 
 **29 把近战**各有攻击轨迹和拦弹时机，激光需要走位或闪避。**19 种蓄力攻击**手动按住可以保持满蓄，松手才出招。自动开火会蓄满即放，目标丢失时取消蓄力。换武器不会把尚未松手的一击打出去。
 
@@ -233,6 +233,6 @@
 
 下载仓库并解压，用桌面浏览器打开 `docs/index.html` 即可离线游玩。也可以在仓库根目录执行 `python -m http.server 8000 --directory docs --bind 127.0.0.1`，访问 [本地游戏](http://127.0.0.1:8000/)。
 
-游戏使用原生 JavaScript、Canvas 和 Web Audio。GitHub Pages 直接发布 `main` 分支的 `docs` 目录。游戏进度按房间记录在本机浏览器。GitHub 站和[备用站](https://abyss-echo.michaelraminezkg821.chatgpt.site/?v=3.0)各自存档。不同设备和浏览器也各自保存，清理网站数据会删除存档。
+游戏使用原生 JavaScript、Canvas 和 Web Audio。GitHub Pages 直接发布 `main` 分支的 `docs` 目录。游戏进度按房间记录在本机浏览器。GitHub 站和[备用站](https://abyss-echo.michaelraminezkg821.chatgpt.site/?v=3.0.1)各自存档。不同设备和浏览器也各自保存，清理网站数据会删除存档。
 
 开发时修改 `docs/` 的源脚本、样式或 `launch/` 的模板后，可用 `npm ci --prefix launch` 安装打包依赖，执行 `node launch/build.cjs` 重新生成入口。发布前执行 `node launch/build.cjs --check` 核对。

@@ -55,7 +55,7 @@ function focusPanel(on){for(let el of [hud,$('#tools'),$('#title')])el.inert=on}
 function home(){
  screen='home';run=null;waitingCamp=null;plannedRooms=null;activePlay(false);veil.hidden=true;focusPanel(false);side=-1;clearInput();
  $('#menu .gold').innerHTML=ico('play')+(saved?'继续游戏':'开始游戏');Art.icons($('#menu'));
- $('#version').textContent='v3.0'+(record.win?'　通关 × '+record.win:'')
+ $('#version').textContent='v3.0.1'+(record.win?'　通关 × '+record.win:'')
 }
 function modal(type,title,html,style='',close=true){
  screen=type;veil.hidden=false;focusPanel(true);clearInput();
